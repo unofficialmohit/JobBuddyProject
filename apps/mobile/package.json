@@ -1,0 +1,64 @@
+{
+  "name": "@jobbuddy/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "installConfig": {
+    "hoistingLimits": "workspaces"
+  },
+  "scripts": {
+    "start": "react-native start",
+    "android": "react-native run-android --active-arch-only",
+    "typecheck": "tsc -p tsconfig.json",
+    "reverse": "adb reverse tcp:8081 tcp:8081 && adb reverse tcp:4000 tcp:4000",
+    "clean": "cd android && ./gradlew clean",
+    "clean:deep": "rm -rf android/.kotlin android/.gradle android/build android/app/build android/app/.cxx && cd android && ./gradlew clean",
+    "stack:trace": "cd android && ./gradlew assembleDebug --stacktrace"
+  },
+  "dependencies": {
+    "@dr.pogodin/react-native-fs": "^2.41.0",
+    "@jobbuddy/shared": "workspace:*",
+    "@react-native-documents/picker": "^12.1.0",
+    "@react-navigation/bottom-tabs": "^7.22.1",
+    "@react-navigation/native": "^7.5.3",
+    "@react-navigation/native-stack": "^7.21.2",
+    "@tanstack/react-query": "^5.108.7",
+    "axios": "^1.22.0",
+    "i18next": "^27.2.12",
+    "immer": "^11.2.14",
+    "lucide-react-native": "^1.90.0",
+    "react": "19.3.0",
+    "react-i18next": "^18.0.2",
+    "react-native": "0.89.1",
+    "react-native-gesture-handler": "^3.5.1",
+    "react-native-keyboard-controller": "^1.25.0",
+    "react-native-mmkv": "^4.3.2",
+    "react-native-nitro-modules": "^0.37.2",
+    "react-native-reanimated": "^4.8.1",
+    "react-native-safe-area-context": "^5.5.2",
+    "react-native-screens": "^4.31.0",
+    "react-native-svg": "^15.16.2",
+    "react-native-worklets": "^0.14.1",
+    "semver": "^7.7.0",
+    "sonner-native": "^0.28.0",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@babel/plugin-transform-export-namespace-from": "^7.25.0",
+    "@babel/preset-env": "^7.25.3",
+    "@babel/runtime": "^7.25.0",
+    "@react-native-community/cli": "21.1.2",
+    "@react-native/babel-preset": "0.89.1",
+    "@react-native/community-cli-plugin": "0.89.1",
+    "@react-native/metro-config": "0.89.1",
+    "@react-native/typescript-config": "0.89.1",
+    "@types/react": "^19.2.0",
+    "babel-plugin-module-resolver": "^5.0.3",
+    "react-native-dotenv": "^5.0.0",
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">= 22.11.0"
+  }
+}

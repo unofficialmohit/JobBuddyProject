@@ -12,3 +12,6 @@ spikes
 *.md
 # Local tool folders at the root (git-ignored, not project code)
 /.*/
+# Native projects of the phone app
+apps/mobile/android
+apps/mobile/ios

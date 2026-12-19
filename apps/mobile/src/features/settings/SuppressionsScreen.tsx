@@ -1,0 +1,122 @@
+import { useState } from 'react';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { toast } from 'sonner-native';
+import { suppressionInputSchema, type SuppressionReason } from '@jobbuddy/shared';
+import { Button, EmptyState, ErrorNote, ListSkeleton, Row, Text, TextField, Screen } from '@mobile/components/ui';
+import { useSuppress, useSuppressions } from '@mobile/features/outreach/api';
+import { BackBar } from '@mobile/features/settings/parts/BackBar';
+import { tx } from '@mobile/i18n';
+import { day } from '@mobile/lib/format';
+import { zodErrors } from '@mobile/lib/form';
+import type { AppScreen } from '@mobile/navigation/types';
+import { spacing, useTheme } from '@mobile/theme';
+
+/** Addresses that never get an email, whatever campaign or draft asks for them. */
+export function SuppressionsScreen({ navigation }: AppScreen<'Suppressions'>) {
+  const { colors } = useTheme();
+  const { data, isPending, error, refetch, isRefetching } = useSuppressions();
+  const suppress = useSuppress();
+  const [email, setEmail] = useState('');
+  const [problem, setProblem] = useState<string | undefined>();
+
+  const add = () => {
+    if (!email.trim()) return;
+    const checked = suppressionInputSchema.safeParse({ email });
+    if (!checked.success) return setProblem(zodErrors(checked.error).email);
+    setProblem(undefined);
+    suppress.mutate(
+      { email: email.trim() },
+      {
+        onSuccess: () => {
+          toast.success(tx('suppressions.added', { email: email.trim() }));
+          setEmail('');
+        },
+      },
+    );
+  };
+
+  const header = (
+    <View>
+      <BackBar title={tx('suppressions.title')} subtitle={tx('suppressions.subtitle')} onBack={navigation.goBack} />
+      <View style={styles.add}>
+        <TextField
+          label={tx('suppressions.addLabel')}
+          value={email}
+          onChangeText={setEmail}
+          error={problem}
+          placeholder={tx('suppressions.placeholder')}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="done"
+          onSubmitEditing={add}
+        />
+        <Button label={tx('suppressions.add')} onPress={add} busy={suppress.isPending} disabled={!email.trim()} />
+        <ErrorNote error={suppress.error} />
+      </View>
+    </View>
+  );
+
+  return (
+    <Screen preset="fixed" edges={['top', 'bottom']} padded={false}>
+      <FlatList
+        data={data ?? []}
+        keyExtractor={s => s.email}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => void refetch()}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          isPending ? (
+            <ListSkeleton />
+          ) : error ? (
+            <View style={styles.gap}>
+              <ErrorNote error={error} />
+              <Button variant="outline" label={tx('common.retry')} onPress={() => void refetch()} />
+            </View>
+          ) : (
+            <EmptyState title={tx('suppressions.emptyTitle')} body={tx('suppressions.emptyBody')} />
+          )
+        }
+        ItemSeparatorComponent={() => <View style={{ height: spacing.xs }} />}
+        renderItem={({ item }) => (
+          <Row>
+            <View style={styles.item}>
+              <View style={styles.flex}>
+                <Text variant="bodyMedium" numberOfLines={1}>
+                  {item.email}
+                </Text>
+                <Text variant="caption" color="textDim" numberOfLines={1}>
+                  {tx(`suppressions.reason.${item.reason satisfies SuppressionReason}`)} ·{' '}
+                  {tx('suppressions.since', { date: day(item.createdAt) })}
+                </Text>
+              </View>
+              <Button
+                variant="ghost"
+                label={tx('suppressions.allowAgain')}
+                accessibilityHint={tx('suppressions.allowLabel', { email: item.email })}
+                onPress={() => suppress.mutate({ email: item.email, remove: true })}
+                disabled={suppress.isPending}
+              />
+            </View>
+          </Row>
+        )}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { paddingHorizontal: spacing.md, paddingBottom: spacing.xxl },
+  add: { gap: spacing.sm, marginBottom: spacing.lg },
+  item: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  flex: { flex: 1 },
+  gap: { gap: spacing.sm },
+});

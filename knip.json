@@ -12,6 +12,17 @@
     "apps/web": {
       "project": ["src/**/*.{ts,tsx,css}"],
       "ignore": ["src/components/ui/**"]
+    },
+    "apps/mobile": {
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": [
+        "@env",
+        "semver",
+        "@babel/preset-env",
+        "@babel/runtime",
+        "@react-native/community-cli-plugin"
+      ],
+      "ignoreBinaries": ["adb"]
     }
   }
 }

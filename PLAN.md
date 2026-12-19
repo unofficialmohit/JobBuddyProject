@@ -344,6 +344,16 @@ apps/web/src/
 - API changes for the web app: `/dashboard/summary` counts drafts by thread, `/campaigns` returns first-email counts per status (`threads`), the sending window helpers (`inSendingWindow`, `nextSendingTime`) moved to `packages/shared`, skill names are written as people write them ("TypeScript", not "typescript") in emails and reasons, and a job added from pasted text has no posting link.
 - Checked in a browser against a local PGlite API with no provider keys: sign up → setup → add a job → add a contact → campaign → draft → review → approve → outbox, on desktop, phone width and dark mode.
 
+**Built in Phase 6:**
+- `apps/mobile`: a fresh RN 0.89.1 app (`com.unofficialmohit.jobbuddy`), only infrastructure ideas taken over, no template leftovers. Native modules stay in the app's own `node_modules`; Metro also watches `packages/shared`.
+- Data layer: axios client with one refresh at a time (signs out only when the refresh token is refused, not when offline), TanStack Query, the session in MMKV through zustand. Feature hooks match the web app's names.
+- Design system in `src/components/ui` built with ui-ux-pro-max from the same brand tokens as the web (light and dark), Figtree, 48dp targets, ripple feedback, labels for screen readers, text scaling capped at 1.6×.
+- Screens: setup wizard (the same six steps), Jobs (filters, detail with reasons and contacts, add a job, drafting), Review, email edit, Outbox, thread, Today, Settings (every settings form), Campaigns, Templates, Contacts (add, CSV import), Suppressions. All strings go through i18next.
+- The phone cannot read text out of a PDF, so the resume step uploads the file only and the details are typed in.
+- Fixed on the way: the "last refresh" summary was read without unwrapping its `result` (web and app).
+- Checked on a Samsung S24 (debug build, `adb reverse` to a local PGlite API): sign up, setup, job refresh, jobs list, light and dark mode. Still open: multi-job drafting and filtered links into Outbox/Review; impeccable repolish pass.
+- `apps/mobile` is part of `yarn check` (lint with hooks rules, depcruise: shared only, knip, typecheck).
+
 ## 9. Mobile app (React Native 0.89, Maalem-based)
 
 ### 9.1 What we take from Maalem (local copy)
@@ -455,7 +465,7 @@ JWT_SECRET=long-random-string         # openssl rand -base64 48
 | 3. Contacts ✅ (live check pending) | Discovery waterfall + manual / CSV | Contacts found for a test set of companies |
 | 4. Email engine ✅ (live check pending) | Templates, AI layer, drafts, review, sending engine, locks, IMAP tracking, follow-ups, suppression | End-to-end: 3 test emails sent to your own inboxes, reply detected, follow-up cancelled |
 | 5. Web ✅ | All pages + onboarding wizard | Full flow in browser |
-| 6. Mobile (debug) | **6a.** `npx @react-native-community/cli init JobBuddy --version 0.89.1` inside `apps/mobile` (fresh native folders) · **6b.** bring over Maalem infra per §9.1, delete everything Maalem-specific · **6c.** bump libraries per §9.2 · **6d.** ui-ux-pro-max → theme + `components/ui`, then impeccable repolish · **6e.** features one by one against the laptop API | App builds on emulator with no Maalem leftovers (`grep -ri maalem` empty); full flow works |
+| 6. Mobile (debug) ✅ | **6a.** `npx @react-native-community/cli init JobBuddy --version 0.89.1` inside `apps/mobile` (fresh native folders) · **6b.** bring over Maalem infra per §9.1, delete everything Maalem-specific · **6c.** bump libraries per §9.2 · **6d.** ui-ux-pro-max → theme + `components/ui`, then impeccable repolish · **6e.** features one by one against the laptop API | App builds on emulator with no Maalem leftovers (`grep -ri maalem` empty); full flow works |
 | 7. Mobile (release) | Embedded backend bundle (esbuild node18), boot handshake (secrets from `.env` via bridge), foreground service, backup export/import | Full flow on a phone with the laptop off |
 | 8. Hardening | Unit tests (core), API tests, error/log screen, docs, hosted deploy guide | README lets a fresh machine run everything |
 

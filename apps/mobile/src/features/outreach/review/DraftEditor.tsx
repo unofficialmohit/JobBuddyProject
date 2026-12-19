@@ -1,0 +1,118 @@
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Sparkles } from 'lucide-react-native';
+import { toast } from 'sonner-native';
+import { OPT_OUT_LINE, type EmailView } from '@jobbuddy/shared';
+import { Button, ErrorNote, Text, TextField } from '@mobile/components/ui';
+import { useEditEmail, useRewriteEmail } from '@mobile/features/outreach/api';
+import { tx } from '@mobile/i18n';
+import { spacing } from '@mobile/theme';
+
+/** One draft: subject and message fields, save/undo, and (first emails only) an AI rewrite of the opener. */
+export function DraftEditor({
+  email,
+  canRewrite,
+  onDirty,
+}: {
+  email: EmailView;
+  canRewrite: boolean;
+  onDirty: (dirty: boolean) => void;
+}) {
+  const edit = useEditEmail();
+  const rewrite = useRewriteEmail();
+  const [subject, setSubject] = useState(email.subject);
+  const [body, setBody] = useState(email.body);
+  const dirty = subject !== email.subject || body !== email.body;
+  const isFollowUp = email.step > 0;
+
+  useEffect(() => {
+    onDirty(dirty);
+    return () => onDirty(false);
+  }, [dirty, onDirty]);
+
+  const save = () =>
+    edit.mutate(
+      {
+        id: email.id,
+        update: { ...(subject !== email.subject ? { subject } : {}), ...(body !== email.body ? { body } : {}) },
+      },
+      { onSuccess: () => toast.success(tx('emailEdit.saved')) },
+    );
+
+  return (
+    <View style={styles.col}>
+      <TextField
+        label={tx('emailEdit.subject')}
+        value={subject}
+        onChangeText={setSubject}
+        editable={!isFollowUp}
+        hint={isFollowUp ? tx('emailEdit.followUpSubject') : undefined}
+      />
+      <TextField
+        label={tx('emailEdit.message')}
+        value={body}
+        onChangeText={setBody}
+        multiline
+        hint={tx('emailEdit.optOut', { line: OPT_OUT_LINE })}
+        style={styles.body}
+      />
+      <View style={styles.actions}>
+        <Button
+          label={edit.isPending ? tx('emailEdit.saving') : tx('emailEdit.save')}
+          variant="outline"
+          onPress={save}
+          disabled={!dirty}
+          busy={edit.isPending}
+        />
+        {dirty ? (
+          <Button
+            label={tx('emailEdit.undo')}
+            variant="ghost"
+            onPress={() => {
+              setSubject(email.subject);
+              setBody(email.body);
+            }}
+          />
+        ) : (
+          <Text variant="small" color="textDim" accessibilityLiveRegion="polite">
+            {edit.isSuccess ? tx('emailEdit.saved') : tx('emailEdit.noChanges')}
+          </Text>
+        )}
+      </View>
+      {canRewrite && !isFollowUp ? (
+        <View style={styles.rewrite}>
+          <Button
+            label={rewrite.isPending ? tx('emailEdit.rewriting') : tx('emailEdit.rewrite')}
+            icon={Sparkles}
+            variant="ghost"
+            busy={rewrite.isPending}
+            disabled={dirty}
+            accessibilityHint={dirty ? tx('emailEdit.rewriteBlocked') : undefined}
+            onPress={() =>
+              rewrite.mutate(email.id, {
+                onSuccess: e => {
+                  setSubject(e.subject);
+                  setBody(e.body);
+                  toast.success(tx('emailEdit.rewritten'));
+                },
+              })
+            }
+          />
+          {dirty ? (
+            <Text variant="caption" color="textDim">
+              {tx('emailEdit.rewriteBlocked')}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      <ErrorNote error={edit.error ?? rewrite.error} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  col: { gap: spacing.md },
+  body: { minHeight: 240 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
+  rewrite: { alignItems: 'flex-start', gap: 2 },
+});

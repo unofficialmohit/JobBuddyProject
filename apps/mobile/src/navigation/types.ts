@@ -1,0 +1,47 @@
+import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import type { CompositeScreenProps, NavigatorScreenParams } from '@react-navigation/native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
+export type SettingsFormKey = 'ai' | 'resume' | 'profile' | 'smtp' | 'sending' | 'keys';
+
+export type AuthStackParams = { Login: undefined; Signup: undefined };
+
+export type TabParams = {
+  Jobs: undefined;
+  Review: undefined;
+  Outbox: undefined;
+  Today: undefined;
+  Settings: undefined;
+};
+
+/** Everything above the tabs once signed in and set up. */
+export type AppStackParams = {
+  Tabs: NavigatorScreenParams<TabParams>;
+  JobDetail: { id: string };
+  ImportJob: undefined;
+  Draft: { jobId: string; contactId?: string };
+  EmailEdit: { id: string };
+  Thread: { threadId: string };
+  Campaigns: undefined;
+  Campaign: { id?: string };
+  Templates: undefined;
+  Template: { id?: string };
+  Contacts: undefined;
+  SettingsForm: { form: SettingsFormKey };
+  Suppressions: undefined;
+};
+
+export type AppScreen<K extends keyof AppStackParams> = NativeStackScreenProps<AppStackParams, K>;
+export type TabScreen<K extends keyof TabParams> = CompositeScreenProps<
+  BottomTabScreenProps<TabParams, K>,
+  NativeStackScreenProps<AppStackParams>
+>;
+export type AuthScreen<K extends keyof AuthStackParams> = NativeStackScreenProps<AuthStackParams, K>;
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace ReactNavigation {
+    // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+    interface RootParamList extends AppStackParams {}
+  }
+}

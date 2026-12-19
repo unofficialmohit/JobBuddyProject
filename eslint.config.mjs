@@ -17,6 +17,7 @@ const WORKSPACES = {
   'packages/core': ['@core'],
   'apps/api': ['@api', '@api-test'],
   'apps/web': ['@web'],
+  'apps/mobile': ['@mobile'],
 };
 const ALL_ALIASES = Object.values(WORKSPACES).flat();
 
@@ -50,6 +51,7 @@ export default tseslint.config(
       '**/next-env.d.ts',
       'packages/db/migrations/**',
       'spikes/**', // throwaway Phase 0 app, not maintained
+      'apps/mobile/{android,ios}/**', // native projects and their build output
     ],
   },
 
@@ -87,6 +89,19 @@ export default tseslint.config(
       ...nextPlugin.configs.recommended.rules,
       ...nextPlugin.configs['core-web-vitals'].rules,
     },
+  },
+  // Mobile app: React Native globals and React hooks rules.
+  {
+    files: ['apps/mobile/**/*.{ts,tsx}'],
+    languageOptions: { globals: { __DEV__: 'readonly' } },
+    plugins: { 'react-hooks': reactHooks },
+    rules: reactHooks.configs.recommended.rules,
+  },
+  // Mobile's Babel, Metro and entry files are CommonJS/RN conventions, not app code.
+  {
+    files: ['apps/mobile/*.js'],
+    languageOptions: { globals: { ...globals.node, __DEV__: 'readonly' } },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   // shadcn primitives are generated; keep them as the generator wrote them.
   {

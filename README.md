@@ -4,7 +4,7 @@ JobBuddy is a personal job-search assistant. It collects job listings, ranks the
 
 It runs as a **web app**, an **Android app**, and an **API**. The Android app can run the whole backend **inside the phone**, so it works with no server at all.
 
-> **Status:** early development. The backend (accounts, profile, settings, encrypted secrets, job discovery with matching, HR contact discovery, the email engine) and the web app are done. The mobile app comes next. See [PLAN.md](PLAN.md) for the full roadmap.
+> **Status:** early development. The backend (accounts, profile, settings, encrypted secrets, job discovery with matching, HR contact discovery, the email engine) the web app and the Android app (debug build, talking to the API on a laptop) are done. Next: the release app with the backend running on the phone. See [PLAN.md](PLAN.md) for the full roadmap.
 
 ## Features
 
@@ -53,7 +53,7 @@ jobbuddy/
 └─ PLAN.md              architecture and roadmap
 ```
 
-The mobile app (React Native) will be added under `apps/`.
+`apps/mobile` is the React Native Android app; see [apps/mobile/CODE_GUIDE.md](apps/mobile/CODE_GUIDE.md).
 
 | Part | Technology |
 |---|---|
@@ -63,7 +63,7 @@ The mobile app (React Native) will be added under `apps/`.
 | Database | PostgreSQL (Supabase) in production; PGlite (Postgres in WebAssembly) for local development and tests |
 | ORM | Drizzle |
 | Email | nodemailer (SMTP), imapflow (IMAP) |
-| Mobile (planned) | React Native, with nodejs-mobile running the backend on the device |
+| Mobile | React Native 0.89 (Android); nodejs-mobile will run the backend on the device in the release build |
 | Web | Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn/ui, TanStack Query, react-hook-form |
 | Quality | ESLint, Prettier, Vitest, dependency-cruiser, knip |
 

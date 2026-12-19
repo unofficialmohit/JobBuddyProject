@@ -44,7 +44,8 @@ export const useJob = (id: string | null) =>
 export const useLastRefresh = () =>
   useQuery({
     queryKey: qk.lastRefresh,
-    queryFn: async () => (await api<{ last: RefreshResult | null }>('/jobs/refresh/last')).last,
+    queryFn: async () =>
+      (await api<{ last: { result: RefreshResult } | null }>('/jobs/refresh/last')).last?.result ?? null,
   });
 
 export function useRefreshJobs() {

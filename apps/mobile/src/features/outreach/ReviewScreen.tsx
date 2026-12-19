@@ -1,0 +1,183 @@
+import { useMemo, useState } from 'react';
+import { Alert, FlatList, StyleSheet, View } from 'react-native';
+import { toast } from 'sonner-native';
+import { errorMessage } from '@mobile/api/client';
+import { Button, EmptyState, ErrorNote, Header, ListSkeleton, Row, Screen, Select, Text } from '@mobile/components/ui';
+import { useSettings } from '@mobile/features/account/api';
+import { useApprove, useCampaigns, useEmails } from '@mobile/features/outreach/api';
+import { count } from '@mobile/features/outreach/review/helpers';
+import { SetupHint } from '@mobile/features/outreach/review/SetupHint';
+import { groupThreads, type Thread } from '@mobile/features/outreach/threads';
+import { tx } from '@mobile/i18n';
+import { day } from '@mobile/lib/format';
+import type { TabScreen } from '@mobile/navigation/types';
+import { spacing } from '@mobile/theme';
+
+function DraftRow({ thread, onOpen }: { thread: Thread; onOpen: () => void }) {
+  const approve = useApprove();
+  const { first, steps } = thread;
+  const followUps = steps.length - 1;
+  const submit = () =>
+    approve.mutate(
+      { ids: [first.id] },
+      {
+        onSuccess: () => toast.success(followUps > 0 ? count(followUps, 'review.approvedWith') : tx('review.approved')),
+        onError: e => toast.error(errorMessage(e)),
+      },
+    );
+  return (
+    <View style={styles.item}>
+      <Row onPress={onOpen} accessibilityLabel={tx('review.rowLabel', { company: first.company })}>
+        <View style={styles.rowHead}>
+          <Text variant="subheading" numberOfLines={1} style={styles.flex}>
+            {first.company}
+          </Text>
+          <Text variant="caption" color="textDim">
+            {day(first.createdAt)}
+          </Text>
+        </View>
+        <Text variant="small" color="textDim" numberOfLines={1}>
+          {first.contact?.name ?? first.to}
+          {first.job ? ` · ${first.job.title}` : ''}
+        </Text>
+        <Text variant="small" numberOfLines={1} style={styles.subject}>
+          {first.subject}
+        </Text>
+        <View style={styles.rowFoot}>
+          <Text variant="caption" color="textDim" style={styles.flex}>
+            {followUps > 0 ? count(followUps, 'review.withFollowUps') : ''}
+          </Text>
+          <Button
+            label={approve.isPending ? tx('review.approving') : tx('review.approve')}
+            size="sm"
+            variant="outline"
+            busy={approve.isPending}
+            onPress={submit}
+          />
+        </View>
+      </Row>
+    </View>
+  );
+}
+
+export function ReviewScreen({ navigation }: TabScreen<'Review'>) {
+  const [campaignId, setCampaignId] = useState('');
+  const { data: campaigns } = useCampaigns();
+  useSettings();
+  const drafts = useEmails({ status: ['draft'], ...(campaignId ? { campaignId } : {}) });
+  const approveAll = useApprove();
+  const threads = useMemo(() => groupThreads(drafts.data?.pages.flatMap(p => p.emails) ?? []), [drafts.data]);
+
+  const options = [
+    { value: '', label: tx('review.allCampaigns') },
+    ...(campaigns ?? []).map(c => ({ value: c.id, label: c.name })),
+  ];
+
+  const confirmAll = () =>
+    Alert.alert(count(threads.length, 'review.approveAllTitle'), tx('review.approveAllBody'), [
+      { text: tx('review.keepReviewing'), style: 'cancel' },
+      {
+        text: tx('review.approveAllConfirm'),
+        onPress: () =>
+          approveAll.mutate(
+            { campaignId },
+            {
+              onSuccess: r => toast.success(count(r.approved, 'review.emailsApproved')),
+              onError: e => toast.error(errorMessage(e)),
+            },
+          ),
+      },
+    ]);
+
+  const header = (
+    <View style={styles.header}>
+      <Header title={tx('review.title')} subtitle={tx('review.subtitle')} />
+      <Select label={tx('review.campaign')} value={campaignId} options={options} onChange={setCampaignId} />
+      {drafts.data ? (
+        <Text variant="small" color="textDim">
+          {count(threads.length, 'review.waiting')}
+        </Text>
+      ) : null}
+    </View>
+  );
+
+  return (
+    <Screen
+      preset="fixed"
+      padded={false}
+      footer={
+        campaignId && threads.length ? (
+          <Button
+            label={tx('review.approveAll', { n: threads.length })}
+            variant="outline"
+            block
+            busy={approveAll.isPending}
+            onPress={confirmAll}
+          />
+        ) : undefined
+      }
+    >
+      <FlatList
+        data={drafts.isPending || drafts.error ? [] : threads}
+        keyExtractor={t => t.id}
+        renderItem={({ item }) => (
+          <DraftRow thread={item} onOpen={() => navigation.navigate('EmailEdit', { id: item.first.id })} />
+        )}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          drafts.isPending ? (
+            <View style={styles.pad}>
+              <ListSkeleton />
+            </View>
+          ) : drafts.error ? (
+            <View style={[styles.pad, styles.gap]}>
+              <ErrorNote error={drafts.error} />
+              <Button label={tx('common.retry')} variant="outline" onPress={() => void drafts.refetch()} />
+            </View>
+          ) : (
+            <View style={styles.pad}>
+              <EmptyState
+                title={tx('review.emptyTitle')}
+                body={tx('review.emptyBody')}
+                action={
+                  <Button
+                    label={tx('review.emptyAction')}
+                    onPress={() => navigation.navigate('Tabs', { screen: 'Jobs' })}
+                  />
+                }
+              />
+            </View>
+          )
+        }
+        ListFooterComponent={
+          <View style={[styles.pad, styles.gap]}>
+            <SetupHint error={approveAll.error} />
+            {drafts.isFetchingNextPage ? (
+              <Text variant="small" color="textDim">
+                {tx('review.loadMore')}
+              </Text>
+            ) : null}
+          </View>
+        }
+        onEndReached={() => {
+          if (drafts.hasNextPage && !drafts.isFetchingNextPage) void drafts.fetchNextPage();
+        }}
+        refreshing={drafts.isRefetching && !drafts.isFetchingNextPage}
+        onRefresh={() => void drafts.refetch()}
+        contentContainerStyle={styles.list}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  list: { paddingBottom: spacing.xxl },
+  header: { paddingHorizontal: spacing.md, gap: spacing.sm, paddingBottom: spacing.sm },
+  pad: { paddingHorizontal: spacing.md },
+  gap: { gap: spacing.sm },
+  item: { paddingHorizontal: spacing.md, paddingBottom: spacing.xs },
+  rowHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
+  rowFoot: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
+  subject: { marginTop: 2 },
+});
