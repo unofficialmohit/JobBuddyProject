@@ -1,5 +1,5 @@
 import type { Db } from '@jobbuddy/db';
-import { OPT_OUT_LINE } from '@jobbuddy/shared';
+import { inSendingWindow, localTime, OPT_OUT_LINE } from '@jobbuddy/shared';
 import type { InboxReader } from '@core/modules/outreach/inbox';
 import {
   classifySendError,
@@ -9,7 +9,7 @@ import {
   type OutgoingMail,
 } from '@core/modules/outreach/mailer';
 import { createOutreachRepository } from '@core/modules/outreach/repository';
-import { followUpAt, gapAfter, inSendingWindow, localTime } from '@core/modules/outreach/schedule';
+import { followUpAt, gapAfter } from '@core/modules/outreach/schedule';
 import { indexSent, isBounce, isOptOut, isRelevant, matchBounce, matchReply } from '@core/modules/outreach/tracking';
 import type { ResumeService } from '@core/modules/profile/resume';
 import type { createSettingsService } from '@core/modules/settings/service';

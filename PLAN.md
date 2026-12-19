@@ -22,7 +22,7 @@ Job finding + cold email platform. Monorepo with a **React Native app**, a **Nex
 | App design skill | **ui-ux-pro-max** | Design intelligence with a **React Native** stack: style, palette, font pairing and UX rules, generated into a design system. Needs Python 3. |
 | Web design skill | **design-taste-frontend** | Art direction, reference images and a browser check, against generic AI pages. |
 | Repolish skill (web + app) | **impeccable** | Runs **after** a screen or page is built: `/impeccable critique`, `audit`, `polish`, `distill`. On the app, only its typography, color, spacing and "no AI slop" rules apply (its CSS detector rules don't fit RN StyleSheets). |
-| Shared brand | One set of tokens (palette, type scale, spacing, radius) | Chosen once in Phase 5 with design-taste-frontend, written to `packages/shared/src/design-tokens.ts`, then reused by ui-ux-pro-max for the app, so web and app look like one product. |
+| Shared brand | One set of tokens (palette, type scale, spacing, radius) | Chosen once in Phase 5 with design-taste-frontend ("pine and paper": a pine rail, warm paper ground, Figtree, state colours only where they mean something). They live as CSS variables in `apps/web/src/app/globals.css`; Phase 6 copies the same values into the app theme, so web and app look like one product. |
 | Backend skills | **supabase-postgres-best-practices** + **backend-patterns** | Loaded before any schema, migration, query or API work. Postgres rules: RLS on every table, indexed foreign keys, check constraints for enum-like text, time-ordered UUIDv7 keys for high-volume tables, batched `ON CONFLICT` writes, cursor pagination. Backend patterns: repository + service layers, no N+1 queries, transactions, centralized errors. |
 | Web code skill | **vercel-react-best-practices** | React / Next.js performance rules (data fetching, bundle size, re-renders), used while writing the web app (Phase 5). |
 | App code skill | **vercel-react-native-skills** | React Native performance rules (lists, animations, native modules), used while writing the mobile app (Phase 6). |
@@ -336,6 +336,14 @@ apps/web/src/
 └─ store/                    # zustand UI slices
 ```
 
+**Built in Phase 5:**
+- Auth through the web app's own route handlers: `/api/auth/[action]` keeps the access and refresh tokens in httpOnly cookies, `/api/v1/[...path]` forwards every other call with a Bearer header. Writes must carry an `x-requested-with` header (CSRF). The browser refreshes one at a time, because the API revokes the whole token family when a refresh token is reused. `proxy.ts` sends signed-out visitors to `/login`.
+- Setup wizard: AI (optional) → resume (fills in the details) → details → email account (login check, "continue anyway") → sending rules → more sources (optional). It opens at the first open step and stays there while a step finishes in the background.
+- Resume text is read in the browser with pdf.js and sent with the file, so the API needs no PDF parser.
+- Screens: Today, Jobs (list + detail with every scoring reason, contacts, drafting), Review (thread tabs, edit, rewrite, approve), Outbox (each thread drawn as a line of steps, with the real next send time inside the sending window), Campaigns, Templates (live preview), Contacts, Settings.
+- API changes for the web app: `/dashboard/summary` counts drafts by thread, `/campaigns` returns first-email counts per status (`threads`), the sending window helpers (`inSendingWindow`, `nextSendingTime`) moved to `packages/shared`, skill names are written as people write them ("TypeScript", not "typescript") in emails and reasons, and a job added from pasted text has no posting link.
+- Checked in a browser against a local PGlite API with no provider keys: sign up → setup → add a job → add a contact → campaign → draft → review → approve → outbox, on desktop, phone width and dark mode.
+
 ## 9. Mobile app (React Native 0.89, Maalem-based)
 
 ### 9.1 What we take from Maalem (local copy)
@@ -446,7 +454,7 @@ JWT_SECRET=long-random-string         # openssl rand -base64 48
 | 2. Jobs ✅ | Source adapters, dedupe, scheduler, matching + reasons | `POST /jobs/refresh` returns scored jobs for a sample profile |
 | 3. Contacts ✅ (live check pending) | Discovery waterfall + manual / CSV | Contacts found for a test set of companies |
 | 4. Email engine ✅ (live check pending) | Templates, AI layer, drafts, review, sending engine, locks, IMAP tracking, follow-ups, suppression | End-to-end: 3 test emails sent to your own inboxes, reply detected, follow-up cancelled |
-| 5. Web | All pages + onboarding wizard | Full flow in browser |
+| 5. Web ✅ | All pages + onboarding wizard | Full flow in browser |
 | 6. Mobile (debug) | **6a.** `npx @react-native-community/cli init JobBuddy --version 0.89.1` inside `apps/mobile` (fresh native folders) · **6b.** bring over Maalem infra per §9.1, delete everything Maalem-specific · **6c.** bump libraries per §9.2 · **6d.** ui-ux-pro-max → theme + `components/ui`, then impeccable repolish · **6e.** features one by one against the laptop API | App builds on emulator with no Maalem leftovers (`grep -ri maalem` empty); full flow works |
 | 7. Mobile (release) | Embedded backend bundle (esbuild node18), boot handshake (secrets from `.env` via bridge), foreground service, backup export/import | Full flow on a phone with the laptop off |
 | 8. Hardening | Unit tests (core), API tests, error/log screen, docs, hosted deploy guide | README lets a fresh machine run everything |

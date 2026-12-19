@@ -4,6 +4,8 @@
 //   - inside a package: only its own alias (`@core/*` in core, …)
 //   - across packages: only the public entry `@jobbuddy/<pkg>`, never `@jobbuddy/<pkg>/src/…`
 import js from '@eslint/js';
+import nextPlugin from '@next/eslint-plugin-next';
+import reactHooks from 'eslint-plugin-react-hooks';
 import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
@@ -14,6 +16,7 @@ const WORKSPACES = {
   'packages/db': ['@db'],
   'packages/core': ['@core'],
   'apps/api': ['@api', '@api-test'],
+  'apps/web': ['@web'],
 };
 const ALL_ALIASES = Object.values(WORKSPACES).flat();
 
@@ -41,7 +44,10 @@ export default tseslint.config(
       '**/dist/**',
       '**/.turbo/**',
       '**/.data/**',
-      '.yarn/**',
+      // Local tool folders at the root (git-ignored, not project code)
+      '.*/**',
+      '**/.next/**',
+      '**/next-env.d.ts',
       'packages/db/migrations/**',
       'spikes/**', // throwaway Phase 0 app, not maintained
     ],
@@ -66,9 +72,27 @@ export default tseslint.config(
 
   // Per-workspace import boundaries.
   ...Object.entries(WORKSPACES).map(([dir, own]) => ({
-    files: [`${dir}/**/*.ts`],
+    files: [`${dir}/**/*.{ts,tsx}`],
     rules: { 'no-restricted-imports': importRules(own) },
   })),
+
+  // Web app: browser globals, React hooks rules and Next.js rules.
+  {
+    files: ['apps/web/**/*.{ts,tsx}'],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+    plugins: { 'react-hooks': reactHooks, '@next/next': nextPlugin },
+    settings: { next: { rootDir: 'apps/web' } },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      ...nextPlugin.configs.recommended.rules,
+      ...nextPlugin.configs['core-web-vitals'].rules,
+    },
+  },
+  // shadcn primitives are generated; keep them as the generator wrote them.
+  {
+    files: ['apps/web/src/components/ui/**/*.tsx'],
+    rules: { '@typescript-eslint/consistent-type-imports': 'off' },
+  },
 
   // Tests read supertest's untyped `res.body`; asserting on it is the point, so allow `any` access there.
   {

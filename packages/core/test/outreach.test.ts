@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { sendingRulesSchema, templateInputSchema, type Profile } from '@jobbuddy/shared';
+import {
+  inSendingWindow,
+  localTime,
+  nextSendingTime,
+  sendingRulesSchema,
+  templateInputSchema,
+  zoneOffsetMinutes,
+  type Profile,
+} from '@jobbuddy/shared';
 import { complete } from '@core/modules/ai/client';
 import { fitPrompt, scoreFit } from '@core/modules/ai/fit';
 import { cleanOpener, ruleOpener } from '@core/modules/ai/prompts';
 import { parseResumeWithAi, parseResumeWithPatterns } from '@core/modules/ai/resume';
 import { createHttp, type FetchLike } from '@core/modules/jobs/http';
 import { classifySendError } from '@core/modules/outreach/mailer';
-import { followUpAt, gapAfter, inSendingWindow, localTime, zoneOffsetMinutes } from '@core/modules/outreach/schedule';
+import { followUpAt, gapAfter } from '@core/modules/outreach/schedule';
 import { firstNameOf, render, signatureOf, type TemplateValues } from '@core/modules/outreach/templates';
 import {
   indexSent,
@@ -112,6 +120,14 @@ describe('sending schedule', () => {
     expect(inSendingWindow(rules, new Date('2026-12-21T04:00:00Z'))).toBe(false); // Mon 09:30
     expect(inSendingWindow(rules, new Date('2026-12-21T11:30:00Z'))).toBe(false); // Mon 17:00
     expect(inSendingWindow(rules, new Date('2026-12-20T05:00:00Z'))).toBe(false); // Sunday
+  });
+
+  it('finds the next moment inside the window', () => {
+    const at = (iso: string) => nextSendingTime(rules, new Date(iso))?.toISOString();
+    expect(at('2026-12-21T05:00:00Z')).toBe('2026-12-21T05:00:00.000Z'); // Mon 10:30: now
+    expect(at('2026-12-21T03:00:00Z')).toBe('2026-12-21T04:30:00.000Z'); // Mon 08:30: 10:00 the same day
+    expect(at('2026-12-19T15:30:00Z')).toBe('2026-12-21T04:30:00.000Z'); // Sat 21:00: Monday 10:00
+    expect(nextSendingTime({ ...rules, weekdays: [] }, new Date('2026-12-21T05:00:00Z'))).toBeNull();
   });
 
   it('spaces sends between the delays, the same on every runner', () => {
@@ -297,7 +313,7 @@ Skills: React Native, TypeScript, Redux, Node.js, PostgreSQL, Firebase`;
       links: { linkedin: 'https://linkedin.com/in/asharao', github: 'https://github.com/asharao' },
       experienceMonths: 48,
     });
-    expect(d.skills).toEqual(expect.arrayContaining(['react native', 'typescript', 'postgresql']));
+    expect(d.skills).toEqual(expect.arrayContaining(['React Native', 'TypeScript', 'PostgreSQL']));
     expect(d.designations).toContain('Senior React Native Developer');
   });
 

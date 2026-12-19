@@ -1,0 +1,19 @@
+{
+  "extends": "@jobbuddy/config/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "jsx": "react-jsx",
+    "allowJs": false,
+    "plugins": [{ "name": "next" }],
+    // Next's resolver does not expand ${configDir}, so the aliases this app uses are spelled out here.
+    // Only @web/* inside this app; other packages through their public entry (@jobbuddy/shared).
+    // @shared/* is listed because shared's own source uses it internally.
+    "paths": {
+      "@web/*": ["./src/*"],
+      "@shared/*": ["../../packages/shared/src/*"]
+    }
+  },
+  "include": ["next-env.d.ts", "next.config.ts", ".next/types/**/*.ts", ".next/dev/types/**/*.ts", "src"],
+  "exclude": ["node_modules", ".next"]
+}

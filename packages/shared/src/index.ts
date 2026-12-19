@@ -5,4 +5,6 @@ export * from '@shared/errors';
 export * from '@shared/jobs';
 export * from '@shared/outreach';
 export * from '@shared/profile';
+export * from '@shared/schedule';
 export * from '@shared/settings';
+export * from '@shared/skills';

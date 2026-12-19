@@ -9,7 +9,8 @@
       "@db/*": ["../db/src/*"],
       "@core/*": ["../core/src/*"],
       "@api/*": ["../../apps/api/src/*"],
-      "@api-test/*": ["../../apps/api/test/*"]
+      "@api-test/*": ["../../apps/api/test/*"],
+      "@web/*": ["../../apps/web/src/*"]
     }
   },
   "include": ["../../packages/*/src", "../../packages/*/test", "../../apps/*/src", "../../apps/*/test"]

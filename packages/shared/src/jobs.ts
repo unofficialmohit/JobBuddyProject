@@ -115,6 +115,9 @@ export type JobListQuery = z.output<typeof jobListQuerySchema>;
 export const matchActionSchema = z.object({ action: z.enum(['shortlist', 'dismiss', 'undo']) });
 export type MatchAction = z.output<typeof matchActionSchema>['action'];
 
+/** The `url` of a job added from pasted text: it has no page to link to. */
+export const PASTED_JOB_URL = 'https://jobbuddy.invalid/pasted';
+
 export const importJobSchema = z
   .object({
     url: z.url().max(2000).optional(),

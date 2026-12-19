@@ -175,6 +175,10 @@ describe.skipIf(onRealDb)('cold email: draft, review, send, track', () => {
     const drafts = await emails('status=draft');
     expect(drafts).toHaveLength(9); // 3 threads × (first email + 2 follow-ups)
     expect(drafts.filter(e => e.step > 0).every(e => e.subject.startsWith('Re: '))).toBe(true);
+    const waiting = await t.http.get('/api/v1/dashboard/summary').set(auth(u.access));
+    expect(waiting.body.summary).toMatchObject({ drafts: 3, queued: 0 }); // threads to review, not rows
+    const listed = await t.http.get('/api/v1/campaigns').set(auth(u.access));
+    expect(listed.body.campaigns[0]).toMatchObject({ counts: { draft: 9 }, threads: { draft: 3 } });
 
     // drafting the same job again is refused: the address already has a thread
     const again = await t.http

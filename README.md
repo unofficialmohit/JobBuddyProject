@@ -4,11 +4,11 @@ JobBuddy is a personal job-search assistant. It collects job listings, ranks the
 
 It runs as a **web app**, an **Android app**, and an **API**. The Android app can run the whole backend **inside the phone**, so it works with no server at all.
 
-> **Status:** early development. The backend foundation (accounts, profile, settings, encrypted secrets, database) job discovery with matching, HR contact discovery and the email engine are done. The web app and the mobile app come next. See [PLAN.md](PLAN.md) for the full roadmap.
+> **Status:** early development. The backend (accounts, profile, settings, encrypted secrets, job discovery with matching, HR contact discovery, the email engine) and the web app are done. The mobile app comes next. See [PLAN.md](PLAN.md) for the full roadmap.
 
 ## Features
 
-**Available now (API)**
+**Available now (API and web app)**
 - Email + password accounts with short-lived access tokens and rotating refresh tokens
 - Profile: designations, skills, cities, work mode (remote / hybrid / office), salary range, experience
 - Settings for an optional AI provider, SMTP / IMAP with an App Password, sending rules (daily limit, delay, time window, follow-ups), and API keys for email-finder and job-source services
@@ -29,12 +29,22 @@ It runs as a **web app**, an **Android app**, and an **API**. The Android app ca
 - Every email ends with an opt-out line. A dashboard shows today's sends and replies plus counts for each campaign.
 - AI is optional everywhere: skip it and JobBuddy works with templates and rule-based matching
 
+**Web app**
+- A setup wizard: AI provider (optional), resume upload that fills in your details, job preferences, email account with a login check, sending rules, and extra job sources (optional)
+- Today: what waits for review, what is queued, today's sends and replies, new qualified jobs and campaign results
+- Jobs: filter by bucket, status and work mode, search, see the reason behind every point of the score, find contacts, and draft emails for one job or a selection
+- Review: read and edit each draft and its follow-ups, rewrite the opener, approve or cancel
+- Outbox: every thread with its steps drawn as a line, its status and when the next email goes out
+- Campaigns, templates (with a live preview), contacts (add or import a CSV) and all settings, including the do-not-email list
+- Works on phones, in light and dark themes
+
 ## How it is built
 
 ```
 jobbuddy/
 ├─ apps/
-│  └─ api/              Express 5 HTTP API (thin layer over packages/core)
+│  ├─ api/              Express 5 HTTP API (thin layer over packages/core)
+│  └─ web/              Next.js web app (talks to the API through its own server routes)
 ├─ packages/
 │  ├─ shared/           zod schemas + types shared by api, web and mobile
 │  ├─ db/               Drizzle schema, migrations, Postgres / PGlite client
@@ -43,7 +53,7 @@ jobbuddy/
 └─ PLAN.md              architecture and roadmap
 ```
 
-The web app (Next.js) and the mobile app (React Native) will be added under `apps/`.
+The mobile app (React Native) will be added under `apps/`.
 
 | Part | Technology |
 |---|---|
@@ -54,10 +64,10 @@ The web app (Next.js) and the mobile app (React Native) will be added under `app
 | ORM | Drizzle |
 | Email | nodemailer (SMTP), imapflow (IMAP) |
 | Mobile (planned) | React Native, with nodejs-mobile running the backend on the device |
-| Web (planned) | Next.js, Tailwind, shadcn/ui |
+| Web | Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn/ui, TanStack Query, react-hook-form |
 | Quality | ESLint, Prettier, Vitest, dependency-cruiser, knip |
 
-**Layers:** `shared ← db ← core ← api`. Each package imports only from the layers below it, and this is enforced by `yarn depcruise`. All business logic lives in `packages/core`, so the same code runs on a laptop, on a server, or inside the phone.
+**Layers:** `shared ← db ← core ← api`, and `shared ← web`. Each package imports only from the layers below it, and this is enforced by `yarn depcruise`. The web app never imports the database or core; it calls the API. All business logic lives in `packages/core`, so the same code runs on a laptop, on a server, or inside the phone.
 
 ## Getting started
 
@@ -92,9 +102,13 @@ The default `DATABASE_URL=pglite:./.data/jobbuddy-dev` keeps a local database in
 ### Run
 
 ```bash
-yarn dev            # API on http://localhost:4000
+yarn dev            # API on http://localhost:4000, web app on http://localhost:3000
 curl localhost:4000/health
 ```
+
+Open http://localhost:3000, create an account and follow the setup steps.
+
+The web app finds the API through `API_URL` (default `http://localhost:4000`). To change it, copy `apps/web/.env.example` to `apps/web/.env.local`. The browser never talks to the API directly: the web app's own server routes keep the tokens in httpOnly cookies and forward each call.
 
 ### Use a hosted database (Supabase)
 
@@ -119,6 +133,12 @@ yarn db:migrate:prod
 | `OUTREACH_SCHEDULER` | no | `on` (default) sends approved emails every 30 seconds and checks inboxes every 10 minutes; `off` disables both |
 | `HUNTER_API_KEY`, `TOMBA_API_KEY`, `TOMBA_SECRET`, `APOLLO_API_KEY`, `GETPROSPECT_API_KEY`, `SNOV_CLIENT_ID`, `SNOV_CLIENT_SECRET` | no | Email-finder services. A key a user saves in Settings overrides the server's key. |
 | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `CAREERJET_API_KEY`, `CAREERJET_REFERER` | no | Job-source APIs. `CAREERJET_REFERER` is the trusted origin registered with Careerjet; its key only works from there. |
+
+The web app has one variable, in `apps/web/.env.local`:
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `API_URL` | no | Where the web app's server routes reach the API (default `http://localhost:4000`). Read on the server only. |
 
 `.env` files are git-ignored. Never commit them.
 
@@ -153,7 +173,7 @@ All routes are under `/api/v1`. Everything except `/auth/*` needs `Authorization
 | DELETE | `/contacts/:id` | Remove a contact |
 | GET / POST | `/templates` | Your templates (starters are added the first time) / add one |
 | PUT / DELETE | `/templates/:id` | Change or remove a template (not while a campaign uses it) |
-| GET / POST | `/campaigns` | Campaigns with their counts / create one |
+| GET / POST | `/campaigns` | Campaigns with email counts per status (`counts`) and first-email counts per status (`threads`) / create one |
 | PATCH | `/campaigns/:id` | Rename, change templates, pause or resume |
 | POST | `/campaigns/:id/drafts` | `{ "items": [{ "jobId", "contactId?" }] }` drafts one thread per job; returns what was created and what was skipped and why |
 | GET | `/emails` | Emails by `status` (comma-separated) and `campaignId`, with cursor pagination |
@@ -163,7 +183,7 @@ All routes are under `/api/v1`. Everything except `/auth/*` needs `Authorization
 | POST | `/emails/:id/cancel` | Cancel an email that has not been sent, and its follow-ups |
 | GET / POST | `/suppressions` | Addresses that are never emailed / add one |
 | DELETE | `/suppressions/:email` | Remove an address from the list |
-| GET | `/dashboard/summary` | Today's sends and replies, status counts, and counts per campaign |
+| GET | `/dashboard/summary` | Today's sends and replies, threads waiting for review (`drafts`), approved emails waiting to send (`queued`, follow-ups included), and per-campaign counts |
 
 Request bodies are validated with the zod schemas in `packages/shared`. Errors share one shape: `{ "error": { "code", "message", "details?" } }`.
 
@@ -171,7 +191,8 @@ Request bodies are validated with the zod schemas in `packages/shared`. Errors s
 
 | Command | What it does |
 |---|---|
-| `yarn dev` | Start the API with reload |
+| `yarn dev` | Start the API and the web app with reload |
+| `yarn workspace @jobbuddy/web build` | Production build of the web app |
 | `yarn test` | Run all tests (in-memory PGlite) |
 | `yarn typecheck` | TypeScript in every package |
 | `yarn lint` / `yarn format` | ESLint / Prettier |
@@ -183,7 +204,7 @@ Request bodies are validated with the zod schemas in `packages/shared`. Errors s
 To run the API tests against a real Postgres database, set `TEST_DATABASE_URL`. Test users get a random prefix and are deleted afterwards.
 
 **Code conventions**
-- Import with aliases, never `../`: inside a package use its own alias (`@core/…`, `@db/…`, `@shared/…`, `@api/…`); across packages use the public entry (`@jobbuddy/core`).
+- Import with aliases, never `../`: inside a package use its own alias (`@core/…`, `@db/…`, `@shared/…`, `@api/…`, `@web/…`); across packages use the public entry (`@jobbuddy/core`).
 - Request and response types come from `packages/shared`; don't hand-copy types.
 - A pre-commit hook lints and formats staged files.
 

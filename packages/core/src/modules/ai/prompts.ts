@@ -1,4 +1,4 @@
-import type { Profile } from '@jobbuddy/shared';
+import { skillLabel, type Profile } from '@jobbuddy/shared';
 
 /** What an opener may draw on: only facts the user gave or the job posting states. */
 export type OpenerFacts = {
@@ -71,7 +71,7 @@ const list = (items: string[]) =>
 
 /** The opener when AI is off or fails: built only from the profile and the skills the job matched. */
 export function ruleOpener(profile: Profile, title: string, matchedSkills: string[]): string {
-  const skills = matchedSkills.slice(0, 3);
+  const skills = matchedSkills.slice(0, 3).map(skillLabel);
   const role = profile.designations[0] ?? 'developer';
   const aRole = `${/^[aeiou]/i.test(role) ? 'an' : 'a'} ${role}`;
   if (skills.length && profile.experienceMonths >= 12) {

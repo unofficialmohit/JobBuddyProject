@@ -1,4 +1,4 @@
-import type { ImportJobInput } from '@jobbuddy/shared';
+import { PASTED_JOB_URL, type ImportJobInput } from '@jobbuddy/shared';
 import { AppError } from '@core/errors';
 import { parseAtsUrl } from '@core/modules/jobs/ats-url';
 import { canonicalJobHash } from '@core/modules/jobs/dedupe';
@@ -124,7 +124,7 @@ export async function importJob(http: Http, input: ImportJobInput): Promise<Norm
           company,
           title,
           description: text,
-          url: input.url ?? 'https://jobbuddy.invalid/pasted',
+          url: input.url ?? PASTED_JOB_URL,
         })
       : null;
   if (!job) {

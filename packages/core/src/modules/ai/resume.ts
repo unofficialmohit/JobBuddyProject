@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ResumeData } from '@jobbuddy/shared';
+import { skillLabel, type ResumeData } from '@jobbuddy/shared';
 import type { AiCredentials } from '@core/modules/ai/client';
 import { completeJson } from '@core/modules/ai/json';
 import type { Http } from '@core/modules/jobs/http';
@@ -75,7 +75,7 @@ export function parseResumeWithPatterns(text: string): ResumeData {
     n => Number.isFinite(n) && n > 0 && n < 50,
   );
   out.experienceMonths = years.length ? Math.max(...years) * 12 : null;
-  out.skills = [...extractSkills(t)];
+  out.skills = [...extractSkills(t)].map(skillLabel);
   out.designations = [...new Set([...t.matchAll(TITLE_RE)].map(m => titleCase(m[0])))].slice(0, 5);
   return out;
 }

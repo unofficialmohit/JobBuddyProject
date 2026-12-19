@@ -1,6 +1,7 @@
 import type { Db } from '@jobbuddy/db';
 import {
   DISCOVERY_STEPS,
+  PASTED_JOB_URL,
   type ContactImportResult,
   type ContactInput,
   type ContactListQuery,
@@ -104,7 +105,7 @@ export function createContactsService(db: Db, deps: Deps) {
               role: null,
               confidence: 'high',
               verified: false,
-              sourceUrl: job.url,
+              sourceUrl: job.url === PASTED_JOB_URL ? null : job.url,
             }));
             await save(step, emails);
           } else if (step === 'website') {

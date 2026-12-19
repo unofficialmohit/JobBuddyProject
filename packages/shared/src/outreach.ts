@@ -198,6 +198,8 @@ export type CampaignView = {
   createdAt: string;
   /** emails per status (initial emails and follow-ups) */
   counts: Partial<Record<EmailStatus, number>>;
+  /** threads per status of their first email; `threads.draft` is what waits in Review */
+  threads: Partial<Record<EmailStatus, number>>;
 };
 
 export type EmailView = {
@@ -266,7 +268,9 @@ export type ResumeView = {
 
 export type DashboardSummary = {
   today: { sent: number; limit: number; remaining: number; replies: number; bounces: number };
+  /** threads waiting for review (first-email drafts; their follow-ups are approved with them) */
   drafts: number;
+  /** emails approved and waiting to be sent, follow-ups included */
   queued: number;
   campaigns: { id: string; name: string; drafted: number; sent: number; replied: number; bounced: number }[];
 };

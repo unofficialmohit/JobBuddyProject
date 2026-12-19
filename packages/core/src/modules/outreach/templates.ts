@@ -1,4 +1,4 @@
-import type { Profile, TemplateKind, TemplateVariable } from '@jobbuddy/shared';
+import { skillLabel, type Profile, type TemplateKind, type TemplateVariable } from '@jobbuddy/shared';
 import { joinList } from '@core/modules/ai/prompts';
 
 export type TemplateValues = Record<TemplateVariable, string>;
@@ -45,7 +45,7 @@ export function signatureOf(profile: Pick<Profile, 'name' | 'phone' | 'links'>):
   return [profile.name, profile.phone, ...links].filter(Boolean).join('\n');
 }
 
-export const skillsLine = (skills: string[]) => joinList(skills.slice(0, 4));
+export const skillsLine = (skills: string[]) => joinList(skills.slice(0, 4).map(skillLabel));
 
 /** Starter templates, copied into a user's own list the first time they open templates. */
 export const STARTER_TEMPLATES: { name: string; kind: TemplateKind; subject: string; body: string }[] = [

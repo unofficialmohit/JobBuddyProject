@@ -12,6 +12,12 @@ const FORBIDDEN_LAYERS = [
   { from: '^packages/db/', to: '^(packages/core|apps)/', why: 'db may use shared only' },
   { from: '^packages/core/', to: '^apps/', why: 'core is app-agnostic; apps depend on it, not the other way' },
   { from: '^apps/api/', to: '^apps/(?!api/)', why: 'apps never import each other' },
+  { from: '^apps/web/', to: '^apps/(?!web/)', why: 'apps never import each other' },
+  {
+    from: '^apps/web/',
+    to: '^packages/(db|core)/',
+    why: 'the web app talks to the API over HTTP; it may use shared types and schemas only',
+  },
 ];
 
 /** @type {import('dependency-cruiser').IConfiguration} */
@@ -61,7 +67,9 @@ module.exports = {
         pathNot: [
           '(^|/)\\.[^/]+\\.(c|m)?js$', // dotfile configs
           '\\.d\\.ts$',
-          '(^|/)(vitest|drizzle)\\.config\\.ts$',
+          '(^|/)(vitest|drizzle|next)\\.config\\.ts$',
+          '(^|/)postcss\\.config\\.mjs$',
+          '^apps/web/src/(app|proxy)', // Next.js loads these by file convention
           '/src/main\\.ts$',
           '/src/scripts/',
           '/test/',
@@ -72,7 +80,7 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '(^|/)(node_modules|dist|\\.turbo|migrations)/' },
+    exclude: { path: '(^|/)(node_modules|dist|\\.turbo|\\.next|migrations)/' },
     tsPreCompilationDeps: true, // count `import type` too, so type-only cycles are caught
     tsConfig: { fileName: 'packages/config/tsconfig.tools.json' },
     combinedDependencies: false,

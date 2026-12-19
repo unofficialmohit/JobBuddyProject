@@ -1,4 +1,4 @@
-import type { MatchBucket, MatchReason, Profile, WorkMode } from '@jobbuddy/shared';
+import { skillLabel, type MatchBucket, type MatchReason, type Profile, type WorkMode } from '@jobbuddy/shared';
 import { matchesCity, countriesIn, remoteEligible } from '@core/modules/matching/location';
 import { canonicalSkill, extractSkills, mentionsSkill, SUPPORTING_SKILLS } from '@core/modules/matching/skills';
 import {
@@ -92,7 +92,7 @@ export function scoreJob(
       pts,
       35,
       matched.length
-        ? `You have ${matched.length} of the skills it mentions: ${matched.slice(0, 6).join(', ')}${missing.length ? ` · missing ${missing.slice(0, 4).join(', ')}` : ''}`
+        ? `You have ${matched.length} of the skills it mentions: ${matched.slice(0, 6).map(skillLabel).join(', ')}${missing.length ? ` · missing ${missing.slice(0, 4).map(skillLabel).join(', ')}` : ''}`
         : `None of your skills appear in the posting${missing.length ? ` (it asks for ${missing.slice(0, 4).join(', ')})` : ''}`,
     );
   }

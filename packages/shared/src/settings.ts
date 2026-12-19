@@ -35,7 +35,11 @@ export const smtpSettingsSchema = z.object({
   /** App Password. Omit to keep the saved one. */
   password: z.string().min(1).max(200).optional(),
   fromName: z.string().trim().min(1).max(120),
-  replyTo: z.email().optional(),
+  /** an empty field means no reply-to */
+  replyTo: z
+    .email()
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
   imapHost: z.string().trim().min(1).max(200),
   imapPort: z.number().int().min(1).max(65535),
 });

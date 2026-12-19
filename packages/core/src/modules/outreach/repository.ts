@@ -211,11 +211,18 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
       const [rows, counts] = await Promise.all([
         db.select().from(campaigns).where(eq(campaigns.userId, userId)).orderBy(desc(campaigns.createdAt)),
         db
-          .select({ campaignId: outboundEmails.campaignId, status: outboundEmails.status, n: count() })
+          .select({
+            campaignId: outboundEmails.campaignId,
+            status: outboundEmails.status,
+            n: count(),
+            first: sql<number>`count(*) filter (where ${outboundEmails.step} = 0)`.mapWith(Number),
+          })
           .from(outboundEmails)
           .where(eq(outboundEmails.userId, userId))
           .groupBy(outboundEmails.campaignId, outboundEmails.status),
       ]);
+      const of = (id: string, key: 'n' | 'first') =>
+        Object.fromEntries(counts.filter(x => x.campaignId === id && x[key]).map(x => [x.status, x[key]]));
       return rows.map(c => ({
         id: c.id,
         name: c.name,
@@ -225,7 +232,8 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
         attachResume: c.attachResume,
         useAi: c.useAi,
         createdAt: c.createdAt.toISOString(),
-        counts: Object.fromEntries(counts.filter(x => x.campaignId === c.id).map(x => [x.status, x.n])),
+        counts: of(c.id, 'n'),
+        threads: of(c.id, 'first'),
       }));
     },
 
@@ -645,13 +653,18 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
       return new Map(rows.map(r => [r.type, r.n]));
     },
 
-    async statusCounts(userId: string): Promise<Map<EmailStatus, number>> {
+    /** Per status: every email, and first emails only (one per thread). */
+    async statusCounts(userId: string): Promise<Map<EmailStatus, { all: number; first: number }>> {
       const rows = await db
-        .select({ status: outboundEmails.status, n: count() })
+        .select({
+          status: outboundEmails.status,
+          all: count(),
+          first: sql<number>`count(*) filter (where ${outboundEmails.step} = 0)`.mapWith(Number),
+        })
         .from(outboundEmails)
         .where(eq(outboundEmails.userId, userId))
         .groupBy(outboundEmails.status);
-      return new Map(rows.map(r => [r.status, r.n]));
+      return new Map(rows.map(r => [r.status, { all: r.all, first: r.first }]));
     },
 
     /** Per campaign: first emails drafted, sent (or answered), replied and bounced. */

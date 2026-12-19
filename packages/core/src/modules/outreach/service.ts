@@ -1,5 +1,6 @@
 import { uuidv7, type Db } from '@jobbuddy/db';
 import {
+  localTime,
   OPT_OUT_LINE,
   templateInputSchema,
   type ApproveInput,
@@ -26,7 +27,6 @@ import { contactRank } from '@core/modules/contacts/emails';
 import { createContactsRepository } from '@core/modules/contacts/repository';
 import type { Http } from '@core/modules/jobs/http';
 import { createOutreachRepository } from '@core/modules/outreach/repository';
-import { localTime } from '@core/modules/outreach/schedule';
 import {
   firstNameOf,
   render,
@@ -313,7 +313,11 @@ export function createOutreachService(db: Db, deps: Deps) {
       // report skips in the order the jobs were asked for
       const order = new Map(req.items.map((item, i) => [item.jobId, i]));
       skipped.sort((a, b) => (order.get(a.jobId) ?? 0) - (order.get(b.jobId) ?? 0));
-      return { created: await repo.views(userId, created), skipped, aiFallbacks };
+      // and drafts in the order they were made (ids from the same millisecond need not sort in order)
+      const made = new Map(created.map((id, i) => [id, i]));
+      const views = await repo.views(userId, created);
+      views.sort((a, b) => (made.get(a.id) ?? 0) - (made.get(b.id) ?? 0));
+      return { created: views, skipped, aiFallbacks };
     },
 
     /** Writes the opener again with AI and re-renders a first-email draft (manual edits to it are replaced). */
@@ -426,8 +430,8 @@ export function createOutreachService(db: Db, deps: Deps) {
           replies: events.get('replied') ?? 0,
           bounces: events.get('bounced') ?? 0,
         },
-        drafts: statuses.get('draft') ?? 0,
-        queued: statuses.get('queued') ?? 0,
+        drafts: statuses.get('draft')?.first ?? 0,
+        queued: statuses.get('queued')?.all ?? 0,
         campaigns: funnel,
       };
     },
