@@ -1,0 +1,130 @@
+import { Router } from 'express';
+import type { Core } from '@jobbuddy/core';
+import {
+  approveSchema,
+  campaignInputSchema,
+  campaignUpdateSchema,
+  draftRequestSchema,
+  emailListQuerySchema,
+  emailUpdateSchema,
+  resumeUploadSchema,
+  suppressionInputSchema,
+  templateInputSchema,
+} from '@jobbuddy/shared';
+import { bodyOf, idParam, requireAuth, userIdOf } from '@api/http/middleware';
+
+/** Cold email: resume, templates, campaigns, drafts and review, the do-not-email list and the dashboard. */
+export function outreachRoutes(core: Core) {
+  const r = Router();
+  r.use(['/resume', '/templates', '/campaigns', '/emails', '/suppressions', '/dashboard'], requireAuth(core));
+
+  /* ---------- resume ---------- */
+
+  r.get('/resume', async (req, res) => {
+    res.json({ resume: await core.resume.get(userIdOf(req)) });
+  });
+
+  r.put('/resume', async (req, res) => {
+    res.json({ resume: await core.resume.save(userIdOf(req), bodyOf(req, resumeUploadSchema)) });
+  });
+
+  r.post('/resume/parse', async (req, res) => {
+    res.json({ result: await core.parseResume(userIdOf(req)) });
+  });
+
+  /* ---------- templates ---------- */
+
+  r.get('/templates', async (req, res) => {
+    res.json({ templates: await core.outreach.templates(userIdOf(req)) });
+  });
+
+  r.post('/templates', async (req, res) => {
+    res
+      .status(201)
+      .json({ template: await core.outreach.addTemplate(userIdOf(req), bodyOf(req, templateInputSchema)) });
+  });
+
+  r.put('/templates/:id', async (req, res) => {
+    const id = idParam(req, 'Template');
+    res.json({ template: await core.outreach.updateTemplate(userIdOf(req), id, bodyOf(req, templateInputSchema)) });
+  });
+
+  r.delete('/templates/:id', async (req, res) => {
+    await core.outreach.removeTemplate(userIdOf(req), idParam(req, 'Template'));
+    res.status(204).end();
+  });
+
+  /* ---------- campaigns ---------- */
+
+  r.get('/campaigns', async (req, res) => {
+    res.json({ campaigns: await core.outreach.campaigns(userIdOf(req)) });
+  });
+
+  r.post('/campaigns', async (req, res) => {
+    res
+      .status(201)
+      .json({ campaign: await core.outreach.addCampaign(userIdOf(req), bodyOf(req, campaignInputSchema)) });
+  });
+
+  r.patch('/campaigns/:id', async (req, res) => {
+    const id = idParam(req, 'Campaign');
+    res.json({ campaign: await core.outreach.updateCampaign(userIdOf(req), id, bodyOf(req, campaignUpdateSchema)) });
+  });
+
+  r.post('/campaigns/:id/drafts', async (req, res) => {
+    const id = idParam(req, 'Campaign');
+    res.json({ result: await core.outreach.draft(userIdOf(req), id, bodyOf(req, draftRequestSchema)) });
+  });
+
+  /* ---------- emails ---------- */
+
+  r.get('/emails', async (req, res) => {
+    res.json(await core.outreach.list(userIdOf(req), emailListQuerySchema.parse(req.query)));
+  });
+
+  r.post('/emails/approve', async (req, res) => {
+    res.json(await core.outreach.approve(userIdOf(req), bodyOf(req, approveSchema)));
+  });
+
+  r.get('/emails/:id', async (req, res) => {
+    res.json({ email: await core.outreach.get(userIdOf(req), idParam(req, 'Email')) });
+  });
+
+  r.patch('/emails/:id', async (req, res) => {
+    const id = idParam(req, 'Email');
+    res.json({ email: await core.outreach.edit(userIdOf(req), id, bodyOf(req, emailUpdateSchema)) });
+  });
+
+  r.post('/emails/:id/rewrite', async (req, res) => {
+    res.json({ email: await core.outreach.rewrite(userIdOf(req), idParam(req, 'Email')) });
+  });
+
+  r.post('/emails/:id/cancel', async (req, res) => {
+    res.json({ email: await core.outreach.cancel(userIdOf(req), idParam(req, 'Email')) });
+  });
+
+  /* ---------- do-not-email list ---------- */
+
+  r.get('/suppressions', async (req, res) => {
+    res.json({ suppressions: await core.outreach.suppressions(userIdOf(req)) });
+  });
+
+  r.post('/suppressions', async (req, res) => {
+    await core.outreach.suppress(userIdOf(req), bodyOf(req, suppressionInputSchema).email);
+    res.status(204).end();
+  });
+
+  r.delete('/suppressions/:email', async (req, res) => {
+    const { email } = suppressionInputSchema.parse({ email: req.params.email });
+    await core.outreach.unsuppress(userIdOf(req), email);
+    res.status(204).end();
+  });
+
+  /* ---------- dashboard ---------- */
+
+  r.get('/dashboard/summary', async (req, res) => {
+    res.json({ summary: await core.outreach.summary(userIdOf(req)) });
+  });
+
+  return r;
+}

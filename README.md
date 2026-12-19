@@ -4,7 +4,7 @@ JobBuddy is a personal job-search assistant. It collects job listings, ranks the
 
 It runs as a **web app**, an **Android app**, and an **API**. The Android app can run the whole backend **inside the phone**, so it works with no server at all.
 
-> **Status:** early development. The backend foundation (accounts, profile, settings, encrypted secrets, database) job discovery with matching, and HR contact discovery are done. The email engine, the web app and the mobile app come next. See [PLAN.md](PLAN.md) for the full roadmap.
+> **Status:** early development. The backend foundation (accounts, profile, settings, encrypted secrets, database) job discovery with matching, HR contact discovery and the email engine are done. The web app and the mobile app come next. See [PLAN.md](PLAN.md) for the full roadmap.
 
 ## Features
 
@@ -20,9 +20,13 @@ It runs as a **web app**, an **Android app**, and an **API**. The Android app ca
 - HR contacts for a job's company: emails in the job post, the company website (robots.txt respected, one request per second), then Hunter, Tomba, Snov, Apollo and GetProspect when keys are set, and finally guessed inboxes marked unverified. Stops at the first confident contact and never repeats a paid lookup for the same company within 30 days.
 - Add contacts by hand or import a CSV
 
-**Planned**
-- Optional AI scoring on top of the rule-based score
-- Outreach: drafts, review, then sending at intervals with reply and bounce tracking, follow-ups and stop-on-reply
+- Resume: upload a PDF (5 MB at most) and fill the profile from its text, with an AI provider or with built-in patterns when there is none
+- Optional AI fit score (1–5 with a reason, then apply / consider / skip) on top of the rule-based score
+- Templates: starter templates for first emails and follow-ups, with variables (`{{firstName}}`, `{{company}}`, `{{role}}`, `{{opener}}`, `{{mySkills}}` and more). A line whose variable is empty is dropped.
+- Campaigns: draft emails for chosen jobs, review and edit each one (or rewrite it), then approve. Drafts skip suppressed addresses, people already emailed, and companies contacted within the cooldown (30 days by default).
+- Sending at intervals: daily limit, a random gap between emails, a sending window in your timezone, retries with backoff, and up to 3 follow-ups in the same thread
+- Tracking over IMAP: replies stop the follow-ups, bounces and "please don't email me" replies add the address to the suppression list, and auto-replies are ignored
+- Every email ends with an opt-out line. A dashboard shows today's sends and replies plus counts for each campaign.
 - AI is optional everywhere: skip it and JobBuddy works with templates and rule-based matching
 
 ## How it is built
@@ -112,6 +116,7 @@ yarn db:migrate:prod
 | `WEB_ORIGIN` | no | Allowed browser origin(s) for CORS, comma-separated |
 | `AUTO_MIGRATE` | no | Run migrations on start (default: on for PGlite, off for Postgres) |
 | `JOBS_SCHEDULER` | no | `on` (default) refreshes jobs every 6 hours for every user with a profile; `off` disables it |
+| `OUTREACH_SCHEDULER` | no | `on` (default) sends approved emails every 30 seconds and checks inboxes every 10 minutes; `off` disables both |
 | `HUNTER_API_KEY`, `TOMBA_API_KEY`, `TOMBA_SECRET`, `APOLLO_API_KEY`, `GETPROSPECT_API_KEY`, `SNOV_CLIENT_ID`, `SNOV_CLIENT_SECRET` | no | Email-finder services. A key a user saves in Settings overrides the server's key. |
 | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `CAREERJET_API_KEY`, `CAREERJET_REFERER` | no | Job-source APIs. `CAREERJET_REFERER` is the trusted origin registered with Careerjet; its key only works from there. |
 
@@ -130,11 +135,15 @@ All routes are under `/api/v1`. Everything except `/auth/*` needs `Authorization
 | GET | `/settings` | All settings, with secrets masked |
 | PUT | `/settings/ai`, `/settings/smtp`, `/settings/sending`, `/settings/providers` | Save one settings group |
 | POST | `/settings/smtp/test` | Check the saved SMTP login |
+| POST | `/settings/ai/test` | Send one short prompt to the saved AI provider |
+| GET / PUT | `/resume` | Resume details / upload a PDF `{ fileName, contentBase64, publicLink?, text? }` |
+| POST | `/resume/parse` | Suggest profile fields from the resume text (AI, or patterns without AI) |
 | GET | `/jobs` | Matched jobs. Filters: `bucket`, `status`, `mode` (comma-separated), `q`, `city`; `sort=score\|recent`; cursor pagination with `limit` and `cursor` (send back `nextCursor`) |
 | GET | `/jobs/:id` | One job with its description and match reasons |
 | POST | `/jobs/refresh` | Fetch all sources now and score new jobs (one refresh per user at a time) |
 | GET | `/jobs/refresh/last` | Result of the last refresh |
 | PATCH | `/jobs/:id/match` | `{ "action": "shortlist" \| "dismiss" \| "undo" }` |
+| POST | `/jobs/:id/ai-score` | AI fit score for one job (needs an AI provider) |
 | POST | `/jobs/import` | Add a job from a link or pasted text |
 | GET / POST | `/jobs/boards` | List the company boards that are scanned / add a careers page |
 | POST | `/jobs/:id/contacts/discover` | Find HR contacts for the job's company; `{ "force": true }` repeats lookups done in the last 30 days |
@@ -142,6 +151,19 @@ All routes are under `/api/v1`. Everything except `/auth/*` needs `Authorization
 | GET / POST | `/contacts` | Your contacts (`company`, `q`, `limit`, `cursor`) / add one by hand |
 | POST | `/contacts/import` | `{ "csv": "…" }` with a header row: `email`, `company` (required), `name`, `role`, `domain` |
 | DELETE | `/contacts/:id` | Remove a contact |
+| GET / POST | `/templates` | Your templates (starters are added the first time) / add one |
+| PUT / DELETE | `/templates/:id` | Change or remove a template (not while a campaign uses it) |
+| GET / POST | `/campaigns` | Campaigns with their counts / create one |
+| PATCH | `/campaigns/:id` | Rename, change templates, pause or resume |
+| POST | `/campaigns/:id/drafts` | `{ "items": [{ "jobId", "contactId?" }] }` drafts one thread per job; returns what was created and what was skipped and why |
+| GET | `/emails` | Emails by `status` (comma-separated) and `campaignId`, with cursor pagination |
+| GET / PATCH | `/emails/:id` | One email with its events / edit a draft's subject and body |
+| POST | `/emails/:id/rewrite` | Draft the opener again |
+| POST | `/emails/approve` | `{ "ids": [...] }` or `{ "campaignId" }` queues drafts to send (needs SMTP settings) |
+| POST | `/emails/:id/cancel` | Cancel an email that has not been sent, and its follow-ups |
+| GET / POST | `/suppressions` | Addresses that are never emailed / add one |
+| DELETE | `/suppressions/:email` | Remove an address from the list |
+| GET | `/dashboard/summary` | Today's sends and replies, status counts, and counts per campaign |
 
 Request bodies are validated with the zod schemas in `packages/shared`. Errors share one shape: `{ "error": { "code", "message", "details?" } }`.
 

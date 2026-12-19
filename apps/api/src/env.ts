@@ -17,6 +17,8 @@ const envSchema = z.object({
   WEB_ORIGIN: z.string().default('http://localhost:3000'),
   /** background job refresh every 6 h for users with a profile; "off" disables it */
   JOBS_SCHEDULER: z.enum(['on', 'off']).default('on'),
+  /** sends approved emails (every 30 s) and checks the inbox for replies (every 10 min); "off" disables both */
+  OUTREACH_SCHEDULER: z.enum(['on', 'off']).default('on'),
 });
 
 export type ApiEnv = z.infer<typeof envSchema> & { core: CoreConfig };

@@ -30,6 +30,14 @@ export type MatchStatus = (typeof MATCH_STATUSES)[number];
 
 /* ---------- what the API returns ---------- */
 
+/** AI fit bands on the 1–5 score: apply from 4.0, consider from 3.0, skip below. */
+export const AI_FIT_DECISIONS = ['apply', 'consider', 'skip'] as const;
+export type AiFitDecision = (typeof AI_FIT_DECISIONS)[number];
+export const aiFitDecision = (score: number): AiFitDecision =>
+  score >= 4 ? 'apply' : score >= 3 ? 'consider' : 'skip';
+
+export type AiFit = { score: number; reason: string; decision: AiFitDecision };
+
 export type MatchReason = {
   /** which part of the score this explains */
   factor: 'title' | 'skills' | 'experience' | 'location' | 'salary' | 'freshness' | 'penalty';
@@ -56,6 +64,8 @@ export type JobView = {
     status: MatchStatus;
     matchedSkills: string[];
     missingSkills: string[];
+    /** optional AI fit score (1–5), filled on request */
+    ai: AiFit | null;
   };
 };
 

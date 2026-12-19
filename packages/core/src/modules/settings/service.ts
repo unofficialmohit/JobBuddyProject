@@ -1,5 +1,13 @@
 import { eq } from 'drizzle-orm';
-import { profiles, resumes, userSettings, type Db, type StoredProviderKeys, type StoredSmtp } from '@jobbuddy/db';
+import {
+  profiles,
+  resumes,
+  userSettings,
+  type Db,
+  type StoredImapState,
+  type StoredProviderKeys,
+  type StoredSmtp,
+} from '@jobbuddy/db';
 import {
   PROVIDER_KEYS,
   sendingRulesSchema,
@@ -12,6 +20,7 @@ import {
   type SendingRulesInput,
   type SettingsView,
   type SmtpSettingsInput,
+  type AiProvider,
 } from '@jobbuddy/shared';
 import type { CoreConfig } from '@core/config';
 import { AppError } from '@core/errors';
@@ -124,6 +133,25 @@ export function createSettingsService(db: Db, box: SecretBox, config: CoreConfig
       if (!smtp) return null;
       const { passEnc, ...rest } = smtp;
       return { ...rest, password: box.decrypt(passEnc) };
+    },
+
+    /** Decrypted AI key and model, or null when AI is off or not set up. */
+    async getAiCredentials(userId: string): Promise<{ provider: AiProvider; model: string; apiKey: string } | null> {
+      const row = await load(userId);
+      if (!row?.aiEnabled || !row.aiProvider || !row.aiModel || !row.aiKeyEnc) return null;
+      return { provider: row.aiProvider as AiProvider, model: row.aiModel, apiKey: box.decrypt(row.aiKeyEnc) };
+    },
+
+    async sendingRules(userId: string): Promise<SendingRules> {
+      return sendingOf(await load(userId));
+    },
+
+    async imapState(userId: string): Promise<StoredImapState | null> {
+      return (await load(userId))?.imapState ?? null;
+    },
+
+    async saveImapState(userId: string, state: StoredImapState): Promise<void> {
+      await upsert(userId, { imapState: state });
     },
 
     /** User override first, then .env. Returns null if the provider isn't fully configured. */

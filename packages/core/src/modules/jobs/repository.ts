@@ -1,8 +1,9 @@
 import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, notExists, or, sql, type SQL } from 'drizzle-orm';
-import { companies, jobMatches, jobs, profiles, refreshRuns, schedulerLocks, type Db } from '@jobbuddy/db';
+import { companies, jobMatches, jobs, profiles, refreshRuns, type Db } from '@jobbuddy/db';
 import type { JobListQuery, MatchStatus, RefreshResult } from '@jobbuddy/shared';
 import type { AtsType, Board, NormalizedJob } from '@core/modules/jobs/types';
 import { companyKey } from '@core/modules/jobs/text';
+import { createLocks } from '@core/modules/scheduler/locks';
 import type { MatchResult } from '@core/modules/matching/score';
 
 /** Rows per INSERT: keeps statements well under Postgres' 65k bind-parameter limit. */
@@ -59,6 +60,7 @@ function decodeCursor(raw: string | undefined): Cursor | null {
 }
 
 export function createJobsRepository(db: Db) {
+  const locks = createLocks(db);
   return {
     /* ---------- companies & boards ---------- */
 
@@ -365,6 +367,13 @@ export function createJobsRepository(db: Db) {
       return row ?? null;
     },
 
+    async setAiScore(userId: string, jobId: string, score: number, reason: string): Promise<void> {
+      await db
+        .update(jobMatches)
+        .set({ aiScore: score, aiReason: reason, aiScoredAt: new Date() })
+        .where(and(eq(jobMatches.userId, userId), eq(jobMatches.jobId, jobId)));
+    },
+
     /** shortlist / dismiss remember the previous status; undo restores it. */
     async setStatus(userId: string, jobId: string, action: 'shortlist' | 'dismiss' | 'undo'): Promise<boolean> {
       const now = new Date();
@@ -414,27 +423,8 @@ export function createJobsRepository(db: Db) {
       return rows.map(r => r.userId);
     },
 
-    /**
-     * Atomic lock claim: one statement inserts the lock, or takes it over when it has expired.
-     * Returns true when this holder now owns the lock.
-     */
-    async claimLock(name: string, holder: string, ttlMs: number): Promise<boolean> {
-      const expiresAt = new Date(Date.now() + ttlMs);
-      const rows = await db
-        .insert(schedulerLocks)
-        .values({ name, holder, expiresAt })
-        .onConflictDoUpdate({
-          target: schedulerLocks.name,
-          set: { holder, expiresAt },
-          setWhere: or(lt(schedulerLocks.expiresAt, sql`now()`), eq(schedulerLocks.holder, holder)),
-        })
-        .returning({ holder: schedulerLocks.holder });
-      return rows.length > 0;
-    },
-
-    async releaseLock(name: string, holder: string): Promise<void> {
-      await db.delete(schedulerLocks).where(and(eq(schedulerLocks.name, name), eq(schedulerLocks.holder, holder)));
-    },
+    claimLock: (name: string, holder: string, ttlMs: number) => locks.claim(name, holder, ttlMs),
+    releaseLock: (name: string, holder: string) => locks.release(name, holder),
   };
 }
 

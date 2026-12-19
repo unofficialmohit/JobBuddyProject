@@ -240,6 +240,15 @@ draft → approved → scheduled → sending → sent ─┬─► replied (stop
 any → cancelled · unsubscribed (via reply "no" / manual)
 ```
 
+**Built in Phase 4:**
+- One row per email: a thread is the first email (step 0) plus up to 3 follow-ups (steps 1–3) that share its `thread_id`. Statuses: `draft → queued → sending → sent → replied | bounced`, with `failed` and `cancelled` ending a thread early. Follow-ups are drafted with the first email, stay unscheduled until it is sent, and are scheduled from the campaign's follow-up gaps.
+- Drafting skips a job when there is no contact, the address is suppressed or already has a live thread (a partial unique index enforces one live thread per address), or the company was emailed within `companyCooldownDays` (default 30).
+- Templates render with `{{variables}}`; a line whose variables come out empty is dropped, and team inboxes get "Hi there" instead of "Hi HR". The opener is written by the AI provider when one is set (one role match and one proof point from the resume, nothing invented, no flattery), otherwise from rules. Any AI error falls back to rules and is counted in the result.
+- Sending runs every 30 s under the `outreach:send` lock: sending window in the user's timezone (fixed offsets when the phone's Node has no `Intl`), daily cap, a per-email gap between the min and max delay, then suppression and thread checks right before the send. Mail-server errors are sorted into retry (up to 3 attempts, 10 → 20 → 40 min), bounced (unknown user, which suppresses the address) and failed. An email stuck in `sending` for 10 min is marked failed.
+- Inbox check every 10 min under the `outreach:inbox` lock reads only new messages (UID + UIDVALIDITY saved in `user_settings.imap_state`), matches replies by `In-Reply-To` / `References` (then by sender address), ignores auto-replies and delay notices, and treats a short "no / please don't email me" reply as an opt-out.
+- Resume: PDF upload (5 MB max), profile suggestions from its text by AI or by patterns. AI fit score: 1–5 over CV match, role alignment, pay (only when stated), work setup and red flags, with apply ≥ 4, consider ≥ 3, else skip.
+- AI providers by plain `fetch` (no SDKs, the phone runs Node 18): Claude, Gemini, OpenAI, Groq, OpenRouter, Mistral, DeepSeek.
+
 ### 5.5 Dashboard
 Today: sent / remaining cap / replies / bounces. Funnel per campaign: drafted → sent → replied. Per-contact timeline. CSV export.
 
@@ -261,22 +270,22 @@ profiles             (user_id, name, phone, links jsonb, designations text[], sk
                       salary_currency, salary_period, job_types text[], notice_days, relocate bool)
 resumes              (id, user_id, file_path|bytes, file_name, text, public_link, is_primary)
 user_settings        (user_id, ai_provider, ai_model, ai_key_enc, smtp jsonb { host, port, secure, user, from_name,
-                      reply_to, pass_enc }, imap jsonb, sending_rules jsonb, api_keys_enc jsonb, timezone)
+                      reply_to, pass_enc }, imap jsonb, imap_state jsonb, sending_rules jsonb, api_keys_enc jsonb, timezone)
                       -- *_enc columns hold "v1:<iv>:<tag>:<ciphertext>" (AES-256-GCM)
 companies            (id, name, domain, ats_type, ats_slug, careers_url)
 jobs                 (id, source, external_id, company_id, title, location, work_mode, salary_*,
                       description, url, posted_at, hash unique, fetched_at, archived)
 job_matches          (user_id, job_id, score, bucket, reasons jsonb, matched_skills, missing_skills,
-                      ai_score, ai_reason, status, previous_status)
+                      ai_score numeric(2,1), ai_reason, ai_scored_at, status, previous_status)
 refresh_runs         (id, user_id, trigger, result jsonb, created_at)
 contacts             (id, user_id, company_id, name, role, email, source, confidence, verified, source_url)
 contact_lookups      (user_id, company_id, step, found, checked_at)
 templates            (id, user_id, name, subject, body, kind: initial|follow_up)
-campaigns            (id, user_id, name, template_ids, attach_resume, status, settings jsonb)
-outbound_emails      (id, user_id, campaign_id, contact_id, job_id, step, subject, body,
-                      status, scheduled_at, sent_at, message_id, error, attempts)
-email_events         (id, outbound_email_id, type, payload jsonb, at)
-suppression_list     (user_id, email, reason, at)
+campaigns            (id, user_id, name, template_id, follow_up_template_ids uuid[], attach_resume, status)
+outbound_emails      (id, user_id, campaign_id, thread_id, step, contact_id, company_id, job_id, to_email,
+                      subject, body, status, scheduled_at, sent_at, message_id, error, attempts)
+email_events         (id, email_id, user_id, type, detail jsonb, created_at)
+suppressions         (user_id, email, reason, created_at)   -- primary key (user_id, email)
 scheduler_locks      (name, holder, expires_at)
 app_logs             (id, level, scope, message, meta jsonb, at)
 ```
@@ -287,17 +296,18 @@ app_logs             (id, level, scope, message, meta jsonb, at)
 
 ```
 POST /auth/signup | /auth/login | /auth/refresh | /auth/logout      GET /me
-GET/PUT /profile           POST /resume (multipart) · GET /resume
+GET/PUT /profile           GET/PUT /resume (base64 PDF)   POST /resume/parse
 GET/PUT /settings/ai       POST /settings/ai/test
 GET/PUT /settings/smtp     POST /settings/smtp/test
 GET/PUT /settings/sending
 GET /jobs?bucket=&status=&mode=&q=&city=&sort=&limit=&cursor=   GET /jobs/:id
 POST /jobs/refresh   GET /jobs/refresh/last   POST /jobs/import   GET/POST /jobs/boards
-PATCH /jobs/:id/match (shortlist/dismiss/undo)
+PATCH /jobs/:id/match (shortlist/dismiss/undo)   POST /jobs/:id/ai-score
 POST /jobs/:id/contacts/discover   GET /jobs/:id/contacts   GET/POST /contacts   POST /contacts/import   DELETE /contacts/:id
-GET/POST/PUT /templates
-GET/POST /campaigns   POST /campaigns/:id/drafts   POST /emails/approve (bulk)
-GET /emails?status=   POST /emails/:id/cancel
+GET/POST /templates   PUT/DELETE /templates/:id
+GET/POST /campaigns   PATCH /campaigns/:id   POST /campaigns/:id/drafts   POST /emails/approve (bulk)
+GET /emails?status=&campaignId=   GET/PATCH /emails/:id   POST /emails/:id/rewrite   POST /emails/:id/cancel
+GET/POST /suppressions   DELETE /suppressions/:email
 GET /dashboard/summary   GET /export/csv   POST /backup/export   POST /backup/import
 GET /health
 ```
@@ -435,7 +445,7 @@ JWT_SECRET=long-random-string         # openssl rand -base64 48
 | 1. Foundation ✅ | Monorepo, `config`, `shared`, `db` (schema + migrations, pg for Supabase + pglite for dev), `api` auth + profile + settings + encryption · confirm `pg` → Supabase (TLS, session pooler) from the phone's embedded Node 18 | Sign up / log in via API tests on both DB drivers |
 | 2. Jobs ✅ | Source adapters, dedupe, scheduler, matching + reasons | `POST /jobs/refresh` returns scored jobs for a sample profile |
 | 3. Contacts ✅ (live check pending) | Discovery waterfall + manual / CSV | Contacts found for a test set of companies |
-| 4. Email engine | Templates, AI layer, drafts, review, sending engine, locks, IMAP tracking, follow-ups, suppression | End-to-end: 3 test emails sent to your own inboxes, reply detected, follow-up cancelled |
+| 4. Email engine ✅ (live check pending) | Templates, AI layer, drafts, review, sending engine, locks, IMAP tracking, follow-ups, suppression | End-to-end: 3 test emails sent to your own inboxes, reply detected, follow-up cancelled |
 | 5. Web | All pages + onboarding wizard | Full flow in browser |
 | 6. Mobile (debug) | **6a.** `npx @react-native-community/cli init JobBuddy --version 0.89.1` inside `apps/mobile` (fresh native folders) · **6b.** bring over Maalem infra per §9.1, delete everything Maalem-specific · **6c.** bump libraries per §9.2 · **6d.** ui-ux-pro-max → theme + `components/ui`, then impeccable repolish · **6e.** features one by one against the laptop API | App builds on emulator with no Maalem leftovers (`grep -ri maalem` empty); full flow works |
 | 7. Mobile (release) | Embedded backend bundle (esbuild node18), boot handshake (secrets from `.env` via bridge), foreground service, backup export/import | Full flow on a phone with the laptop off |

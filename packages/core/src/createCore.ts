@@ -5,11 +5,22 @@ import { createMxCheck, type MxCheck } from '@core/modules/contacts/website';
 import { createHttp, type FetchLike } from '@core/modules/jobs/http';
 import { startJobScheduler, type SchedulerOptions } from '@core/modules/jobs/scheduler';
 import { createJobsService } from '@core/modules/jobs/service';
+import { createOutreachEngine } from '@core/modules/outreach/engine';
+import { createImapReader, type InboxReader } from '@core/modules/outreach/inbox';
+import { createSmtpMailer, type Mailer } from '@core/modules/outreach/mailer';
+import { startOutreachScheduler, type OutreachSchedulerOptions } from '@core/modules/outreach/scheduler';
+import { createOutreachService } from '@core/modules/outreach/service';
+import { createResumeService } from '@core/modules/profile/resume';
+import { createLocks } from '@core/modules/scheduler/locks';
+import { complete } from '@core/modules/ai/client';
+import { parseResumeWithAi, parseResumeWithPatterns } from '@core/modules/ai/resume';
+import type { ResumeParseResult } from '@jobbuddy/shared';
 import { createAuthService } from '@core/modules/auth/service';
 import { createProfileService } from '@core/modules/profile/service';
 import { createSettingsService } from '@core/modules/settings/service';
 import { verifySmtp } from '@core/modules/settings/smtpCheck';
 import { createSecretBox } from '@core/security/secrets';
+import { AppError } from '@core/errors';
 
 export type CoreDeps = {
   /** replaces global fetch for job sources (tests use a fixture fetch, never the network) */
@@ -19,6 +30,12 @@ export type CoreDeps = {
   hasMx?: MxCheck;
   /** waits between website requests and provider polls (tests pass a no-op) */
   sleep?: (ms: number) => Promise<void>;
+  /** sends email (tests pass a fake that records messages) */
+  mailer?: Mailer;
+  /** reads the inbox for replies and bounces (tests pass a fake) */
+  inbox?: InboxReader;
+  /** the clock for sending windows and follow-up dates (tests move it) */
+  now?: () => Date;
 };
 
 /** Wires every service to one database + config. Same call on laptop, hosted server and phone. */
@@ -28,24 +45,66 @@ export function createCore(db: Db, config: CoreConfig, deps: CoreDeps = {}) {
   const profile = createProfileService(db);
   const log = deps.log ?? (msg => console.log(`[jobs] ${msg}`));
   const http = createHttp({ fetch: deps.fetch });
-  const jobs = createJobsService(db, { http, profile, settings, log });
+  const resume = createResumeService(db);
+  const jobs = createJobsService(db, { http, profile, settings, resume, log });
   const contacts = createContactsService(db, {
     http,
     settings,
     hasMx: deps.hasMx ?? createMxCheck(http),
     sleep: deps.sleep ?? (ms => new Promise(r => setTimeout(r, ms))),
   });
+  const outreach = createOutreachService(db, { http, settings, profile, resume, now: deps.now });
+  const engine = createOutreachEngine(db, {
+    settings,
+    resume,
+    mailer: deps.mailer ?? createSmtpMailer(),
+    inbox: deps.inbox ?? createImapReader(),
+    now: deps.now,
+    log: msg => log(`[outreach] ${msg}`),
+  });
+  const locks = createLocks(db);
   return {
     auth: createAuthService(db, config),
     profile,
     settings,
     jobs,
     contacts,
+    resume,
+    outreach,
+    engine,
     startScheduler: (opts: SchedulerOptions = {}) => startJobScheduler(jobs, { log, ...opts }),
+    startOutreachScheduler: (opts: OutreachSchedulerOptions = {}) =>
+      startOutreachScheduler(engine, locks, { log: msg => log(`[outreach] ${msg}`), ...opts }),
     async testSmtp(userId: string) {
       const creds = await settings.getSmtpCredentials(userId);
       if (!creds) throw new Error('no smtp settings');
       await verifySmtp(creds);
+    },
+    /**
+     * Reads the saved resume into profile fields for the user to check: with AI when it is set up,
+     * else with patterns. Nothing is saved.
+     */
+    async parseResume(userId: string): Promise<ResumeParseResult> {
+      const file = await resume.file(userId);
+      if (!file) throw new AppError('NOT_FOUND', 'Upload your resume first.');
+      if (!file.text.trim()) {
+        throw new AppError('VALIDATION', 'The resume has no text. Upload it again with its text included.');
+      }
+      const ai = await settings.getAiCredentials(userId);
+      return ai
+        ? { data: await parseResumeWithAi(http, ai, file.text), source: 'ai' }
+        : { data: parseResumeWithPatterns(file.text), source: 'patterns' };
+    },
+    /** Sends a tiny prompt with the saved AI settings; throws AI_FAILED with a readable reason. */
+    async testAi(userId: string): Promise<{ reply: string }> {
+      const creds = await settings.getAiCredentials(userId);
+      if (!creds) throw new AppError('SETUP_REQUIRED', 'Turn on AI and save a provider, model and key first.');
+      const reply = await complete(http, creds, {
+        system: 'You are a connection test. Answer with one short word.',
+        prompt: 'Reply with: OK',
+        maxTokens: 20,
+      });
+      return { reply: reply.slice(0, 50) };
     },
   };
 }

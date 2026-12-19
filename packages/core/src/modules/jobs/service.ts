@@ -15,8 +15,11 @@ import {
   type Profile,
   type RefreshResult,
   type SourceRunStat,
+  aiFitDecision,
+  type AiFit,
 } from '@jobbuddy/shared';
 import { AppError } from '@core/errors';
+import { fitPrompt, scoreFit } from '@core/modules/ai/fit';
 import { parseAtsUrl } from '@core/modules/jobs/ats-url';
 import { canonicalJobHash, dedupeBatch } from '@core/modules/jobs/dedupe';
 import type { Http } from '@core/modules/jobs/http';
@@ -27,6 +30,7 @@ import { JOB_SOURCE_ADAPTERS } from '@core/modules/jobs/sources';
 import { ashby, greenhouse, lever, workday } from '@core/modules/jobs/sources/ats';
 import type { Board, NormalizedJob, SourceContext } from '@core/modules/jobs/types';
 import { canonicalSkills, isRelevant, scoreJob, type MatchResult } from '@core/modules/matching/score';
+import type { ResumeService } from '@core/modules/profile/resume';
 import type { createProfileService } from '@core/modules/profile/service';
 import type { createSettingsService } from '@core/modules/settings/service';
 
@@ -36,7 +40,8 @@ const SCORE_BATCH = 200;
 type Deps = {
   http: Http;
   profile: ReturnType<typeof createProfileService>;
-  settings: Pick<ReturnType<typeof createSettingsService>, 'resolveProviderKeys'>;
+  settings: Pick<ReturnType<typeof createSettingsService>, 'resolveProviderKeys' | 'getAiCredentials'>;
+  resume: Pick<ResumeService, 'file'>;
   log: (msg: string) => void;
   now?: () => Date;
 };
@@ -61,6 +66,10 @@ const toView = ({ job, match }: ListedRow): JobView => ({
     status: match.status,
     matchedSkills: match.matchedSkills,
     missingSkills: match.missingSkills,
+    ai:
+      match.aiScore != null && match.aiReason
+        ? { score: match.aiScore, reason: match.aiReason, decision: aiFitDecision(match.aiScore) }
+        : null,
   },
 });
 
@@ -212,6 +221,34 @@ export function createJobsService(db: Db, deps: Deps) {
       const row = await repo.get(userId, jobId);
       if (!row) throw new AppError('NOT_FOUND', 'Job not found');
       return { ...toView(row), description: row.job.description };
+    },
+
+    /** The AI fit score (1–5) for one job, saved with the match. Needs AI set up in settings. */
+    async aiScore(userId: string, jobId: string): Promise<AiFit> {
+      const row = await repo.get(userId, jobId);
+      if (!row) throw new AppError('NOT_FOUND', 'Job not found');
+      const creds = await deps.settings.getAiCredentials(userId);
+      if (!creds) throw new AppError('SETUP_REQUIRED', 'Set up an AI provider in settings first.');
+      const profile = await profileOf(userId);
+      const resume = await deps.resume.file(userId);
+      const view = toView(row);
+      const salary = view.salary
+        ? `${view.salary.min ?? '?'} to ${view.salary.max ?? '?'} ${view.salary.currency ?? ''} per ${view.salary.period ?? 'year'}`
+        : null;
+      const fit = await scoreFit(
+        deps.http,
+        creds,
+        fitPrompt(profile, resume?.text || null, {
+          title: view.title,
+          company: view.company,
+          location: view.location,
+          workMode: view.workMode,
+          salary,
+          description: row.job.description,
+        }),
+      );
+      await repo.setAiScore(userId, jobId, fit.score, fit.reason);
+      return fit;
     },
 
     async act(userId: string, jobId: string, action: MatchAction): Promise<JobDetail> {

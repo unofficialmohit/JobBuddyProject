@@ -1,14 +1,7 @@
-import { Router, type Request } from 'express';
-import { z } from 'zod';
-import { AppError, type Core } from '@jobbuddy/core';
+import { Router } from 'express';
+import type { Core } from '@jobbuddy/core';
 import { contactImportSchema, contactInputSchema, contactListQuerySchema, discoverSchema } from '@jobbuddy/shared';
-import { bodyOf, requireAuth, userIdOf } from '@api/http/middleware';
-
-const idOf = (req: Request, what: string): string => {
-  const parsed = z.uuid().safeParse(req.params.id);
-  if (!parsed.success) throw new AppError('NOT_FOUND', `${what} not found`);
-  return parsed.data;
-};
+import { bodyOf, idParam as idOf, requireAuth, userIdOf } from '@api/http/middleware';
 
 /** HR contacts: discovery for a job's company, the contact list, manual add and CSV import. */
 export function contactRoutes(core: Core) {

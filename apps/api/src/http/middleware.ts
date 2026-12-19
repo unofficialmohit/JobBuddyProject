@@ -36,6 +36,13 @@ export const requireAuth =
  */
 export const bodyOf = <S extends z.ZodType>(req: Request, schema: S): z.output<S> => schema.parse(req.body ?? {});
 
+/** A uuid route parameter; anything else is a 404 for `what`. */
+export const idParam = (req: Request, what: string, name = 'id'): string => {
+  const parsed = z.uuid().safeParse(req.params[name]);
+  if (!parsed.success) throw new AppError('NOT_FOUND', `${what} not found`);
+  return parsed.data;
+};
+
 export const userIdOf = (req: Request): string => {
   if (!req.userId) throw new AppError('UNAUTHORIZED', 'Please log in.');
   return req.userId;

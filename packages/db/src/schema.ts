@@ -1,20 +1,31 @@
 import {
+  CAMPAIGN_STATUSES,
   CONFIDENCES,
   CONTACT_SOURCES,
   DISCOVERY_STEPS,
+  EMAIL_EVENT_TYPES,
+  EMAIL_STATUSES,
   JOB_SOURCES,
   MATCH_BUCKETS,
   MATCH_STATUSES,
+  MAX_FOLLOW_UPS,
+  SUPPRESSION_REASONS,
+  TEMPLATE_KINDS,
   WORK_MODES,
+  type CampaignStatus,
   type Confidence,
   type ContactSource,
   type DiscoveryStepName,
+  type EmailEventType,
+  type EmailStatus,
   type JobSource,
   type MatchBucket,
   type MatchReason,
   type MatchStatus,
   type RefreshResult,
   type SmtpPreset,
+  type SuppressionReason,
+  type TemplateKind,
 } from '@jobbuddy/shared';
 import { sql } from 'drizzle-orm';
 import {
@@ -23,6 +34,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgTable,
   primaryKey,
   text,
@@ -153,6 +165,9 @@ export type StoredSmtp = {
   imapPort: number;
 };
 
+/** Where the reply/bounce check stopped reading the inbox. */
+export type StoredImapState = { uidValidity: string; lastUid: number };
+
 /** provider → field → encrypted value (user overrides of .env keys) */
 export type StoredProviderKeys = Record<string, Record<string, string>>;
 
@@ -167,6 +182,7 @@ export const userSettings = pgTable('user_settings', {
   smtp: jsonb().$type<StoredSmtp>(),
   sendingRules: jsonb().$type<Record<string, unknown>>(),
   providerKeysEnc: jsonb().$type<StoredProviderKeys>().notNull().default({}),
+  imapState: jsonb().$type<StoredImapState>(),
   updatedAt: updatedAt(),
 }).enableRLS();
 
@@ -243,9 +259,10 @@ export const jobMatches = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
-    /** optional AI rubric score (1–5), filled in Phase 4 */
-    aiScore: integer(),
+    /** optional AI fit score, 1.0–5.0 in steps of 0.1 */
+    aiScore: numeric({ precision: 2, scale: 1, mode: 'number' }),
     aiReason: text(),
+    aiScoredAt: timestamp({ withTimezone: true }),
     status: text().$type<MatchStatus>().notNull().default('new'),
     /** status before the last shortlist/dismiss, so "undo" can restore it */
     previousStatus: text().$type<MatchStatus>(),
@@ -260,6 +277,7 @@ export const jobMatches = pgTable(
     check('job_matches_bucket_check', sql`${t.bucket} in ${oneOf(MATCH_BUCKETS)}`),
     check('job_matches_status_check', sql`${t.status} in ${oneOf(MATCH_STATUSES)}`),
     check('job_matches_score_check', sql`${t.score} between 0 and 100`),
+    check('job_matches_ai_score_check', sql`${t.aiScore} is null or ${t.aiScore} between 1 and 5`),
   ],
 ).enableRLS();
 
@@ -332,5 +350,146 @@ export const contactLookups = pgTable(
     primaryKey({ columns: [t.userId, t.companyId, t.step] }),
     index().on(t.companyId), // FK index
     check('contact_lookups_step_check', sql`${t.step} in ${oneOf(DISCOVERY_STEPS)}`),
+  ],
+).enableRLS();
+
+/* ---------- outreach ---------- */
+
+export const templates = pgTable(
+  'templates',
+  {
+    id: id(),
+    userId: userRef(),
+    name: text().notNull(),
+    kind: text().$type<TemplateKind>().notNull(),
+    subject: text().notNull().default(''),
+    body: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  t => [index().on(t.userId), check('templates_kind_check', sql`${t.kind} in ${oneOf(TEMPLATE_KINDS)}`)],
+).enableRLS();
+
+export const campaigns = pgTable(
+  'campaigns',
+  {
+    id: id(),
+    userId: userRef(),
+    name: text().notNull(),
+    status: text().$type<CampaignStatus>().notNull().default('active'),
+    /** a template in use cannot be deleted */
+    templateId: uuid()
+      .notNull()
+      .references(() => templates.id, { onDelete: 'restrict' }),
+    followUpTemplateIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    attachResume: boolean().notNull().default(true),
+    useAi: boolean().notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  t => [
+    index().on(t.userId),
+    index().on(t.templateId), // FK index
+    check('campaigns_status_check', sql`${t.status} in ${oneOf(CAMPAIGN_STATUSES)}`),
+    check(
+      'campaigns_follow_ups_check',
+      sql`cardinality(${t.followUpTemplateIds}) <= ${sql.raw(String(MAX_FOLLOW_UPS))}`,
+    ),
+  ],
+).enableRLS();
+
+/**
+ * Every message, drafts included. A thread is the first email (step 0, thread_id = its own id) plus its follow-ups.
+ * The recipient and company are copied in, so the "never twice" rules hold even after a contact is deleted.
+ */
+export const outboundEmails = pgTable(
+  'outbound_emails',
+  {
+    id: id7(),
+    userId: userRef(),
+    campaignId: uuid()
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    threadId: uuid().notNull(),
+    step: integer().notNull().default(0),
+    contactId: uuid().references(() => contacts.id, { onDelete: 'set null' }),
+    companyId: uuid()
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }),
+    jobId: uuid().references(() => jobs.id, { onDelete: 'set null' }),
+    /** lowercased */
+    toEmail: text().notNull(),
+    subject: text().notNull(),
+    body: text().notNull(),
+    status: text().$type<EmailStatus>().notNull().default('draft'),
+    /** when a queued email may go out; null for a follow-up until the step before it is sent */
+    scheduledAt: timestamp({ withTimezone: true }),
+    sentAt: timestamp({ withTimezone: true }),
+    /** our Message-ID header, matched against In-Reply-To / References of incoming mail */
+    messageId: text(),
+    error: text(),
+    attempts: integer().notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  t => [
+    uniqueIndex().on(t.threadId, t.step),
+    // never two live first emails to one address (a failed or cancelled one may be drafted again)
+    uniqueIndex('outbound_emails_one_thread_per_address')
+      .on(t.userId, t.toEmail)
+      .where(sql`${t.step} = 0 and ${t.status} not in ('cancelled', 'failed')`),
+    // the sender's pick: only queued rows are indexed
+    index('outbound_emails_due')
+      .on(t.scheduledAt)
+      .where(sql`${t.status} = 'queued'`),
+    index().on(t.userId, t.status),
+    index().on(t.userId, t.companyId, t.createdAt),
+    index().on(t.userId, t.sentAt),
+    index().on(t.messageId),
+    index().on(t.campaignId), // FK indexes
+    index().on(t.contactId),
+    index().on(t.companyId),
+    index().on(t.jobId),
+    check('outbound_emails_status_check', sql`${t.status} in ${oneOf(EMAIL_STATUSES)}`),
+    check('outbound_emails_step_check', sql`${t.step} between 0 and ${sql.raw(String(MAX_FOLLOW_UPS))}`),
+    check('outbound_emails_attempts_check', sql`${t.attempts} >= 0`),
+  ],
+).enableRLS();
+
+export const emailEvents = pgTable(
+  'email_events',
+  {
+    id: id7(),
+    emailId: uuid()
+      .notNull()
+      .references(() => outboundEmails.id, { onDelete: 'cascade' }),
+    userId: userRef(),
+    type: text().$type<EmailEventType>().notNull(),
+    detail: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  t => [
+    index().on(t.emailId),
+    index().on(t.userId, t.type, t.createdAt),
+    check('email_events_type_check', sql`${t.type} in ${oneOf(EMAIL_EVENT_TYPES)}`),
+  ],
+).enableRLS();
+
+/** Addresses never to email again: bounced, opted out by replying "no", or added by the user. */
+export const suppressions = pgTable(
+  'suppressions',
+  {
+    userId: userRef(),
+    /** lowercased */
+    email: text().notNull(),
+    reason: text().$type<SuppressionReason>().notNull(),
+    createdAt: createdAt(),
+  },
+  t => [
+    primaryKey({ columns: [t.userId, t.email] }),
+    check('suppressions_reason_check', sql`${t.reason} in ${oneOf(SUPPRESSION_REASONS)}`),
   ],
 ).enableRLS();

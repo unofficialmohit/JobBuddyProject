@@ -41,6 +41,10 @@ export function accountRoutes(core: Core, log: (msg: string, err?: unknown) => v
     res.json({ settings: await core.settings.get(userIdOf(req)) });
   });
 
+  r.post('/settings/ai/test', async (req, res) => {
+    res.json({ ok: true, ...(await core.testAi(userIdOf(req))) });
+  });
+
   r.put('/settings/smtp', async (req, res) => {
     await core.settings.saveSmtp(userIdOf(req), bodyOf(req, smtpSettingsSchema));
     res.json({ settings: await core.settings.get(userIdOf(req)) });

@@ -1,0 +1,272 @@
+import { z } from 'zod';
+
+/* ---------- enums ---------- */
+
+/**
+ * One row per message. Follow-ups are their own rows in the same thread (step 1, 2, …).
+ * draft → queued (approved) → sending → sent → replied | bounced; failed / cancelled end a message early.
+ */
+export const EMAIL_STATUSES = [
+  'draft',
+  'queued',
+  'sending',
+  'sent',
+  'replied',
+  'bounced',
+  'failed',
+  'cancelled',
+] as const;
+export type EmailStatus = (typeof EMAIL_STATUSES)[number];
+
+export const EMAIL_EVENT_TYPES = [
+  'approved',
+  'sent',
+  'retry',
+  'failed',
+  'replied',
+  'bounced',
+  'opted_out',
+  'cancelled',
+] as const;
+export type EmailEventType = (typeof EMAIL_EVENT_TYPES)[number];
+
+export const SUPPRESSION_REASONS = ['bounced', 'opt_out', 'manual'] as const;
+export type SuppressionReason = (typeof SUPPRESSION_REASONS)[number];
+
+export const TEMPLATE_KINDS = ['initial', 'follow_up'] as const;
+export type TemplateKind = (typeof TEMPLATE_KINDS)[number];
+
+export const CAMPAIGN_STATUSES = ['active', 'paused'] as const;
+export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
+
+/** Initial email + at most this many follow-ups. */
+export const MAX_FOLLOW_UPS = 3;
+
+/** Variables a template may use, written as {{name}}. */
+export const TEMPLATE_VARIABLES = {
+  firstName: 'Contact first name ("there" when unknown)',
+  company: 'Company name',
+  role: 'Job title',
+  opener: 'One or two sentences on why you fit this job (written by AI when the campaign uses it)',
+  mySkills: 'Your skills that this job asks for',
+  matchReasons: 'Why the job matched your profile',
+  resumeLine: '"My resume is attached." or your resume link, or nothing',
+  resumeLink: 'Public link to your resume, if you set one',
+  myName: 'Your name',
+  signature: 'Your name, phone and links',
+} as const;
+export type TemplateVariable = keyof typeof TEMPLATE_VARIABLES;
+
+/** Added below every email body when it is sent (not stored in the draft). */
+export const OPT_OUT_LINE = 'If this is not relevant, reply "no" and I won\'t email again.';
+
+const VARIABLE_RE = /\{\{\s*([a-zA-Z]+)\s*\}\}/g;
+
+/** Unknown {{names}} in a template text. */
+export function unknownVariables(text: string): string[] {
+  const out = new Set<string>();
+  for (const m of text.matchAll(VARIABLE_RE)) if (!(m[1]! in TEMPLATE_VARIABLES)) out.add(m[1]!);
+  return [...out];
+}
+
+/* ---------- input schemas ---------- */
+
+const knownVariables = (field: string) => (text: string, ctx: z.RefinementCtx) => {
+  const unknown = unknownVariables(text);
+  if (unknown.length) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [field],
+      message: `Unknown variable: ${unknown.map(v => `{{${v}}}`).join(', ')}`,
+    });
+  }
+};
+
+export const templateInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    kind: z.enum(TEMPLATE_KINDS),
+    /** follow-ups are sent as "Re: <first subject>" in the same thread, so theirs is ignored */
+    subject: z.string().trim().max(200).default(''),
+    body: z.string().trim().min(1).max(5000),
+  })
+  .superRefine((t, ctx) => {
+    knownVariables('subject')(t.subject, ctx);
+    knownVariables('body')(t.body, ctx);
+    if (t.kind === 'initial' && !t.subject) {
+      ctx.addIssue({ code: 'custom', path: ['subject'], message: 'Enter a subject' });
+    }
+  });
+export type TemplateInput = z.input<typeof templateInputSchema>;
+
+const campaignFields = {
+  name: z.string().trim().min(1).max(80),
+  templateId: z.uuid(),
+  /** follow-up templates in order; the gaps between them come from the sending rules */
+  followUpTemplateIds: z.array(z.uuid()).max(MAX_FOLLOW_UPS).default([]),
+  attachResume: z.boolean().default(true),
+  /** write each opener with the AI provider from settings */
+  useAi: z.boolean().default(false),
+};
+export const campaignInputSchema = z.object(campaignFields);
+export type CampaignInput = z.input<typeof campaignInputSchema>;
+
+export const campaignUpdateSchema = z
+  .object({
+    name: campaignFields.name,
+    templateId: campaignFields.templateId,
+    followUpTemplateIds: z.array(z.uuid()).max(MAX_FOLLOW_UPS),
+    attachResume: z.boolean(),
+    useAi: z.boolean(),
+    status: z.enum(CAMPAIGN_STATUSES),
+  })
+  .partial();
+export type CampaignUpdate = z.infer<typeof campaignUpdateSchema>;
+
+/** One draft per job: to the given contact, or the best contact found for the job's company. */
+export const draftRequestSchema = z.object({
+  items: z
+    .array(z.object({ jobId: z.uuid(), contactId: z.uuid().optional() }))
+    .min(1)
+    .max(100),
+});
+export type DraftRequest = z.infer<typeof draftRequestSchema>;
+
+export const emailUpdateSchema = z
+  .object({
+    subject: z.string().trim().min(1).max(200),
+    body: z.string().trim().min(1).max(10_000),
+  })
+  .partial()
+  .refine(u => u.subject !== undefined || u.body !== undefined, { message: 'Nothing to change' });
+export type EmailUpdate = z.infer<typeof emailUpdateSchema>;
+
+/** Approve drafts by id (an initial email approves its follow-ups too) or every draft of a campaign. */
+export const approveSchema = z
+  .object({ ids: z.array(z.uuid()).min(1).max(500).optional(), campaignId: z.uuid().optional() })
+  .refine(a => !!a.ids !== !!a.campaignId, { message: 'Send either ids or campaignId' });
+export type ApproveInput = z.infer<typeof approveSchema>;
+
+const csvOf = <T extends readonly [string, ...string[]]>(values: T) =>
+  z
+    .string()
+    .optional()
+    .transform(s => (s ? s.split(',').map(v => v.trim()) : []))
+    .pipe(z.array(z.enum(values)));
+
+export const emailListQuerySchema = z.object({
+  status: csvOf(EMAIL_STATUSES),
+  campaignId: z.uuid().optional(),
+  cursor: z.string().max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type EmailListQuery = z.infer<typeof emailListQuerySchema>;
+
+export const suppressionInputSchema = z.object({ email: z.email().trim().toLowerCase() });
+
+export const resumeUploadSchema = z.object({
+  fileName: z.string().trim().min(1).max(200),
+  /** PDF bytes, base64; resumes are small, 5 MB at most */
+  contentBase64: z.base64().max(7_000_000),
+  /** a public link to the same resume, for {{resumeLink}} */
+  publicLink: z.url().max(300).optional(),
+  /** plain text of the resume, used by the AI opener (the client can extract it) */
+  text: z.string().max(50_000).optional(),
+});
+export type ResumeUpload = z.infer<typeof resumeUploadSchema>;
+
+/* ---------- what the API returns ---------- */
+
+export type TemplateView = {
+  id: string;
+  name: string;
+  kind: TemplateKind;
+  subject: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CampaignView = {
+  id: string;
+  name: string;
+  status: CampaignStatus;
+  templateId: string;
+  followUpTemplateIds: string[];
+  attachResume: boolean;
+  useAi: boolean;
+  createdAt: string;
+  /** emails per status (initial emails and follow-ups) */
+  counts: Partial<Record<EmailStatus, number>>;
+};
+
+export type EmailView = {
+  id: string;
+  threadId: string;
+  campaignId: string;
+  campaign: string;
+  step: number;
+  to: string;
+  contact: { id: string; name: string | null; role: string | null } | null;
+  companyId: string;
+  company: string;
+  job: { id: string; title: string } | null;
+  subject: string;
+  body: string;
+  status: EmailStatus;
+  scheduledAt: string | null;
+  sentAt: string | null;
+  error: string | null;
+  attempts: number;
+  createdAt: string;
+};
+
+export type EmailEventView = { type: EmailEventType; detail: Record<string, unknown>; at: string };
+export type EmailDetail = EmailView & { footer: string; events: EmailEventView[] };
+
+export type EmailListResponse = { emails: EmailView[]; nextCursor: string | null };
+
+export type DraftResult = {
+  /** initial drafts made (their follow-ups are drafted with them) */
+  created: EmailView[];
+  skipped: { jobId: string; contactId?: string; reason: string }[];
+  /** the AI could not write an opener for these, so the built-in opener was used */
+  aiFallbacks: number;
+};
+
+export type SuppressionView = { email: string; reason: SuppressionReason; createdAt: string };
+
+/** What a resume says about its owner, read by AI or by patterns. Only what the resume states; empty when it does not. */
+export type ResumeData = {
+  name: string;
+  email: string;
+  phone: string;
+  location: string;
+  links: { linkedin: string; github: string; portfolio: string };
+  currentCompany: string;
+  /** job titles this person could hold next, in the words postings use, most likely first */
+  designations: string[];
+  skills: string[];
+  experienceMonths: number | null;
+  cities: string[];
+  /** two sentences: the role and seniority the resume points to */
+  summary: string;
+};
+
+/** Profile fields filled from the resume, for the user to check before saving. */
+export type ResumeParseResult = { data: ResumeData; source: 'ai' | 'patterns' };
+
+export type ResumeView = {
+  fileName: string;
+  sizeBytes: number;
+  publicLink: string | null;
+  hasText: boolean;
+  createdAt: string;
+};
+
+export type DashboardSummary = {
+  today: { sent: number; limit: number; remaining: number; replies: number; bounces: number };
+  drafts: number;
+  queued: number;
+  campaigns: { id: string; name: string; drafted: number; sent: number; replied: number; bounced: number }[];
+};

@@ -43,6 +43,10 @@ export function jobRoutes(core: Core) {
     res.json({ job: await core.jobs.get(userIdOf(req), jobIdOf(req)) });
   });
 
+  r.post('/:id/ai-score', async (req, res) => {
+    res.json({ ai: await core.jobs.aiScore(userIdOf(req), jobIdOf(req)) });
+  });
+
   r.patch('/:id/match', async (req, res) => {
     const { action } = bodyOf(req, matchActionSchema);
     res.json({ job: await core.jobs.act(userIdOf(req), jobIdOf(req), action) });

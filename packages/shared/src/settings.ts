@@ -2,6 +2,17 @@ import { z } from 'zod';
 import { AI_PROVIDERS, PROVIDER_KEYS, SMTP_PRESET_NAMES, type ProviderName } from '@shared/enums';
 
 /* ---------- AI ---------- */
+
+/** Model suggestions per provider for the settings screen; any model id the provider accepts works. */
+export const AI_SUGGESTED_MODELS: Record<(typeof AI_PROVIDERS)[number], string> = {
+  gemini: 'gemini-2.5-flash',
+  claude: 'claude-opus-5-5',
+  openai: 'gpt-5-mini',
+  groq: 'llama-3.3-70b-versatile',
+  openrouter: 'openrouter/auto',
+  mistral: 'mistral-small-latest',
+  deepseek: 'deepseek-chat',
+};
 export const aiSettingsSchema = z.discriminatedUnion('enabled', [
   z.object({ enabled: z.literal(false) }),
   z.object({
@@ -43,6 +54,8 @@ export const sendingRulesSchema = z
     timezone: z.string().min(1).max(64).default('Asia/Kolkata'),
     followUps: z.array(z.number().int().min(1).max(60)).max(3).default([3, 7]),
     stopOnReply: z.boolean().default(true),
+    /** do not email a second person at the same company within this many days */
+    companyCooldownDays: z.number().int().min(0).max(365).default(30),
   })
   .refine(r => r.minDelayMinutes <= r.maxDelayMinutes, {
     message: 'Minimum delay must be less than maximum delay',
