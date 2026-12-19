@@ -89,6 +89,25 @@ def default_port_check():
         return False
 
 
+_RESOLVER = None
+# Public resolvers used when the system has no resolver config (Android has no /etc/resolv.conf)
+FALLBACK_NAMESERVERS = ["1.1.1.1", "8.8.8.8", "9.9.9.9"]
+
+
+def _resolver():
+    """The system resolver, or one using public nameservers when the system has none configured."""
+    global _RESOLVER
+    if _RESOLVER is None:
+        import dns.resolver
+
+        try:
+            _RESOLVER = dns.resolver.Resolver()
+        except dns.resolver.NoResolverConfiguration:
+            _RESOLVER = dns.resolver.Resolver(configure=False)
+            _RESOLVER.nameservers = list(FALLBACK_NAMESERVERS)
+    return _RESOLVER
+
+
 def resolve_mail(domain):
     """Can ``domain`` receive mail? Returns ``(status, hosts)``.
 
@@ -102,9 +121,11 @@ def resolve_mail(domain):
     except ImportError:
         return "unknown", []
 
+    resolver = _resolver()
+
     def ask(kind):
         try:
-            return dns.resolver.resolve(domain, kind, lifetime=DNS_TIMEOUT)
+            return resolver.resolve(domain, kind, lifetime=DNS_TIMEOUT)
         except (dns.resolver.NoAnswer, dns.resolver.NXDOMAIN):
             return None
 

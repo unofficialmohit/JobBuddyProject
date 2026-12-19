@@ -193,7 +193,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-def run_resolve(answers, domain="acme.dev"):
+def run_resolve(answers, domain="acme.dev", no_config=False):
     import sys
     import types
     exc = types.ModuleType("dns.exception")
@@ -221,14 +221,29 @@ def run_resolve(answers, domain="acme.dev"):
             raise names[value]()
         return value
 
+    class NoResolverConfiguration(DNSException):
+        pass
+
+    class Resolver:
+        def __init__(self, configure=True):
+            if configure and no_config:
+                raise NoResolverConfiguration()
+            self.nameservers = []
+
+        def resolve(self, name, kind, lifetime=None):
+            return resolve(name, kind, lifetime)
+
     res.resolve = resolve
+    res.Resolver, res.NoResolverConfiguration = Resolver, NoResolverConfiguration
     pkg = types.ModuleType("dns")
     pkg.exception, pkg.resolver = exc, res
     saved = {k: sys.modules.get(k) for k in ("dns", "dns.exception", "dns.resolver")}
     sys.modules.update({"dns": pkg, "dns.exception": exc, "dns.resolver": res})
+    guess._RESOLVER = None
     try:
         return guess.resolve_mail(domain)
     finally:
+        guess._RESOLVER = None
         for k, v in saved.items():
             if v is None:
                 sys.modules.pop(k, None)
@@ -259,6 +274,11 @@ class ResolveMailTests(unittest.TestCase):
 
     def test_timeout_is_unknown(self):
         self.assertEqual(run_resolve({"MX": "Timeout"})[0], "unknown")
+
+    def test_works_without_system_resolver_config(self):
+        # Android has no /etc/resolv.conf: public nameservers are used instead
+        r = run_resolve({"MX": [Rec(10, "mx.acme.dev.")]}, no_config=True)
+        self.assertEqual(r, ("ok", ["mx.acme.dev"]))
 
 
 class MxCheckTests(unittest.TestCase):
@@ -296,3 +316,4 @@ class MxCheckTests(unittest.TestCase):
         fetcher = StubFetcher({"https://acme.dev/": "<p>info@acme.dev</p>"})
         r = emails.scrape(fetcher, "Acme", "acme.dev", [], 2, verifier=v, web_search=False)
         self.assertEqual(r["emails"], [])
+

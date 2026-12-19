@@ -27,7 +27,8 @@
       "@db/*": ["${configDir}/../../packages/db/src/*"],
       "@core/*": ["${configDir}/../../packages/core/src/*"],
       "@api/*": ["${configDir}/../../apps/api/src/*"],
-      "@api-test/*": ["${configDir}/../../apps/api/test/*"]
+      "@api-test/*": ["${configDir}/../../apps/api/test/*"],
+      "@core-test/*": ["${configDir}/../../packages/core/test/*"]
     }
   }
 }

@@ -466,8 +466,10 @@ JWT_SECRET=long-random-string         # openssl rand -base64 48
 | 4. Email engine ✅ (live check pending) | Templates, AI layer, drafts, review, sending engine, locks, IMAP tracking, follow-ups, suppression | End-to-end: 3 test emails sent to your own inboxes, reply detected, follow-up cancelled |
 | 5. Web ✅ | All pages + onboarding wizard | Full flow in browser |
 | 6. Mobile (debug) ✅ | **6a.** `npx @react-native-community/cli init JobBuddy --version 0.89.1` inside `apps/mobile` (fresh native folders) · **6b.** bring over Maalem infra per §9.1, delete everything Maalem-specific · **6c.** bump libraries per §9.2 · **6d.** ui-ux-pro-max → theme + `components/ui`, then impeccable repolish · **6e.** features one by one against the laptop API | App builds on emulator with no Maalem leftovers (`grep -ri maalem` empty); full flow works |
-| 7. Mobile (release) | Embedded backend bundle (esbuild node18), boot handshake (secrets from `.env` via bridge), foreground service · ~~backup export/import~~ dropped: the data lives in the user's own Supabase, which they can open, query and export from its dashboard | Full flow on a phone with the laptop off |
-| 8. Hardening | Unit tests (core), API tests, error/log screen, docs, hosted deploy guide | README lets a fresh machine run everything |
+| 7. Mobile (release) ✅ | Embedded backend bundle (esbuild node18), boot handshake (secrets from `.env` via bridge), foreground service · ~~backup export/import~~ dropped: the data lives in the user's own Supabase, which they can open, query and export from its dashboard | Full flow on a phone with the laptop off |
+| 8. Hardening ✅ | Unit tests (core), API tests, error/log screen, docs, hosted deploy guide ([docs/DEPLOY.md](docs/DEPLOY.md)) | README lets a fresh machine run everything |
+
+**All phases are complete after Phase 8.** There is no Phase 9; later work (fixes from manual testing, new sources or finders, an iOS build) is handled as small follow-ups.
 
 **End of every phase: clean-up pass.** Run `yarn check` (lint, format, typecheck, tests, `dependency-cruiser` for cycles and cross-feature imports, `knip` for unused files and exports), check file sizes against §2.1, and move anything misplaced. Nothing goes to the next phase with warnings.
 

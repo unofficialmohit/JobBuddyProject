@@ -4,7 +4,7 @@ JobBuddy is a personal job-search assistant. It collects job listings, ranks the
 
 It runs as a **web app**, an **Android app**, and an **API**. The Android app can run the whole backend **inside the phone**, so it works with no server at all.
 
-> **Status:** early development. The backend (accounts, profile, settings, encrypted secrets, job discovery with matching, HR contact discovery, the email engine) the web app and the Android app (debug build, talking to the API on a laptop) are done. Next: the release app with the backend running on the phone. See [PLAN.md](PLAN.md) for the full roadmap.
+> **Status:** all planned phases are complete: API, web app and Android app (with its own built-in server). See [PLAN.md](PLAN.md) for the design and roadmap.
 
 ## Download
 
@@ -16,35 +16,64 @@ The download is the app with its own built-in server: it works with the laptop o
 
 ## Features
 
-**Available now (API and web app)**
-- Email + password accounts with short-lived access tokens and rotating refresh tokens
-- Profile: designations, skills, cities, work mode (remote / hybrid / office), salary range, experience
-- Settings for an optional AI provider, SMTP / IMAP with an App Password, sending rules (daily limit, delay, time window, follow-ups), and API keys for email-finder and job-source services
-- Every secret (App Password, AI key, provider keys) is encrypted at rest with AES-256-GCM and never returned to clients
-- Job sources: company job boards (Greenhouse, Lever, Ashby, Workday), remote job boards and feeds, Hacker News "Who is hiring", and the Adzuna, Jooble and FindWork APIs when keys are set (Settings → API keys; Jooble: jooble.org/api/about, FindWork: findwork.dev/developers). With the optional scraper worker running, LinkedIn, Naukri, Wellfound and company career pages are read too, and the worker also scrapes company websites for HR emails as an extra contact-discovery step (merged with the built-in website step). Without the worker these sources show "Needs the scraper worker" and everything else works as before. Duplicates across sources are stored once: company names ignore Inc/Ltd/Pvt/GmbH/LLC and punctuation, titles ignore case and punctuation (seniority stays), a remote or place-less copy matches the same role in a city, and a job already stored from one board is not stored again when another lists it (its missing salary, text and date are filled in). A refresh runs every 6 hours and on demand.
-- Add any company's careers page on a supported job board, or paste a job link or the job text
-- Matching: an explainable 0–100 score per job (skills, title, experience, location and remote eligibility, salary, freshness) with a reason for every point, sorted into Qualified, Review and Rejected
-- Shortlist, dismiss and undo
-- HR contacts for a job's company: emails in the job post, the company website (robots.txt respected, one request per second), then Hunter, Tomba, Snov, Apollo and GetProspect when keys are set, and finally guessed inboxes marked unverified. Stops at the first confident contact and never repeats a paid lookup for the same company within 30 days.
+### Accounts and security
+- Email + password accounts with short-lived access tokens and rotating refresh tokens; log in to the same account on the web and on any phone that shares the database
+- Change password from Settings
+- Every secret (App Password, AI key, provider keys) is encrypted at rest with AES-256-GCM and never sent back to the app; keys are shown masked
+- In-app API keys: each user enters their own provider keys in Settings, or pastes them all at once as JSON (Import keys)
+
+### Profile and resumes
+- Profile: designations, skills, cities, work mode (remote / hybrid / office), salary range, experience, signature links (phone, LinkedIn, GitHub, portfolio)
+- Upload a resume PDF (2 MB at most) and fill the profile from it, with an AI provider or with built-in patterns when there is none
+- Several resumes: name them, pick a default, and choose which one each campaign attaches
+
+### Finding jobs
+- Company job boards (Greenhouse, Lever, Ashby, Workday) plus a catalog of about 580 company career pages, read a few at a time in rotation so a refresh stays quick
+- Remote boards and feeds: Remotive, RemoteOK, Jobicy, Himalayas, Arbeitnow, We Work Remotely, Hacker News "Who is hiring"
+- Key-based APIs: Adzuna, Jooble, FindWork (enter keys in Settings → API keys)
+- With the optional Python worker: LinkedIn, Wellfound and company career pages; on the phone, Naukri is read through a hidden in-app browser
+- Turn each source on or off; a source that needs a missing key stays off and says so
+- Polite fetching: timeouts, limited retries, and a source that rate-limits is skipped for the rest of that refresh; one failing source never fails the refresh
+- Duplicates stored once: company names ignore Inc/Ltd/Pvt/GmbH/LLC and punctuation, titles ignore case, a remote copy matches the same role in a city, and a second listing fills in missing salary, text and date
+- Refresh every 6 hours and on demand (with a spinner in the header); add a careers page, or paste a job link or job text
+- Posted date and time on every job; search with a 2-second debounce; filters by bucket, status and work mode; sort by match or recency
+
+### Matching
+- An explainable 0–100 score per job (skills, title, experience, location and remote eligibility, salary, freshness) with a reason for every point
+- Sorted into Qualified, Review and Rejected; shortlist, dismiss and undo
+- Optional AI fit score (1–5 with a reason: apply / consider / skip)
+
+### Finding who to email
+- A discovery waterfall that stops at the first confident contact: emails in the job post, the company website (robots.txt respected), the Python finder, Hunter, Tomba, Snov, Apollo, GetProspect, Skrap, LeadMagic, Prospeo, AI lookup (only addresses the AI quotes verbatim from the web), then guessed inboxes marked unverified
+- The Python finder crawls the company site, learns the address pattern from public sources, checks MX records with DNS, verifies over SMTP where allowed and scores each address
+- Company inboxes (hr@, careers@, sales@ …) are checked and shown on the job only when they are valid
+- Turn each email finder on or off in Settings → Email finders; paid lookups are not repeated for the same company within 30 days
 - Add contacts by hand or import a CSV
 
-- Resume: upload a PDF (5 MB at most) and fill the profile from its text, with an AI provider or with built-in patterns when there is none
-- Optional AI fit score (1–5 with a reason, then apply / consider / skip) on top of the rule-based score
-- Templates: starter templates for first emails and follow-ups, with variables (`{{firstName}}`, `{{company}}`, `{{role}}`, `{{opener}}`, `{{mySkills}}` and more). A line whose variable is empty is dropped.
-- Campaigns: draft emails for chosen jobs, review and edit each one (or rewrite it), then approve. Drafts skip suppressed addresses, people already emailed, and companies contacted within the cooldown (30 days by default).
-- Sending at intervals: daily limit, a random gap between emails, a sending window in your timezone, retries with backoff, and up to 3 follow-ups in the same thread
-- Tracking over IMAP: replies stop the follow-ups, bounces and "please don't email me" replies add the address to the suppression list, and auto-replies are ignored
-- Every email ends with an opt-out line. A dashboard shows today's sends and replies plus counts for each campaign.
-- AI is optional everywhere: skip it and JobBuddy works with templates and rule-based matching
+### Writing and sending emails
+- Templates for first emails and follow-ups with variables (`{{firstName}}`, `{{company}}`, `{{role}}`, `{{opener}}`, `{{mySkills}}` …); a line whose variable is empty is dropped
+- Campaigns: draft emails for one job or many, review and edit each draft (or rewrite the opener with AI), then approve
+- Drafts skip suppressed addresses, people already emailed and companies contacted within the cooldown (30 days by default)
+- Sending from your own mailbox (SMTP with an App Password): daily limit with a warm-up (5 a day, then +3 a day), a random gap between emails, a sending window in your timezone, retries with backoff, and up to 3 follow-ups in the same thread
+- Reply tracking over IMAP: a reply stops the follow-ups, bounces and "please don't email me" replies add the address to the do-not-email list, auto-replies are ignored
+- Every email ends with an opt-out line
+- Today screen: drafts waiting for review, queued emails, today's sends and replies, new qualified jobs and per-campaign results
+- Outbox: every thread with its steps, status and when the next email goes out
 
-**Web app**
-- A setup wizard: AI provider (optional), resume upload that fills in your details, job preferences, email account with a login check, sending rules, and extra job sources (optional)
-- Today: what waits for review, what is queued, today's sends and replies, new qualified jobs and campaign results
-- Jobs: filter by bucket, status and work mode, search, see the reason behind every point of the score, find contacts, and draft emails for one job or a selection
-- Review: read and edit each draft and its follow-ups, rewrite the opener, approve or cancel
-- Outbox: every thread with its steps drawn as a line, its status and when the next email goes out
-- Campaigns, templates (with a live preview), contacts (add or import a CSV) and all settings, including the do-not-email list
+### Android app
+- Runs the whole backend inside the phone (embedded Node.js), talking to your Supabase database, so it works with the laptop off
+- Keeps sending in the background with a foreground service and a live notification ("3 of 8 emails sent today · 4 waiting to send · 1 reply today"); asks to be excluded from battery optimisation
+- Settings → System: status of the built-in server and the Python worker, with live logs you can copy
+- Animated launch screen, light and dark themes, 10 languages (English, Hindi, Punjabi, Chinese, Russian, Japanese, Spanish, French, German, Portuguese)
+- Tap back twice to exit from the jobs list or the login screen
+
+### Web app
+- A setup wizard: AI provider (optional), resume, job preferences, email account with a login check, sending rules, extra job sources
+- Every screen of the phone app: jobs, review, outbox, campaigns, templates, contacts, resumes, all settings and the do-not-email list
 - Works on phones, in light and dark themes
+
+### AI is optional everywhere
+Gemini, Claude, OpenAI, Groq, OpenRouter, Mistral or DeepSeek, called with plain `fetch`. Skip it and JobBuddy works with templates and rule-based matching. With AI on, resume text and job descriptions are sent to the provider you chose.
 
 ## How it is built
 
@@ -52,12 +81,15 @@ The download is the app with its own built-in server: it works with the laptop o
 jobbuddy/
 ├─ apps/
 │  ├─ api/              Express 5 HTTP API (thin layer over packages/core)
-│  └─ web/              Next.js web app (talks to the API through its own server routes)
+│  ├─ web/              Next.js web app (talks to the API through its own server routes)
+│  ├─ mobile/           React Native Android app (embeds the API with nodejs-mobile)
+│  └─ scraper/          Optional Python worker (job scraping, email finder)
 ├─ packages/
 │  ├─ shared/           zod schemas + types shared by api, web and mobile
 │  ├─ db/               Drizzle schema, migrations, Postgres / PGlite client
-│  ├─ core/             business logic: auth, profile, settings, encryption
+│  ├─ core/             business logic: auth, profile, settings, jobs, contacts, outreach, AI
 │  └─ config/           shared TypeScript config
+├─ docs/DEPLOY.md       hosting guide
 └─ PLAN.md              architecture and roadmap
 ```
 
@@ -71,7 +103,8 @@ jobbuddy/
 | Database | PostgreSQL (Supabase) in production; PGlite (Postgres in WebAssembly) for local development and tests |
 | ORM | Drizzle |
 | Email | nodemailer (SMTP), imapflow (IMAP) |
-| Mobile | React Native 0.89 (Android); nodejs-mobile will run the backend on the device in the release build |
+| Mobile | React Native 0.89 (Android), React Navigation, TanStack Query, zustand + MMKV, Reanimated; nodejs-mobile runs the backend on the device |
+| Scraper | Python 3.10+ standard library server, BeautifulSoup, dnspython |
 | Web | Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn/ui, TanStack Query, react-hook-form |
 | Quality | ESLint, Prettier, Vitest, dependency-cruiser, knip |
 
@@ -127,6 +160,10 @@ The scraper is a small Python worker in `apps/scraper` that reads LinkedIn, Nauk
 - Worker tests (offline): `yarn workspace @jobbuddy/scraper test:py`. They are not part of `yarn test`, so machines without Python are not affected.
 - Hosted API: run the worker on the same host (it listens on `127.0.0.1`, port `SCRAPER_PORT`, default 4100), then set `SCRAPER_URL` and the same `SCRAPER_TOKEN` for both the API and the worker. Do not expose the worker publicly.
 
+### Hosting
+
+To run the API and web app on a server and share one account with the phone, follow [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ### Use a hosted database (Supabase)
 
 1. Create `apps/api/.env.production` from the example and set `DATABASE_URL` to the **Session pooler** connection string from Supabase (Project → Connect). URL-encode special characters in the password (`@` → `%40`).
@@ -148,7 +185,7 @@ yarn db:migrate:prod
 | `AUTO_MIGRATE` | no | Run migrations on start (default: on for PGlite, off for Postgres) |
 | `JOBS_SCHEDULER` | no | `on` (default) refreshes jobs every 6 hours for every user with a profile; `off` disables it |
 | `OUTREACH_SCHEDULER` | no | `on` (default) sends approved emails every 30 seconds and checks inboxes every 10 minutes; `off` disables both |
-| `HUNTER_API_KEY`, `TOMBA_API_KEY`, `TOMBA_SECRET`, `APOLLO_API_KEY`, `GETPROSPECT_API_KEY`, `SNOV_CLIENT_ID`, `SNOV_CLIENT_SECRET` | no | Email-finder services. A key a user saves in Settings overrides the server's key. |
+| `HUNTER_API_KEY`, `TOMBA_API_KEY`, `TOMBA_SECRET`, `APOLLO_API_KEY`, `GETPROSPECT_API_KEY`, `SKRAP_API_KEY`, `LEADMAGIC_API_KEY`, `PROSPEO_API_KEY`, `SNOV_CLIENT_ID`, `SNOV_CLIENT_SECRET` | no | Email-finder services. A key a user saves in Settings overrides the server's key. |
 | `SEARXNG_URL` | no | Optional SearXNG instance (with the `json` format enabled) the scraper worker uses for web email search and company website lookup. Unset: DuckDuckGo's HTML search. |
 | `GITHUB_TOKEN` | no | Optional GitHub token (no scopes). The scraper worker uses it for public commit-email and org-member lookups that teach it a company's address format; without it the lower anonymous limit applies. |
 | `SCRAPER_URL`, `SCRAPER_TOKEN` | no | Optional Python scraper worker, e.g. `http://127.0.0.1:4100`. The token, if set, must match the worker's `SCRAPER_TOKEN`. Unset: the scraper sources and the contact step are skipped. |
@@ -172,11 +209,18 @@ All routes are under `/api/v1`. Everything except `/auth/*` needs `Authorization
 | POST | `/auth/signup`, `/auth/login` | Create an account / log in, returns user + tokens |
 | POST | `/auth/refresh`, `/auth/logout` | Rotate or revoke a refresh token |
 | GET | `/me` | Current user and onboarding progress |
+| POST | `/account/password` | Change the password (current one required) |
 | GET / PUT | `/profile` | Read or save the job-search profile |
 | GET | `/settings` | All settings, with secrets masked |
 | PUT | `/settings/ai`, `/settings/smtp`, `/settings/sending`, `/settings/providers` | Save one settings group |
+| GET / PUT | `/jobs/sources` | Job sources with on/off state, readiness and last result / turn sources on or off |
+| GET / PUT | `/contacts/finders` | Email finders with on/off state and readiness / turn finders on or off |
 | POST | `/settings/smtp/test` | Check the saved SMTP login |
 | POST | `/settings/ai/test` | Send one short prompt to the saved AI provider |
+| GET / POST | `/resumes` | Your resumes / upload one (PDF, 2 MB at most) |
+| PATCH / DELETE | `/resumes/:id` | Rename / remove a resume |
+| POST | `/resumes/:id/default` | Make a resume the default |
+| GET | `/resumes/:id/file` | Download the PDF |
 | GET / PUT | `/resume` | Resume details / upload a PDF `{ fileName, contentBase64, publicLink?, text? }` |
 | POST | `/resume/parse` | Suggest profile fields from the resume text (AI, or patterns without AI) |
 | GET | `/jobs` | Matched jobs. Filters: `bucket`, `status`, `mode` (comma-separated), `q`, `city`; `sort=score\|recent`; cursor pagination with `limit` and `cursor` (send back `nextCursor`) |
@@ -204,6 +248,7 @@ All routes are under `/api/v1`. Everything except `/auth/*` needs `Authorization
 | POST | `/emails/:id/cancel` | Cancel an email that has not been sent, and its follow-ups |
 | GET / POST | `/suppressions` | Addresses that are never emailed / add one |
 | DELETE | `/suppressions/:email` | Remove an address from the list |
+| GET | `/system/status`, `/system/logs` | Server and worker status / logs since start (secrets removed; off with `SYSTEM_LOGS=off`) |
 | GET | `/dashboard/summary` | Today's sends and replies, threads waiting for review (`drafts`), approved emails waiting to send (`queued`, follow-ups included), and per-campaign counts |
 
 Request bodies are validated with the zod schemas in `packages/shared`. Errors share one shape: `{ "error": { "code", "message", "details?" } }`.

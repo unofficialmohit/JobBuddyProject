@@ -14,7 +14,7 @@ import tseslint from 'typescript-eslint';
 const WORKSPACES = {
   'packages/shared': ['@shared'],
   'packages/db': ['@db'],
-  'packages/core': ['@core'],
+  'packages/core': ['@core', '@core-test'],
   'apps/api': ['@api', '@api-test'],
   'apps/web': ['@web'],
   'apps/mobile': ['@mobile'],

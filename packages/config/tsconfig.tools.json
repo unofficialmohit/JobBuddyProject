@@ -10,6 +10,7 @@
       "@core/*": ["../core/src/*"],
       "@api/*": ["../../apps/api/src/*"],
       "@api-test/*": ["../../apps/api/test/*"],
+      "@core-test/*": ["../core/test/*"],
       "@web/*": ["../../apps/web/src/*"],
       "@mobile/*": ["../../apps/mobile/src/*"]
     }
