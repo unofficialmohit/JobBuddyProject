@@ -17,7 +17,7 @@ It runs as a **web app**, an **Android app**, and an **API**. The Android app ca
 - Add any company's careers page on a supported job board, or paste a job link or the job text
 - Matching: an explainable 0–100 score per job (skills, title, experience, location and remote eligibility, salary, freshness) with a reason for every point, sorted into Qualified, Review and Rejected
 - Shortlist, dismiss and undo
-- HR contacts for a job's company: emails in the job post, the company website (robots.txt respected, one request per second), then Hunter, Tomba, Snov and Apollo when keys are set, and finally guessed inboxes marked unverified. Stops at the first confident contact and never repeats a paid lookup for the same company within 30 days.
+- HR contacts for a job's company: emails in the job post, the company website (robots.txt respected, one request per second), then Hunter, Tomba, Snov, Apollo and GetProspect when keys are set, and finally guessed inboxes marked unverified. Stops at the first confident contact and never repeats a paid lookup for the same company within 30 days.
 - Add contacts by hand or import a CSV
 
 **Planned**

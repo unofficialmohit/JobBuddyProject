@@ -10,13 +10,23 @@ export const CONTACT_SOURCES = [
   'tomba',
   'snov',
   'apollo',
+  'getprospect',
   'pattern',
   'manual',
   'csv',
 ] as const;
 export type ContactSource = (typeof CONTACT_SOURCES)[number];
 
-export const DISCOVERY_STEPS = ['job_post', 'website', 'hunter', 'tomba', 'snov', 'apollo', 'pattern'] as const;
+export const DISCOVERY_STEPS = [
+  'job_post',
+  'website',
+  'hunter',
+  'tomba',
+  'snov',
+  'apollo',
+  'getprospect',
+  'pattern',
+] as const;
 export type DiscoveryStepName = (typeof DISCOVERY_STEPS)[number];
 
 /** high: written by the company for hiring (job post, recruiter) · medium: a likely inbox · low: a guess */

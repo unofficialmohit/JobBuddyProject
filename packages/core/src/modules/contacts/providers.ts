@@ -1,4 +1,4 @@
-import type { Http } from '@core/modules/jobs/http';
+import { HttpError, type Http } from '@core/modules/jobs/http';
 import {
   HIRING_ROLE,
   LEADER_ROLE,
@@ -189,6 +189,85 @@ export async function apollo({ http }: Ctx, keys: Keys, domain: string): Promise
       null,
       person.email_status === 'verified',
     );
+    if (f) emails.push(f);
+  }
+  return { emails };
+}
+
+/* ---------- GetProspect: free people search by titles, then find at most two emails (costs credits) ---------- */
+
+type GetProspectPerson = {
+  full_name?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  email?: { status?: string | null; address?: string | null; revealed?: boolean | null } | null;
+  primary_position?: { job_title?: string | null } | null;
+};
+type GetProspectFind = { success?: boolean; data?: { email?: string | null; status?: string | null } | null };
+
+const GETPROSPECT_API = 'https://api.getprospect.com/v2';
+/** titles are matched as substrings here, so no bare "hr" (it would match unrelated titles) */
+const GETPROSPECT_TITLES = [
+  'recruiter',
+  'talent acquisition',
+  'human resources',
+  'hr manager',
+  'hr business partner',
+  'people operations',
+  'engineering manager',
+  'cto',
+];
+const GETPROSPECT_FINDS = 2;
+/** the email finder checks the mailbox live and can take over a minute */
+const GETPROSPECT_FIND_TIMEOUT_MS = 95_000;
+/** misses (404), timeouts (408) and rejected names (422) only skip that person; credit or key errors stop the step */
+const GETPROSPECT_SKIP = new Set([404, 408, 422]);
+
+export async function getprospect({ http }: Ctx, keys: Keys, domain: string): Promise<ProviderResult> {
+  const headers = { 'x-api-key': keys.apiKey ?? '' };
+  // searching is free without the enrich flags; it already says whether an email is known
+  const search = await http.postJson<{ data?: GetProspectPerson[] }>(
+    `${GETPROSPECT_API}/people/search`,
+    {
+      filters: {
+        company: { domain: { include: [domain] } },
+        person_job_title: { include: GETPROSPECT_TITLES },
+      },
+      page: 1,
+      per_page: 25,
+    },
+    { headers },
+  );
+  const people = (search.data ?? [])
+    .filter(p => (p.full_name || p.first_name) && !['invalid', 'not_found'].includes(lower(p.email?.status)))
+    .sort((a, b) => rolePriority(a.primary_position?.job_title) - rolePriority(b.primary_position?.job_title))
+    .slice(0, GETPROSPECT_FINDS);
+
+  const emails: FoundEmail[] = [];
+  for (const p of people) {
+    const name = p.full_name?.trim() || fullName(p.first_name, p.last_name);
+    const role = p.primary_position?.job_title ?? null;
+    let email = p.email?.revealed ? p.email.address : null;
+    let status = lower(p.email?.status);
+    if (!email) {
+      const who =
+        p.first_name && p.last_name ? { first_name: p.first_name, last_name: p.last_name } : { full_name: name ?? '' };
+      try {
+        const r = await http.postJson<GetProspectFind>(
+          `${GETPROSPECT_API}/email/find`,
+          { data: { ...who, domain } },
+          { headers, timeoutMs: GETPROSPECT_FIND_TIMEOUT_MS },
+        );
+        if (r.success === false) continue;
+        email = r.data?.email ?? null;
+        status = lower(r.data?.status);
+      } catch (err) {
+        if (err instanceof HttpError && GETPROSPECT_SKIP.has(err.status)) continue;
+        throw err;
+      }
+    }
+    if (!email || status === 'not_found' || status === 'invalid') continue;
+    const f = found(email, name, role, null, status === 'valid');
     if (f) emails.push(f);
   }
   return { emails };

@@ -26,6 +26,9 @@ export class HttpError extends Error {
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
+/** Per-call options: `timeoutMs` overrides the client's timeout for slow APIs. */
+type Init = RequestInit & { timeoutMs?: number };
+
 export function createHttp(opts: HttpOptions = {}) {
   const doFetch = opts.fetch ?? ((url, init) => fetch(url, init));
   const timeoutMs = opts.timeoutMs ?? 20_000;
@@ -33,14 +36,14 @@ export function createHttp(opts: HttpOptions = {}) {
   const maxBytes = opts.maxBytes ?? 15 * 1024 * 1024;
   const userAgent = opts.userAgent ?? 'JobBuddy/0.1 (personal job search assistant)';
 
-  async function request(url: string, init: RequestInit = {}): Promise<string> {
+  async function request(url: string, { timeoutMs: callTimeout, ...init }: Init = {}): Promise<string> {
     let lastError: unknown;
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {
         const res = await doFetch(url, {
           ...init,
           headers: { 'user-agent': userAgent, accept: 'application/json, text/html, */*', ...init.headers },
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: AbortSignal.timeout(callTimeout ?? timeoutMs),
           redirect: 'follow',
         });
         if (res.status === 429 || res.status >= 500) {
@@ -74,10 +77,9 @@ export function createHttp(opts: HttpOptions = {}) {
   };
 
   return {
-    text: (url: string, init?: RequestInit) => request(url, init),
-    json: async <T = unknown>(url: string, init?: RequestInit): Promise<T> =>
-      parseJson<T>(url, await request(url, init)),
-    postJson: async <T = unknown>(url: string, body: unknown, init: RequestInit = {}): Promise<T> =>
+    text: (url: string, init?: Init) => request(url, init),
+    json: async <T = unknown>(url: string, init?: Init): Promise<T> => parseJson<T>(url, await request(url, init)),
+    postJson: async <T = unknown>(url: string, body: unknown, init: Init = {}): Promise<T> =>
       parseJson<T>(
         url,
         await request(url, {

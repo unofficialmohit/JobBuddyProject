@@ -15,7 +15,7 @@ import {
 import { AppError } from '@core/errors';
 import { contactsFromCsv } from '@core/modules/contacts/csv';
 import { contactRank, extractEmails, type FoundEmail } from '@core/modules/contacts/emails';
-import { apollo, hunter, snov, tomba, type ProviderResult } from '@core/modules/contacts/providers';
+import { apollo, getprospect, hunter, snov, tomba, type ProviderResult } from '@core/modules/contacts/providers';
 import { createContactsRepository } from '@core/modules/contacts/repository';
 import { crawlSite, guessDomain, PATTERN_INBOXES, type MxCheck } from '@core/modules/contacts/website';
 import type { Http } from '@core/modules/jobs/http';
@@ -38,6 +38,7 @@ const PROVIDER_STEPS: Partial<Record<DiscoveryStepName, ProviderName>> = {
   tomba: 'tomba',
   snov: 'snov',
   apollo: 'apollo',
+  getprospect: 'getprospect',
 };
 
 const sortContacts = (list: ContactView[]) =>
@@ -142,7 +143,8 @@ export function createContactsService(db: Db, deps: Deps) {
             if (step === 'hunter') result = await hunter(ctx, keys, domain, job.company);
             else if (step === 'tomba') result = await tomba(ctx, keys, domain!);
             else if (step === 'snov') result = await snov(ctx, keys, domain!);
-            else result = await apollo(ctx, keys, domain!);
+            else if (step === 'apollo') result = await apollo(ctx, keys, domain!);
+            else result = await getprospect(ctx, keys, domain!);
             if (!domain && result.domain) {
               domain = result.domain;
               await repo.setCompanyDomain(job.companyId, domain);

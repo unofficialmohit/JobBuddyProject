@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { contactsFromCsv, parseCsv } from '@core/modules/contacts/csv';
 import { contactRank, extractEmails, inboxConfidence, personConfidence } from '@core/modules/contacts/emails';
-import { apollo, hunter, snov, tomba } from '@core/modules/contacts/providers';
+import { apollo, getprospect, hunter, snov, tomba } from '@core/modules/contacts/providers';
 import { crawlSite, guessDomain, parseRobots, registrableDomain, robotsAllows } from '@core/modules/contacts/website';
 import { createHttp, type FetchLike } from '@core/modules/jobs/http';
 
@@ -207,6 +207,89 @@ describe('finder services', () => {
         sourceUrl: null,
       },
     ]);
+  });
+
+  it('getprospect: free search, finds at most two hiring people, a miss only skips that person', async () => {
+    const { http, calls } = fake([
+      [
+        /people\/search/,
+        () => ({
+          data: [
+            {
+              full_name: 'Sam Sales',
+              primary_position: { job_title: 'Account Executive' },
+              email: { status: 'valid' },
+            },
+            {
+              first_name: 'Asha',
+              last_name: 'Rao',
+              full_name: 'Asha Rao',
+              primary_position: { job_title: 'Senior Technical Recruiter' },
+              email: { status: 'valid', revealed: false },
+            },
+            { full_name: 'Gone Person', primary_position: { job_title: 'Recruiter' }, email: { status: 'invalid' } },
+            { full_name: 'Chris Lead', primary_position: { job_title: 'CTO' }, email: { status: 'valid' } },
+          ],
+        }),
+      ],
+      [
+        /email\/find/,
+        (_u, init) => {
+          const { data } = JSON.parse(init!.body as string) as { data: Record<string, string> };
+          return data.first_name === 'Asha'
+            ? { success: true, data: { email: 'Asha@Acme.dev', status: 'valid' } }
+            : new Response(JSON.stringify({ success: false, errors: [{ name: 'NOT_FOUND' }] }), { status: 404 });
+        },
+      ],
+    ]);
+    const r = await getprospect(ctx(http), { apiKey: 'k' }, 'acme.dev');
+    const search = JSON.parse(calls[0]!.init!.body as string) as {
+      filters: { company: { domain: { include: string[] } }; person_job_title: { include: string[] } };
+    };
+    expect(search.filters.company.domain.include).toEqual(['acme.dev']);
+    expect(search.filters.person_job_title.include).not.toContain('hr');
+    expect((calls[0]!.init!.headers as Record<string, string>)['x-api-key']).toBe('k');
+    const finds = calls.filter(c => c.url.endsWith('/email/find'));
+    expect(finds.map(c => (JSON.parse(c.init!.body as string) as { data: object }).data)).toEqual([
+      { first_name: 'Asha', last_name: 'Rao', domain: 'acme.dev' },
+      { full_name: 'Chris Lead', domain: 'acme.dev' },
+    ]);
+    expect(r.emails).toEqual([
+      {
+        email: 'asha@acme.dev',
+        name: 'Asha Rao',
+        role: 'Senior Technical Recruiter',
+        confidence: 'high',
+        verified: true,
+        sourceUrl: null,
+      },
+    ]);
+  });
+
+  it('getprospect: uses an already revealed email and stops on a credits error', async () => {
+    const revealed = fake([
+      [
+        /people\/search/,
+        () => ({
+          data: [
+            {
+              full_name: 'Mei Lin',
+              primary_position: { job_title: 'HR Manager' },
+              email: { status: 'accept_all', revealed: true, address: 'mei@acme.dev' },
+            },
+          ],
+        }),
+      ],
+    ]);
+    const r = await getprospect(ctx(revealed.http), { apiKey: 'k' }, 'acme.dev');
+    expect(revealed.calls).toHaveLength(1);
+    expect(r.emails.map(e => [e.email, e.verified])).toEqual([['mei@acme.dev', false]]);
+
+    const broke = fake([
+      [/people\/search/, () => ({ data: [{ full_name: 'Asha Rao', primary_position: { job_title: 'Recruiter' } }] })],
+      [/email\/find/, () => new Response('{}', { status: 402 })],
+    ]);
+    await expect(getprospect(ctx(broke.http), { apiKey: 'k' }, 'acme.dev')).rejects.toThrow('HTTP 402');
   });
 });
 

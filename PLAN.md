@@ -151,7 +151,7 @@ Every step validates before moving on. "Skip" is offered where marked.
 | 4 | **Your details** | Name, email, phone, LinkedIn, GitHub, portfolio · **Designations** (chips: "React Native Developer", "Full Stack Developer") · **Skills / tech stack** (chips) · Experience (years + months) · Cities (chips) · Work mode (multi: Remote / Hybrid / Office) · Salary range (min, max, currency, per month/year) · Job type (full-time / contract / internship) · Notice period · Open to relocation | Skills is the most important field for matching. |
 | 5 | **Email account** | Preset (Gmail / Outlook / Zoho / Custom) → SMTP host, port, security, username, **App Password**, From name, Reply-to · IMAP host/port (auto-filled from preset) · **[Send test email]** | IMAP uses the same App Password to detect replies and bounces. Gmail: requires 2-Step Verification, then generate an App Password. |
 | 6 | **Sending rules** | Daily limit (default **20**), random delay between emails (default **3–8 min**), sending window (default **Mon–Fri 10:00–17:00**), timezone, follow-ups (default **2**, at **+3** and **+7** days), stop on reply (on) | Protects the account from spam flags. |
-| 7 | **Optional API keys** | Adzuna (app id/key), Careerjet, Hunter.io, Apollo, Snov.io | **[Skip]**. Unlocks more job sources and better HR email finding. |
+| 7 | **Optional API keys** | Adzuna (app id/key), Careerjet, Hunter.io, Tomba, Apollo, Snov.io, GetProspect | **[Skip]**. Unlocks more job sources and better HR email finding. |
 
 No "where to keep data" step: the database is fixed per build (release → Supabase, debug → local). Debug build, web and release all use the **same wizard**.
 
@@ -198,7 +198,7 @@ Pipeline: fetch → normalize → **relevance pre-filter** (title vs. designatio
 Waterfall, stops at the first confident hit:
 1. Emails written in the job description (regex).
 2. Company domain → crawl `/careers`, `/contact`, `/about`, `/jobs` pages for emails (respect robots.txt, 1 req/s per domain).
-3. Hunter.io → Apollo → Snov.io domain search, if keys were given.
+3. Hunter.io → Tomba → Snov.io → Apollo → GetProspect, if keys were given.
 4. Pattern guess (`careers@`, `hr@`, `jobs@`, `talent@`, `first.last@`) with an **MX record check only**, marked **"unverified"**.
 5. Manual add / CSV import.
 
@@ -209,7 +209,7 @@ Each contact stores: name, role, email, source, confidence (high/medium/low), ve
 **Built in Phase 3:**
 - Contacts are private to the user who found or added them (unique per user + email). A second find of the same email keeps the better confidence and fills in name and role.
 - Company domain: the company row, else links and emails in the posting (job boards, social sites and free mail never count), else Hunter finds it from the company name.
-- Finder services (official APIs): Hunter domain search, Tomba domain search, Snov async domain search (start → poll), Apollo free people search by hiring titles, then at most two paid email reveals. GetProspect is not wired: its API docs could not be confirmed.
+- Finder services (official APIs): Hunter domain search, Tomba domain search, Snov async domain search (start → poll), Apollo free people search by hiring titles, then at most two paid email reveals. GetProspect free people search by hiring titles, then at most two paid email finds (a miss costs nothing; the finder can take over a minute, so it gets a 95 s timeout).
 - `contact_lookups` remembers which step ran for a user + company; paid and slow steps are not repeated within 30 days unless forced.
 - Mail-server check: system DNS, falling back to DNS-over-HTTPS (the phone's Node may have no resolver). Pattern guesses (careers@, hr@, jobs@) only when nothing real was found.
 
