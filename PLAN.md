@@ -206,6 +206,13 @@ Waterfall, stops at the first confident hit:
 
 Each contact stores: name, role, email, source, confidence (high/medium/low), verified flag, company.
 
+**Built in Phase 3:**
+- Contacts are private to the user who found or added them (unique per user + email). A second find of the same email keeps the better confidence and fills in name and role.
+- Company domain: the company row, else links and emails in the posting (job boards, social sites and free mail never count), else Hunter finds it from the company name.
+- Finder services (official APIs): Hunter domain search, Tomba domain search, Snov async domain search (start → poll), Apollo free people search by hiring titles, then at most two paid email reveals. GetProspect is not wired: its API docs could not be confirmed.
+- `contact_lookups` remembers which step ran for a user + company; paid and slow steps are not repeated within 30 days unless forced.
+- Mail-server check: system DNS, falling back to DNS-over-HTTPS (the phone's Node may have no resolver). Pattern guesses (careers@, hr@, jobs@) only when nothing real was found.
+
 ### 5.4 Cold email campaigns (`packages/core/campaigns`, `mailer`)
 - **Templates** with variables: `{{firstName}} {{company}} {{role}} {{mySkills}} {{matchReasons}} {{resumeLink}}` + signature. Starter templates included.
 - **AI personalization (optional):** "Rewrite for this job" makes a unique opener from the job description and resume.
@@ -262,7 +269,8 @@ jobs                 (id, source, external_id, company_id, title, location, work
 job_matches          (user_id, job_id, score, bucket, reasons jsonb, matched_skills, missing_skills,
                       ai_score, ai_reason, status, previous_status)
 refresh_runs         (id, user_id, trigger, result jsonb, created_at)
-contacts             (id, company_id, name, role, email, source, confidence, verified, created_by)
+contacts             (id, user_id, company_id, name, role, email, source, confidence, verified, source_url)
+contact_lookups      (user_id, company_id, step, found, checked_at)
 templates            (id, user_id, name, subject, body, kind: initial|follow_up)
 campaigns            (id, user_id, name, template_ids, attach_resume, status, settings jsonb)
 outbound_emails      (id, user_id, campaign_id, contact_id, job_id, step, subject, body,
@@ -286,7 +294,7 @@ GET/PUT /settings/sending
 GET /jobs?bucket=&status=&mode=&q=&city=&sort=&limit=&cursor=   GET /jobs/:id
 POST /jobs/refresh   GET /jobs/refresh/last   POST /jobs/import   GET/POST /jobs/boards
 PATCH /jobs/:id/match (shortlist/dismiss/undo)
-POST /jobs/:id/contacts/discover   GET/POST /contacts   POST /contacts/import
+POST /jobs/:id/contacts/discover   GET /jobs/:id/contacts   GET/POST /contacts   POST /contacts/import   DELETE /contacts/:id
 GET/POST/PUT /templates
 GET/POST /campaigns   POST /campaigns/:id/drafts   POST /emails/approve (bulk)
 GET /emails?status=   POST /emails/:id/cancel
@@ -426,7 +434,7 @@ JWT_SECRET=long-random-string         # openssl rand -base64 48
 | **0. Spike (must pass first)** ✅ | Fresh RN 0.89 app + nodejs-mobile-react-native 18.20.4 → **Android release build** running Express 5 + PGlite + nodemailer + imapflow on 127.0.0.1, plus a foreground service | Health check, DB write/read, and a test email all work in a release APK on a real phone. **If it fails:** fork nodejs-mobile-react-native and fix it for the New Architecture, or fall back to the "hosted backend only" design. |
 | 1. Foundation ✅ | Monorepo, `config`, `shared`, `db` (schema + migrations, pg for Supabase + pglite for dev), `api` auth + profile + settings + encryption · confirm `pg` → Supabase (TLS, session pooler) from the phone's embedded Node 18 | Sign up / log in via API tests on both DB drivers |
 | 2. Jobs ✅ | Source adapters, dedupe, scheduler, matching + reasons | `POST /jobs/refresh` returns scored jobs for a sample profile |
-| 3. Contacts | Discovery waterfall + manual / CSV | Contacts found for a test set of companies |
+| 3. Contacts ✅ (live check pending) | Discovery waterfall + manual / CSV | Contacts found for a test set of companies |
 | 4. Email engine | Templates, AI layer, drafts, review, sending engine, locks, IMAP tracking, follow-ups, suppression | End-to-end: 3 test emails sent to your own inboxes, reply detected, follow-up cancelled |
 | 5. Web | All pages + onboarding wizard | Full flow in browser |
 | 6. Mobile (debug) | **6a.** `npx @react-native-community/cli init JobBuddy --version 0.89.1` inside `apps/mobile` (fresh native folders) · **6b.** bring over Maalem infra per §9.1, delete everything Maalem-specific · **6c.** bump libraries per §9.2 · **6d.** ui-ux-pro-max → theme + `components/ui`, then impeccable repolish · **6e.** features one by one against the laptop API | App builds on emulator with no Maalem leftovers (`grep -ri maalem` empty); full flow works |

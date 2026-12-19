@@ -1,8 +1,14 @@
 import {
+  CONFIDENCES,
+  CONTACT_SOURCES,
+  DISCOVERY_STEPS,
   JOB_SOURCES,
   MATCH_BUCKETS,
   MATCH_STATUSES,
   WORK_MODES,
+  type Confidence,
+  type ContactSource,
+  type DiscoveryStepName,
   type JobSource,
   type MatchBucket,
   type MatchReason,
@@ -276,5 +282,55 @@ export const refreshRuns = pgTable(
   t => [
     index().on(t.userId, t.createdAt),
     check('refresh_runs_trigger_check', sql`${t.trigger} in ('manual', 'schedule')`),
+  ],
+).enableRLS();
+
+/* ---------- contacts ---------- */
+
+/** People and inboxes to email about a company's jobs. Private to the user who found or added them. */
+export const contacts = pgTable(
+  'contacts',
+  {
+    id: id7(),
+    userId: userRef(),
+    companyId: uuid()
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }),
+    name: text(),
+    role: text(),
+    /** lowercased */
+    email: text().notNull(),
+    source: text().$type<ContactSource>().notNull(),
+    confidence: text().$type<Confidence>().notNull(),
+    verified: boolean().notNull().default(false),
+    sourceUrl: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  t => [
+    uniqueIndex().on(t.userId, t.email),
+    index().on(t.userId, t.companyId),
+    index().on(t.companyId), // FK index
+    check('contacts_source_check', sql`${t.source} in ${oneOf(CONTACT_SOURCES)}`),
+    check('contacts_confidence_check', sql`${t.confidence} in ${oneOf(CONFIDENCES)}`),
+  ],
+).enableRLS();
+
+/** When each discovery step last ran for a user + company, so paid lookups are not repeated within 30 days. */
+export const contactLookups = pgTable(
+  'contact_lookups',
+  {
+    userId: userRef(),
+    companyId: uuid()
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }),
+    step: text().$type<DiscoveryStepName>().notNull(),
+    found: integer().notNull().default(0),
+    checkedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    primaryKey({ columns: [t.userId, t.companyId, t.step] }),
+    index().on(t.companyId), // FK index
+    check('contact_lookups_step_check', sql`${t.step} in ${oneOf(DISCOVERY_STEPS)}`),
   ],
 ).enableRLS();

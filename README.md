@@ -4,7 +4,7 @@ JobBuddy is a personal job-search assistant. It collects job listings, ranks the
 
 It runs as a **web app**, an **Android app**, and an **API**. The Android app can run the whole backend **inside the phone**, so it works with no server at all.
 
-> **Status:** early development. The backend foundation (accounts, profile, settings, encrypted secrets, database) and job discovery with matching are done. Contact discovery, the email engine, the web app and the mobile app come next. See [PLAN.md](PLAN.md) for the full roadmap.
+> **Status:** early development. The backend foundation (accounts, profile, settings, encrypted secrets, database) job discovery with matching, and HR contact discovery are done. The email engine, the web app and the mobile app come next. See [PLAN.md](PLAN.md) for the full roadmap.
 
 ## Features
 
@@ -17,10 +17,11 @@ It runs as a **web app**, an **Android app**, and an **API**. The Android app ca
 - Add any company's careers page on a supported job board, or paste a job link or the job text
 - Matching: an explainable 0–100 score per job (skills, title, experience, location and remote eligibility, salary, freshness) with a reason for every point, sorted into Qualified, Review and Rejected
 - Shortlist, dismiss and undo
+- HR contacts for a job's company: emails in the job post, the company website (robots.txt respected, one request per second), then Hunter, Tomba, Snov and Apollo when keys are set, and finally guessed inboxes marked unverified. Stops at the first confident contact and never repeats a paid lookup for the same company within 30 days.
+- Add contacts by hand or import a CSV
 
 **Planned**
 - Optional AI scoring on top of the rule-based score
-- HR contact discovery: from job posts and company websites, plus optional email-finder services
 - Outreach: drafts, review, then sending at intervals with reply and bounce tracking, follow-ups and stop-on-reply
 - AI is optional everywhere: skip it and JobBuddy works with templates and rule-based matching
 
@@ -136,6 +137,11 @@ All routes are under `/api/v1`. Everything except `/auth/*` needs `Authorization
 | PATCH | `/jobs/:id/match` | `{ "action": "shortlist" \| "dismiss" \| "undo" }` |
 | POST | `/jobs/import` | Add a job from a link or pasted text |
 | GET / POST | `/jobs/boards` | List the company boards that are scanned / add a careers page |
+| POST | `/jobs/:id/contacts/discover` | Find HR contacts for the job's company; `{ "force": true }` repeats lookups done in the last 30 days |
+| GET | `/jobs/:id/contacts` | Contacts saved for the job's company, best first |
+| GET / POST | `/contacts` | Your contacts (`company`, `q`, `limit`, `cursor`) / add one by hand |
+| POST | `/contacts/import` | `{ "csv": "…" }` with a header row: `email`, `company` (required), `name`, `role`, `domain` |
+| DELETE | `/contacts/:id` | Remove a contact |
 
 Request bodies are validated with the zod schemas in `packages/shared`. Errors share one shape: `{ "error": { "code", "message", "details?" } }`.
 

@@ -15,6 +15,13 @@
       "when": 1797685449351,
       "tag": "0001_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797687903452,
+      "tag": "0002_contacts",
+      "breakpoints": true
     }
   ]
 }
