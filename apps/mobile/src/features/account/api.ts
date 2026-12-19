@@ -14,7 +14,7 @@ import type {
   SettingsView,
   SmtpSettingsInput,
 } from '@jobbuddy/shared';
-import { api } from '@mobile/api/client';
+import { api, SLOW_TIMEOUT_MS } from '@mobile/api/client';
 import { queryClient } from '@mobile/api/queryClient';
 import { useSession } from '@mobile/store/session';
 import { qk } from '@mobile/api/keys';
@@ -73,10 +73,15 @@ export const useSaveSending = () => useSave<SendingRulesInput, SettingsView>(sav
 export const useSaveProviders = () => useSave<ProviderKeysInput, SettingsView>(saveSettings('providers'), qk.settings);
 
 export const useTestSmtp = () =>
-  useMutation({ mutationFn: () => api<{ ok: true }>('/settings/smtp/test', { method: 'POST' }) });
+  useMutation({
+    mutationFn: () => api<{ ok: true }>('/settings/smtp/test', { method: 'POST', timeoutMs: SLOW_TIMEOUT_MS }),
+  });
 
 export const useTestAi = () =>
-  useMutation({ mutationFn: () => api<{ ok: true; reply: string }>('/settings/ai/test', { method: 'POST' }) });
+  useMutation({
+    mutationFn: () =>
+      api<{ ok: true; reply: string }>('/settings/ai/test', { method: 'POST', timeoutMs: SLOW_TIMEOUT_MS }),
+  });
 
 export const useUploadResume = () =>
   useSave(

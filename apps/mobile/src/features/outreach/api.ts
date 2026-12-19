@@ -16,7 +16,7 @@ import type {
   TemplateInput,
   TemplateView,
 } from '@jobbuddy/shared';
-import { api } from '@mobile/api/client';
+import { api, SLOW_TIMEOUT_MS } from '@mobile/api/client';
 import { qk } from '@mobile/api/keys';
 
 /* ---------- templates ---------- */
@@ -116,7 +116,8 @@ export const useEditEmail = () =>
 
 export const useRewriteEmail = () =>
   useOutreachMutation(
-    async (id: string) => (await api<{ email: EmailView }>(`/emails/${id}/rewrite`, { method: 'POST' })).email,
+    async (id: string) =>
+      (await api<{ email: EmailView }>(`/emails/${id}/rewrite`, { method: 'POST', timeoutMs: SLOW_TIMEOUT_MS })).email,
   );
 
 export const useApprove = () =>

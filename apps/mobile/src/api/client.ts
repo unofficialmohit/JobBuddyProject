@@ -7,7 +7,7 @@ import { useSession } from '@mobile/store/session';
 export class ApiError extends Error {
   constructor(
     readonly status: number,
-    readonly code: ErrorCode | 'NETWORK',
+    readonly code: ErrorCode | 'NETWORK' | 'TIMEOUT',
     message: string,
     readonly details?: unknown,
   ) {
@@ -80,6 +80,9 @@ function refreshSession(): Promise<Refresh> {
 
 /* ---------- requests ---------- */
 
+/** For calls that wait on outside sites or an AI provider (contact search, AI scoring, rewrites, login checks). */
+export const SLOW_TIMEOUT_MS = 3 * 60_000;
+
 type Query = Record<string, string | number | boolean | string[] | null | undefined>;
 type Options = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -117,6 +120,13 @@ async function send<T>(path: string, options: Options, retried = false): Promise
     if (!(err instanceof AxiosError)) throw err;
     const status = err.response?.status ?? 0;
     devLog(config, status || 'no response', err.response?.data);
+    if (!err.response && err.code === AxiosError.ECONNABORTED) {
+      throw new ApiError(
+        0,
+        'TIMEOUT',
+        'This is taking longer than usual. It keeps running in the background; check again in a minute.',
+      );
+    }
     if (!err.response) {
       throw new ApiError(0, 'NETWORK', "Can't reach JobBuddy. Check that the server is running, then try again.");
     }

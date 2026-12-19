@@ -16,7 +16,7 @@ import type {
   RefreshResult,
   WorkMode,
 } from '@jobbuddy/shared';
-import { api } from '@mobile/api/client';
+import { api, SLOW_TIMEOUT_MS } from '@mobile/api/client';
 import { qk } from '@mobile/api/keys';
 
 export type JobFilters = {
@@ -90,7 +90,7 @@ export function useImportJob() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (input: ImportJobInput) =>
-      (await api<{ job: JobView }>('/jobs/import', { method: 'POST', body: input })).job,
+      (await api<{ job: JobView }>('/jobs/import', { method: 'POST', body: input, timeoutMs: SLOW_TIMEOUT_MS })).job,
     onSuccess: () => client.invalidateQueries({ queryKey: qk.jobs() }),
   });
 }
@@ -98,7 +98,8 @@ export function useImportJob() {
 export function useAiScore() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => (await api<{ ai: AiFit }>(`/jobs/${id}/ai-score`, { method: 'POST' })).ai,
+    mutationFn: async (id: string) =>
+      (await api<{ ai: AiFit }>(`/jobs/${id}/ai-score`, { method: 'POST', timeoutMs: SLOW_TIMEOUT_MS })).ai,
     onSuccess: (ai, id) => {
       client.setQueryData<JobDetail>(qk.job(id), old => (old ? { ...old, match: { ...old.match, ai } } : old));
       return client.invalidateQueries({ queryKey: qk.jobs() });
@@ -121,6 +122,7 @@ export function useDiscoverContacts() {
         await api<{ result: DiscoveryResult }>(`/jobs/${jobId}/contacts/discover`, {
           method: 'POST',
           body: { force: !!force },
+          timeoutMs: SLOW_TIMEOUT_MS,
         })
       ).result,
     onSuccess: (result, { jobId }) => {
