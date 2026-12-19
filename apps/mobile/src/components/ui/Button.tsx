@@ -88,22 +88,31 @@ export function IconButton({
   label,
   onPress,
   color,
+  busy = false,
 }: {
   icon: LucideIcon;
   label: string;
   onPress: () => void;
   color?: string;
+  /** shows a spinner in place of the icon and ignores taps while the action runs */
+  busy?: boolean;
 }) {
   const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
       onPress={onPress}
       android_ripple={{ color: colors.muted, borderless: true, radius: TOUCH / 2 }}
       style={styles.icon}
     >
-      <Icon size={20} color={color ?? colors.textDim} />
+      {busy ? (
+        <ActivityIndicator size="small" color={colors.primary} />
+      ) : (
+        <Icon size={20} color={color ?? colors.textDim} />
+      )}
     </Pressable>
   );
 }

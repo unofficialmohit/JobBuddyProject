@@ -1,5 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { ACCESS_COOKIE, API_URL, CSRF_HEADER, CSRF_VALUE, forbidden, unauthorized } from '@web/server/session';
+import type { AuthTokens } from '@jobbuddy/shared';
+import {
+  ACCESS_COOKIE,
+  API_URL,
+  CSRF_HEADER,
+  CSRF_VALUE,
+  forbidden,
+  setSession,
+  unauthorized,
+} from '@web/server/session';
 
 /**
  * Same-origin proxy to the API: adds the access token from the httpOnly cookie.
@@ -7,13 +16,13 @@ import { ACCESS_COOKIE, API_URL, CSRF_HEADER, CSRF_VALUE, forbidden, unauthorize
  */
 async function forward(req: NextRequest, ctx: RouteContext<'/api/v1/[...path]'>) {
   if (req.method !== 'GET' && req.headers.get(CSRF_HEADER) !== CSRF_VALUE) {
-    return NextResponse.json(forbidden, { status: 403 });
+    return NextResponse.json(forbidden(), { status: 403 });
   }
   const token = req.cookies.get(ACCESS_COOKIE)?.value;
-  if (!token) return NextResponse.json(unauthorized, { status: 401 });
+  if (!token) return NextResponse.json(unauthorized(), { status: 401 });
 
   const { path } = await ctx.params;
-  if (path[0] === 'auth') return NextResponse.json(forbidden, { status: 403 }); // auth has its own handlers
+  if (path[0] === 'auth') return NextResponse.json(forbidden(), { status: 403 }); // auth has its own handlers
   const url = `${API_URL}/api/v1/${path.map(encodeURIComponent).join('/')}${req.nextUrl.search}`;
 
   const headers: Record<string, string> = { authorization: `Bearer ${token}`, accept: 'application/json' };
@@ -26,6 +35,13 @@ async function forward(req: NextRequest, ctx: RouteContext<'/api/v1/[...path]'>)
     body: req.method === 'GET' || req.method === 'HEAD' ? undefined : await req.arrayBuffer(),
     cache: 'no-store',
   });
+  if (path.join('/') === 'account/password' && upstream.ok) {
+    // every refresh token was revoked: keep this browser signed in with the fresh pair
+    const { tokens } = (await upstream.json()) as { tokens: AuthTokens };
+    const res = new NextResponse(null, { status: 204 });
+    setSession(res, tokens);
+    return res;
+  }
   if (upstream.status === 204) return new NextResponse(null, { status: 204 });
   return new NextResponse(upstream.body, {
     status: upstream.status,

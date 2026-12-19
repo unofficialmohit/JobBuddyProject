@@ -82,6 +82,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), profile }: FormProps &
       <Section title={tx('profile.looking')} style={{ marginTop: 0 }}>
         <ChipInput
           label={tx('profile.titles')}
+          placeholder={tx('placeholders.designation')}
           hint={tx('profile.titlesHint')}
           value={designations}
           onChange={setDesignations}
@@ -89,6 +90,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), profile }: FormProps &
         />
         <ChipInput
           label={tx('profile.skills')}
+          placeholder={tx('placeholders.skill')}
           hint={tx('profile.skillsHint')}
           value={skills}
           onChange={setSkills}
@@ -98,6 +100,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), profile }: FormProps &
           <View style={gap.cell}>
             <TextField
               label={tx('profile.years')}
+              placeholder={tx('placeholders.years')}
               value={years}
               onChangeText={setYears}
               {...num}
@@ -105,7 +108,13 @@ function Inner({ onDone, submitLabel = tx('common.save'), profile }: FormProps &
             />
           </View>
           <View style={gap.cell}>
-            <TextField label={tx('profile.months')} value={extraMonths} onChangeText={setExtraMonths} {...num} />
+            <TextField
+              label={tx('profile.months')}
+              placeholder={tx('placeholders.months')}
+              value={extraMonths}
+              onChangeText={setExtraMonths}
+              {...num}
+            />
           </View>
         </View>
         <ToggleChips
@@ -124,6 +133,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), profile }: FormProps &
         />
         <TextField
           label={tx('profile.notice')}
+          placeholder={tx('placeholders.noticeDays')}
           optional
           value={noticeDays}
           onChangeText={setNoticeDays}
@@ -134,11 +144,18 @@ function Inner({ onDone, submitLabel = tx('common.save'), profile }: FormProps &
       </Section>
 
       <Section title={tx('profile.wherePay')}>
-        <ChipInput label={tx('profile.cities')} hint={tx('profile.citiesHint')} value={cities} onChange={setCities} />
+        <ChipInput
+          label={tx('profile.cities')}
+          placeholder={tx('placeholders.city')}
+          hint={tx('profile.citiesHint')}
+          value={cities}
+          onChange={setCities}
+        />
         <View style={gap.row}>
           <View style={gap.cell}>
             <TextField
               label={tx('profile.country')}
+              placeholder={tx('placeholders.country')}
               value={country}
               onChangeText={setCountry}
               autoCapitalize="characters"
@@ -150,6 +167,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), profile }: FormProps &
           <View style={gap.cell}>
             <TextField
               label={tx('profile.currency')}
+              placeholder={tx('placeholders.currency')}
               value={currency}
               onChangeText={setCurrency}
               autoCapitalize="characters"
@@ -160,11 +178,19 @@ function Inner({ onDone, submitLabel = tx('common.save'), profile }: FormProps &
         <SwitchRow label={tx('profile.relocate')} value={relocate} onChange={setRelocate} />
         <View style={gap.row}>
           <View style={gap.cell}>
-            <TextField label={tx('profile.minPay')} optional value={salaryMin} onChangeText={setSalaryMin} {...num} />
+            <TextField
+              label={tx('profile.minPay')}
+              placeholder={tx('placeholders.minPay')}
+              optional
+              value={salaryMin}
+              onChangeText={setSalaryMin}
+              {...num}
+            />
           </View>
           <View style={gap.cell}>
             <TextField
               label={tx('profile.maxPay')}
+              placeholder={tx('placeholders.maxPay')}
               optional
               value={salaryMax}
               onChangeText={setSalaryMax}
@@ -185,6 +211,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), profile }: FormProps &
       <Section title={tx('profile.about')}>
         <TextField
           label={tx('profile.name')}
+          placeholder={tx('placeholders.personName')}
           value={name}
           onChangeText={setName}
           autoComplete="name"
@@ -193,6 +220,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), profile }: FormProps &
         />
         <TextField
           label={tx('profile.phone')}
+          placeholder={tx('placeholders.phone')}
           optional
           value={phone}
           onChangeText={setPhone}
@@ -204,7 +232,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), profile }: FormProps &
           optional
           value={linkedin}
           onChangeText={setLinkedin}
-          placeholder="https://"
+          placeholder={tx('placeholders.linkedin')}
           keyboardType="url"
           autoCapitalize="none"
           error={e['links.linkedin']}
@@ -214,7 +242,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), profile }: FormProps &
           optional
           value={github}
           onChangeText={setGithub}
-          placeholder="https://"
+          placeholder={tx('placeholders.github')}
           keyboardType="url"
           autoCapitalize="none"
           error={e['links.github']}
@@ -224,7 +252,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), profile }: FormProps &
           optional
           value={portfolio}
           onChangeText={setPortfolio}
-          placeholder="https://"
+          placeholder={tx('placeholders.portfolio')}
           keyboardType="url"
           autoCapitalize="none"
           error={e['links.portfolio']}

@@ -1,6 +1,12 @@
 import { Router } from 'express';
 import type { Core } from '@jobbuddy/core';
-import { contactImportSchema, contactInputSchema, contactListQuerySchema, discoverSchema } from '@jobbuddy/shared';
+import {
+  contactImportSchema,
+  contactInputSchema,
+  contactListQuerySchema,
+  discoverSchema,
+  emailFindersSchema,
+} from '@jobbuddy/shared';
 import { bodyOf, idParam as idOf, requireAuth, userIdOf } from '@api/http/middleware';
 
 /** HR contacts: discovery for a job's company, the contact list, manual add and CSV import. */
@@ -15,6 +21,15 @@ export function contactRoutes(core: Core) {
 
   r.get('/jobs/:id/contacts', async (req, res) => {
     res.json({ contacts: await core.contacts.forJob(userIdOf(req), idOf(req, 'Job')) });
+  });
+
+  /** Each email finder: on/off and whether it can run. */
+  r.get('/contacts/finders', async (req, res) => {
+    res.json({ finders: await core.contacts.finders(userIdOf(req)) });
+  });
+
+  r.put('/contacts/finders', async (req, res) => {
+    res.json({ finders: await core.contacts.setDisabledFinders(userIdOf(req), bodyOf(req, emailFindersSchema)) });
   });
 
   r.get('/contacts', async (req, res) => {

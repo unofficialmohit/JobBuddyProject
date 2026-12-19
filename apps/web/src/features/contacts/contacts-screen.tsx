@@ -2,6 +2,7 @@
 
 import { Search, Trash2, Upload } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { Trans } from 'react-i18next';
 import { toast } from 'sonner';
 import { contactInputSchema, type ContactImportResult } from '@jobbuddy/shared';
 import { EmptyState, ErrorNote } from '@web/components/common/empty-state';
@@ -21,9 +22,19 @@ import { Input } from '@web/components/ui/input';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { Textarea } from '@web/components/ui/textarea';
 import { useAddContact, useContacts, useDeleteContact, useImportContacts } from '@web/features/contacts/api';
-import { CONFIDENCE_LABEL, SOURCE_LABEL } from '@web/features/jobs/job-contacts';
+import { confidenceLabel, contactSourceLabel } from '@web/features/jobs/job-contacts';
 import { fieldErrors } from '@web/lib/api';
 import { num, plural } from '@web/lib/format';
+import { tx } from '@web/i18n';
+
+/** Which example text each add-contact field shows (strings live under placeholders). */
+const PLACEHOLDER_KEY = {
+  email: 'email',
+  name: 'personName',
+  role: 'personRole',
+  company: 'company',
+  domain: 'domain',
+} as const;
 
 function AddContact() {
   const add = useAddContact();
@@ -47,7 +58,7 @@ function AddContact() {
     setLocal({});
     add.mutate(parsed.data, {
       onSuccess: c => {
-        toast.success(`Added ${c.name ?? c.email}`);
+        toast.success(tx('contacts.add.added', { name: c.name ?? c.email }));
         setOpen(false);
         setForm({ email: '', name: '', role: '', company: '', domain: '' });
       },
@@ -63,6 +74,7 @@ function AddContact() {
       <Input
         id={`c-${key}`}
         type={opts.type ?? 'text'}
+        placeholder={tx(`placeholders.${PLACEHOLDER_KEY[key]}`)}
         className="h-9"
         value={form[key]}
         onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
@@ -73,25 +85,25 @@ function AddContact() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>Add contact</Button>
+        <Button>{tx('contacts.add.open')}</Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
-            <DialogTitle>Add a contact</DialogTitle>
-            <DialogDescription>Someone you know is hiring, or an address from a referral.</DialogDescription>
+            <DialogTitle>{tx('contacts.add.title')}</DialogTitle>
+            <DialogDescription>{tx('contacts.add.help')}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
-            {field('email', 'Email', { type: 'email' })}
-            {field('company', 'Company')}
-            {field('name', 'Name', { optional: true })}
-            {field('role', 'Role', { optional: true })}
-            {field('domain', 'Company website', { optional: true, hint: 'e.g. acme.com' })}
+            {field('email', tx('contacts.add.email'), { type: 'email' })}
+            {field('company', tx('contacts.add.company'))}
+            {field('name', tx('contacts.add.name'), { optional: true })}
+            {field('role', tx('contacts.add.role'), { optional: true })}
+            {field('domain', tx('contacts.add.website'), { optional: true, hint: tx('contacts.add.websiteHint') })}
           </div>
           <ErrorNote error={Object.keys(errors).length ? null : add.error} />
           <DialogFooter>
             <Button type="submit" disabled={add.isPending}>
-              {add.isPending ? 'Adding…' : 'Add contact'}
+              {add.isPending ? tx('contacts.add.adding') : tx('contacts.add.open')}
             </Button>
           </DialogFooter>
         </form>
@@ -119,28 +131,25 @@ function ImportContacts() {
     >
       <DialogTrigger asChild>
         <Button variant="outline">
-          <Upload /> Import CSV
+          <Upload /> {tx('contacts.import.open')}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Import contacts</DialogTitle>
+          <DialogTitle>{tx('contacts.import.title')}</DialogTitle>
           <DialogDescription>
-            A CSV with a header row. Needs <code>email</code> and <code>company</code>; <code>name</code>,{' '}
-            <code>role</code> and <code>domain</code> are optional.
+            <Trans i18nKey="contacts.import.help" components={{ code: <code /> }} />
           </DialogDescription>
         </DialogHeader>
         {result ? (
           <div className="flex flex-col gap-2 text-sm">
             <p>
-              {plural(result.added, 'contact')} added, {num(result.skipped)} already there.
+              {tx('contacts.import.result', { added: plural(result.added, 'contact'), skipped: num(result.skipped) })}
             </p>
             {result.errors.length ? (
               <ul className="max-h-48 overflow-y-auto text-muted-foreground">
                 {result.errors.map(e => (
-                  <li key={e.line}>
-                    Line {e.line}: {e.message}
-                  </li>
+                  <li key={e.line}>{tx('contacts.import.line', { line: e.line, message: e.message })}</li>
                 ))}
               </ul>
             ) : null}
@@ -150,7 +159,7 @@ function ImportContacts() {
             <Input
               type="file"
               accept=".csv,text/csv"
-              aria-label="CSV file"
+              aria-label={tx('contacts.import.file')}
               className="h-10 py-1.5"
               onChange={e => {
                 const file = e.target.files?.[0];
@@ -158,7 +167,7 @@ function ImportContacts() {
               }}
             />
             <Textarea
-              aria-label="Or paste the CSV"
+              aria-label={tx('contacts.import.paste')}
               placeholder={'email,company,name,role\npriya@acme.com,Acme,Priya Rao,Engineering Manager'}
               rows={8}
               className="font-mono text-[0.8rem]"
@@ -170,10 +179,10 @@ function ImportContacts() {
         <ErrorNote error={importCsv.error} />
         <DialogFooter>
           {result ? (
-            <Button onClick={() => setOpen(false)}>Done</Button>
+            <Button onClick={() => setOpen(false)}>{tx('contacts.import.done')}</Button>
           ) : (
             <Button onClick={() => importCsv.mutate(csv)} disabled={!csv.trim() || importCsv.isPending}>
-              {importCsv.isPending ? 'Importing…' : 'Import'}
+              {importCsv.isPending ? tx('contacts.import.importing') : tx('contacts.import.submit')}
             </Button>
           )}
         </DialogFooter>
@@ -196,16 +205,16 @@ export function ContactsScreen() {
 
   return (
     <Workspace
-      title="Contacts"
-      description="Hiring contacts found for your jobs, and people you added."
+      title={tx('contacts.title')}
+      description={tx('contacts.description')}
       tools={
         <>
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
-              aria-label="Search contacts"
-              placeholder="Name, email or company"
+              aria-label={tx('contacts.search')}
+              placeholder={tx('contacts.searchHint')}
               className="h-9 w-64 pl-8"
               value={search}
               onChange={e => setSearch(e.target.value)}
@@ -219,7 +228,7 @@ export function ContactsScreen() {
         contacts.data ? (
           <span>
             {plural(list.length, 'contact')}
-            {contacts.hasNextPage ? ' shown, more below' : ''}
+            {contacts.hasNextPage ? ` ${tx('contacts.moreBelow')}` : ''}
           </span>
         ) : null
       }
@@ -229,29 +238,29 @@ export function ContactsScreen() {
       ) : contacts.error ? (
         <ErrorNote error={contacts.error} />
       ) : !list.length ? (
-        <EmptyState title={q ? `No contacts match “${q}”` : 'No contacts yet'}>
-          {q ? null : 'Open a job and choose Find contacts, or add people you know.'}
+        <EmptyState title={q ? tx('contacts.noMatch', { q }) : tx('contacts.none')}>
+          {q ? null : tx('contacts.noneHelp')}
         </EmptyState>
       ) : (
         <div className="overflow-x-auto rounded-lg border bg-card">
           <table className="w-full min-w-[52rem] text-sm">
-            <caption className="sr-only">Contacts</caption>
+            <caption className="sr-only">{tx('contacts.title')}</caption>
             <thead className="text-left text-muted-foreground">
               <tr className="border-b">
                 <th scope="col" className="sticky left-0 bg-card px-4 py-2.5 font-medium">
-                  Name
+                  {tx('contacts.colName')}
                 </th>
                 <th scope="col" className="px-4 py-2.5 font-medium">
-                  Email
+                  {tx('contacts.colEmail')}
                 </th>
                 <th scope="col" className="px-4 py-2.5 font-medium">
-                  Company
+                  {tx('contacts.colCompany')}
                 </th>
                 <th scope="col" className="px-4 py-2.5 font-medium">
-                  How sure
+                  {tx('contacts.colSure')}
                 </th>
                 <th scope="col">
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{tx('contacts.colActions')}</span>
                 </th>
               </tr>
             </thead>
@@ -259,26 +268,28 @@ export function ContactsScreen() {
               {list.map(c => (
                 <tr key={c.id} className="border-b last:border-0 hover:bg-muted/50">
                   <th scope="row" className="sticky left-0 bg-card px-4 py-3 text-left font-medium">
-                    {c.name ?? <span className="text-muted-foreground">No name</span>}
+                    {c.name ?? <span className="text-muted-foreground">{tx('contacts.noName')}</span>}
                     {c.role ? <span className="block font-normal text-muted-foreground">{c.role}</span> : null}
                   </th>
                   <td className="px-4 py-3 break-all">{c.email}</td>
                   <td className="px-4 py-3">{c.company}</td>
                   <td className="px-4 py-3">
-                    {CONFIDENCE_LABEL[c.confidence]}
+                    {confidenceLabel(c.confidence)}
                     <span className="block text-muted-foreground">
-                      {SOURCE_LABEL[c.source]}
-                      {c.verified ? ', verified' : ''}
+                      {contactSourceLabel(c.source)}
+                      {c.verified ? `, ${tx('contacts.verified')}` : ''}
                     </span>
                   </td>
                   <td className="px-2 py-3 text-right">
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={`Delete ${c.name ?? c.email}`}
+                      aria-label={tx('contacts.delete', { name: c.name ?? c.email })}
                       disabled={remove.isPending}
                       onClick={() =>
-                        remove.mutate(c.id, { onSuccess: () => toast.success(`Deleted ${c.name ?? c.email}`) })
+                        remove.mutate(c.id, {
+                          onSuccess: () => toast.success(tx('contacts.deleted', { name: c.name ?? c.email })),
+                        })
                       }
                     >
                       <Trash2 />
@@ -297,7 +308,7 @@ export function ContactsScreen() {
           onClick={() => void contacts.fetchNextPage()}
           disabled={contacts.isFetchingNextPage}
         >
-          {contacts.isFetchingNextPage ? 'Loading…' : 'Show more'}
+          {contacts.isFetchingNextPage ? tx('contacts.loading') : tx('contacts.showMore')}
         </Button>
       ) : null}
       <ErrorNote error={remove.error} />

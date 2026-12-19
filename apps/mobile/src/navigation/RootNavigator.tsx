@@ -1,5 +1,11 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DarkTheme, DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native';
+import {
+  DarkTheme,
+  DefaultTheme,
+  NavigationContainer,
+  type NavigationState,
+  type Theme,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Briefcase, CalendarCheck, Inbox, Send, Settings as SettingsIcon, type LucideIcon } from 'lucide-react-native';
 import { useMemo } from 'react';
@@ -9,6 +15,7 @@ import { useMe } from '@mobile/features/account/api';
 import { LoginScreen, SignupScreen } from '@mobile/features/auth/AuthScreen';
 import { TodayScreen } from '@mobile/features/dashboard/TodayScreen';
 import { ContactsScreen } from '@mobile/features/contacts/ContactsScreen';
+import { AddToCampaignScreen } from '@mobile/features/jobs/AddToCampaignScreen';
 import { DraftScreen } from '@mobile/features/jobs/DraftScreen';
 import { ImportJobScreen } from '@mobile/features/jobs/ImportJobScreen';
 import { JobDetailScreen } from '@mobile/features/jobs/JobDetailScreen';
@@ -21,14 +28,21 @@ import { ReviewScreen } from '@mobile/features/outreach/ReviewScreen';
 import { TemplateScreen } from '@mobile/features/outreach/TemplateScreen';
 import { TemplatesScreen } from '@mobile/features/outreach/TemplatesScreen';
 import { ThreadScreen } from '@mobile/features/outreach/ThreadScreen';
+import { ChangePasswordScreen } from '@mobile/features/settings/ChangePasswordScreen';
+import { EmailFindersScreen } from '@mobile/features/settings/EmailFindersScreen';
+import { JobSourcesScreen } from '@mobile/features/settings/JobSourcesScreen';
 import { SettingsFormScreen } from '@mobile/features/settings/SettingsFormScreen';
 import { SettingsScreen } from '@mobile/features/settings/SettingsScreen';
+import { RuntimeLogsScreen } from '@mobile/features/settings/system/RuntimeLogsScreen';
 import { SuppressionsScreen } from '@mobile/features/settings/SuppressionsScreen';
 import { SetupScreen } from '@mobile/features/setup/SetupScreen';
 import { tx } from '@mobile/i18n';
 import type { AppStackParams, AuthStackParams, TabParams } from '@mobile/navigation/types';
 import { useSession } from '@mobile/store/session';
 import { fonts, useTheme } from '@mobile/theme';
+
+/** Where the user was, so redrawing the app (for example after a language change) keeps them there. */
+let lastState: NavigationState | undefined;
 
 const AuthStack = createNativeStackNavigator<AuthStackParams>();
 const AppStack = createNativeStackNavigator<AppStackParams>();
@@ -46,6 +60,7 @@ function Tabs() {
   const { colors } = useTheme();
   return (
     <Tab.Navigator
+      backBehavior="firstRoute"
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
@@ -98,6 +113,7 @@ function SignedIn() {
         options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
       />
       <AppStack.Screen name="Draft" component={DraftScreen} />
+      <AppStack.Screen name="AddToCampaign" component={AddToCampaignScreen} />
       <AppStack.Screen name="EmailEdit" component={EmailEditScreen} />
       <AppStack.Screen name="Thread" component={ThreadScreen} />
       <AppStack.Screen name="Campaigns" component={CampaignsScreen} />
@@ -107,6 +123,10 @@ function SignedIn() {
       <AppStack.Screen name="Contacts" component={ContactsScreen} />
       <AppStack.Screen name="SettingsForm" component={SettingsFormScreen} />
       <AppStack.Screen name="Suppressions" component={SuppressionsScreen} />
+      <AppStack.Screen name="JobSources" component={JobSourcesScreen} />
+      <AppStack.Screen name="EmailFinders" component={EmailFindersScreen} />
+      <AppStack.Screen name="RuntimeLogs" component={RuntimeLogsScreen} />
+      <AppStack.Screen name="ChangePassword" component={ChangePasswordScreen} />
     </AppStack.Navigator>
   );
 }
@@ -130,7 +150,13 @@ export function RootNavigator() {
   }, [colors, dark]);
 
   return (
-    <NavigationContainer theme={navTheme}>
+    <NavigationContainer
+      theme={navTheme}
+      initialState={lastState}
+      onStateChange={s => {
+        lastState = s;
+      }}
+    >
       {signedIn ? (
         <SignedIn />
       ) : (

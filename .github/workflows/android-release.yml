@@ -1,0 +1,99 @@
+# Builds the Android app with the built-in server (local mode) for every version tag (v1.2.3),
+# publishes it as a GitHub release, and points the README download link at it.
+name: Android release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Write the app's environment
+        env:
+          MOBILE_ENV: ${{ secrets.MOBILE_ENV }}
+        run: |
+          if [ -z "$MOBILE_ENV" ]; then echo "::error::Add the MOBILE_ENV repository secret (the contents of apps/mobile/.env)"; exit 1; fi
+          umask 077
+          printf '%s\n' "$MOBILE_ENV" > apps/mobile/.env
+
+      - name: Version from the tag
+        id: version
+        run: |
+          name="${GITHUB_REF_NAME#v}"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Build the APK (built-in server)
+        working-directory: apps/mobile
+        run: |
+          node scripts/api-mode.js local
+          cd android
+          ENVFILE=.env.build ./gradlew assembleRelease \
+            -PreactNativeArchitectures=arm64-v8a \
+            -PappVersionName='${{ steps.version.outputs.name }}' \
+            -PappVersionCode='${{ steps.version.outputs.code }}'
+
+      - name: Remove the secrets from the runner
+        if: always()
+        run: rm -f apps/mobile/.env apps/mobile/.env.build
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="JobBuddy-${GITHUB_REF_NAME}.apk"
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "$apk"
+          cp "$apk" JobBuddy.apk
+          gh release create "$GITHUB_REF_NAME" "$apk" JobBuddy.apk \
+            --title "JobBuddy ${GITHUB_REF_NAME}" \
+            --notes "Android app ${GITHUB_REF_NAME}, with the built-in server. Install the APK on an arm64 phone (most phones from 2017 on)." \
+            --latest
+
+      - name: Point the README at this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch origin main
+          git checkout -B main origin/main
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/JobBuddy-${GITHUB_REF_NAME}.apk"
+          line="**[Download JobBuddy ${GITHUB_REF_NAME} for Android](${url})** · [all releases](https://github.com/${GITHUB_REPOSITORY}/releases)"
+          LINE="$line" python3 - <<'PY'
+          import os, re
+          p = 'README.md'
+          s = open(p, encoding='utf-8').read()
+          new = '<!-- android-download:start -->\n' + os.environ['LINE'] + '\n<!-- android-download:end -->'
+          s, n = re.subn(r'<!-- android-download:start -->.*?<!-- android-download:end -->', new, s, flags=re.S)
+          if n != 1: raise SystemExit('README download markers not found')
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+          if git diff --quiet README.md; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "README: Android app ${GITHUB_REF_NAME}" README.md
+          git push origin main

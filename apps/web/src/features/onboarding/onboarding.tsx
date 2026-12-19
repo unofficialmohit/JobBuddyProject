@@ -17,28 +17,30 @@ import { ResumeForm } from '@web/features/settings/forms/resume-form';
 import { SendingForm } from '@web/features/settings/forms/sending-form';
 import { SmtpForm } from '@web/features/settings/forms/smtp-form';
 import { qk } from '@web/lib/query-keys';
+import { tx } from '@web/i18n';
+import { Brand } from '@web/components/common/brand';
 
 type StepKey = 'ai' | 'resume' | 'profile' | 'smtp' | 'sending' | 'keys';
 
-const STEPS: { key: StepKey; title: string; intro: string; optional?: boolean }[] = [
+const STEPS: { key: StepKey; titleKey: string; introKey: string; optional?: boolean }[] = [
   {
     key: 'ai',
-    title: 'AI provider',
-    intro: 'Optional. Bring a key from any of these providers, or skip and use templates.',
+    titleKey: 'setup.steps.ai.title',
+    introKey: 'setup.steps.ai.intro',
     optional: true,
   },
-  { key: 'resume', title: 'Resume', intro: 'Your resume is attached to emails and fills in your details.' },
-  { key: 'profile', title: 'Your details', intro: 'Jobs are scored against these. Skills matter most.' },
-  { key: 'smtp', title: 'Email account', intro: 'Emails go out from your own mailbox, and replies are read from it.' },
+  { key: 'resume', titleKey: 'setup.steps.resume.title', introKey: 'setup.steps.resume.intro' },
+  { key: 'profile', titleKey: 'setup.steps.profile.title', introKey: 'setup.steps.profile.intro' },
+  { key: 'smtp', titleKey: 'setup.steps.smtp.title', introKey: 'setup.steps.smtp.intro' },
   {
     key: 'sending',
-    title: 'Sending rules',
-    intro: 'How many emails go out, when, and when follow-ups are sent. The defaults suit a personal mailbox.',
+    titleKey: 'setup.steps.sending.title',
+    introKey: 'setup.steps.sending.intro',
   },
   {
     key: 'keys',
-    title: 'More sources',
-    intro: 'Optional. Keys for more job sources and email finders.',
+    titleKey: 'setup.steps.keys.title',
+    introKey: 'setup.steps.keys.intro',
     optional: true,
   },
 ];
@@ -79,7 +81,7 @@ export function Onboarding() {
     const status = client.getQueryData<{ onboarding: OnboardingStatus }>(qk.me)?.onboarding;
     const missing = status && STEPS.find(s => !s.optional && !done(s.key, status));
     if (missing) {
-      toast.error(`${missing.title} is still needed.`);
+      toast.error(tx('setup.stillNeeded', { step: tx(missing.titleKey) }));
       setStep(missing.key);
       return;
     }
@@ -89,20 +91,20 @@ export function Onboarding() {
   return (
     <div className="min-h-dvh">
       <header className="flex items-center justify-between border-b px-5 py-3 sm:px-8">
-        <p className="text-lg font-semibold">JobBuddy</p>
+        <Brand />
         <Button variant="ghost" size="sm" onClick={() => void logout()}>
-          Log out
+          {tx('nav.logOut')}
         </Button>
       </header>
 
       <div className="mx-auto grid max-w-5xl gap-10 px-5 py-8 sm:px-8 md:grid-cols-[13rem_minmax(0,1fr)] md:py-12">
-        <nav aria-label="Setup steps">
+        <nav aria-label={tx('setup.stepsLabel')}>
           <p className="mb-3 text-sm text-muted-foreground">
-            Step {index + 2} of {STEPS.length + 1}
+            {tx('setup.stepOf', { n: index + 2, total: STEPS.length + 1 })}
           </p>
           <ol className="flex gap-1 overflow-x-auto md:flex-col">
             <li className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm whitespace-nowrap text-muted-foreground">
-              <Check className="size-4 text-state-replied" aria-hidden /> Account
+              <Check className="size-4 text-state-replied" aria-hidden /> {tx('setup.account')}
             </li>
             {STEPS.map(s => {
               const isDone = done(s.key, me.onboarding);
@@ -119,12 +121,12 @@ export function Onboarding() {
                     )}
                   >
                     {isDone ? (
-                      <Check className="size-4 text-state-replied" aria-label="done" />
+                      <Check className="size-4 text-state-replied" aria-label={tx('setup.done')} />
                     ) : (
                       <span aria-hidden className="size-4 rounded-full border-2 border-border" />
                     )}
-                    {s.title}
-                    {s.optional ? <span className="sr-only">(optional)</span> : null}
+                    {tx(s.titleKey)}
+                    {s.optional ? <span className="sr-only">{tx('setup.optional')}</span> : null}
                   </button>
                 </li>
               );
@@ -133,13 +135,13 @@ export function Onboarding() {
         </nav>
 
         <main className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-[-0.02em]">{current.title}</h1>
-          <p className="mt-1 mb-8 max-w-[60ch] text-muted-foreground">{current.intro}</p>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em]">{tx(current.titleKey)}</h1>
+          <p className="mt-1 mb-8 max-w-[60ch] text-muted-foreground">{tx(current.introKey)}</p>
 
-          {step === 'ai' ? <AiForm skippable submitLabel="Save and continue" onDone={next} /> : null}
+          {step === 'ai' ? <AiForm skippable submitLabel={tx('setup.saveContinue')} onDone={next} /> : null}
           {step === 'resume' ? (
             <ResumeForm
-              submitLabel="Upload and continue"
+              submitLabel={tx('setup.uploadContinue')}
               onDone={data => {
                 setParsed(data);
                 next();
@@ -147,12 +149,12 @@ export function Onboarding() {
             />
           ) : null}
           {step === 'profile' ? (
-            <ProfileForm profile={profile} resume={parsed} submitLabel="Save and continue" onDone={next} />
+            <ProfileForm profile={profile} resume={parsed} submitLabel={tx('setup.saveContinue')} onDone={next} />
           ) : null}
-          {step === 'smtp' ? <SmtpForm submitLabel="Save and check" onDone={next} /> : null}
-          {step === 'sending' ? <SendingForm submitLabel="Save and continue" onDone={next} /> : null}
+          {step === 'smtp' ? <SmtpForm submitLabel={tx('settings.smtp.saveCheck')} onDone={next} /> : null}
+          {step === 'sending' ? <SendingForm submitLabel={tx('setup.saveContinue')} onDone={next} /> : null}
           {step === 'keys' ? (
-            <ProvidersForm skippable submitLabel="Save and finish" onDone={() => void finish()} />
+            <ProvidersForm skippable submitLabel={tx('setup.saveFinish')} onDone={() => void finish()} />
           ) : null}
         </main>
       </div>

@@ -10,6 +10,7 @@ import { Field } from '@web/components/common/field';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { authCall } from '@web/lib/api';
+import { tx } from '@web/i18n';
 
 /** Only same-site paths, so a crafted ?next= link cannot send people elsewhere. */
 function safeNext(next: string | null): string {
@@ -32,7 +33,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       router.replace(mode === 'signup' ? '/onboarding' : safeNext(params.get('next')));
       router.refresh();
     } catch (err) {
-      form.setError('root', { message: err instanceof Error ? err.message : 'Something went wrong. Try again.' });
+      form.setError('root', { message: err instanceof Error ? err.message : tx('errors.generic') });
     }
   });
 
@@ -40,22 +41,30 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
     <form onSubmit={e => void onSubmit(e)} noValidate className="flex flex-col gap-5">
       <div>
         <h1 className="text-2xl font-semibold tracking-[-0.02em]">
-          {mode === 'login' ? 'Log in' : 'Create your account'}
+          {mode === 'login' ? tx('auth.logIn') : tx('auth.createTitle')}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {mode === 'login' ? 'Welcome back.' : 'Setup takes about five minutes.'}
+          {mode === 'login' ? tx('auth.welcomeBack') : tx('auth.setupTakes')}
         </p>
       </div>
-      <Field label="Email" htmlFor="email" error={errors.email?.message}>
-        <Input id="email" type="email" autoComplete="email" autoFocus {...form.register('email')} />
+      <Field label={tx('auth.email')} htmlFor="email" error={errors.email?.message}>
+        <Input
+          placeholder={tx('placeholders.email')}
+          id="email"
+          type="email"
+          autoComplete="email"
+          autoFocus
+          {...form.register('email')}
+        />
       </Field>
       <Field
-        label="Password"
+        label={tx('auth.password')}
         htmlFor="password"
         error={errors.password?.message}
-        hint={mode === 'signup' ? 'At least 8 characters.' : undefined}
+        hint={mode === 'signup' ? tx('auth.passwordHint') : undefined}
       >
         <Input
+          placeholder={tx('placeholders.password')}
           id="password"
           type="password"
           autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
@@ -66,25 +75,25 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       <Button type="submit" size="lg" disabled={isSubmitting}>
         {isSubmitting
           ? mode === 'login'
-            ? 'Logging in…'
-            : 'Creating account…'
+            ? tx('auth.loggingIn')
+            : tx('auth.creating')
           : mode === 'login'
-            ? 'Log in'
-            : 'Create account'}
+            ? tx('auth.logIn')
+            : tx('auth.createAccount')}
       </Button>
       <p className="text-sm text-muted-foreground">
         {mode === 'login' ? (
           <>
-            New here?{' '}
+            {tx('auth.newHere')}{' '}
             <Link className="font-medium text-foreground underline" href="/signup">
-              Create an account
+              {tx('auth.createLink')}
             </Link>
           </>
         ) : (
           <>
-            Have an account?{' '}
+            {tx('auth.haveAccount')}{' '}
             <Link className="font-medium text-foreground underline" href="/login">
-              Log in
+              {tx('auth.logIn')}
             </Link>
           </>
         )}

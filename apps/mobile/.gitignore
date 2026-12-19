@@ -78,3 +78,12 @@ yarn-error.log
 .env
 .env.*
 !.env.example
+
+# Build mode outputs (scripts/api-mode.js)
+.api-mode.json
+nodejs-assets/
+
+# Embedded Python: scripts/ios-python.sh vendors it (Android gets Python from Gradle)
+ios/Python/
+ios/python-build/
+*.xcframework

@@ -10,13 +10,14 @@ import {
   setSession,
   unauthorized,
 } from '@web/server/session';
+import { tx } from '@web/i18n';
 
 /**
  * Login, signup, refresh and logout. Tokens from the API go into httpOnly cookies here and never reach
  * browser JavaScript; the browser gets only the user.
  */
 export async function POST(req: NextRequest, ctx: RouteContext<'/api/auth/[action]'>) {
-  if (req.headers.get(CSRF_HEADER) !== CSRF_VALUE) return NextResponse.json(forbidden, { status: 403 });
+  if (req.headers.get(CSRF_HEADER) !== CSRF_VALUE) return NextResponse.json(forbidden(), { status: 403 });
   const { action } = await ctx.params;
 
   switch (action) {
@@ -31,10 +32,10 @@ export async function POST(req: NextRequest, ctx: RouteContext<'/api/auth/[actio
     }
     case 'refresh': {
       const refreshToken = req.cookies.get(REFRESH_COOKIE)?.value;
-      if (!refreshToken) return NextResponse.json(unauthorized, { status: 401 });
+      if (!refreshToken) return NextResponse.json(unauthorized(), { status: 401 });
       const upstream = await callApi('/api/v1/auth/refresh', JSON.stringify({ refreshToken }));
       if (!upstream.ok) {
-        const res = NextResponse.json(unauthorized, { status: 401 });
+        const res = NextResponse.json(unauthorized(), { status: 401 });
         clearSession(res);
         return res;
       }
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest, ctx: RouteContext<'/api/auth/[actio
       return res;
     }
     default:
-      return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, { status: 404 });
+      return NextResponse.json({ error: { code: 'NOT_FOUND', message: tx('errors.notFound') } }, { status: 404 });
   }
 }
 

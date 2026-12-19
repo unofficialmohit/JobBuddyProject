@@ -15,6 +15,14 @@ const SOURCE_NAME: Record<Exclude<JobSource, 'manual'>, string> = {
   hackernews: 'Hacker News',
   adzuna: 'Adzuna',
   careerjet: 'Careerjet',
+  themuse: 'The Muse',
+  jooble: 'Jooble',
+  devitjobs: 'DevITjobs UK',
+  findwork: 'FindWork',
+  linkedin: 'LinkedIn',
+  naukri: 'Naukri',
+  wellfound: 'Wellfound',
+  careers: 'Career pages',
 };
 
 export const sourceName = (source: JobSource) =>

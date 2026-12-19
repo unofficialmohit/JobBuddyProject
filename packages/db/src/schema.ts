@@ -138,16 +138,24 @@ export const resumes = pgTable(
   {
     id: id(),
     userId: userRef(),
+    /** the label shown in pickers, e.g. "Frontend resume" */
+    name: text().notNull().default(''),
     fileName: text().notNull(),
     mimeType: text().notNull().default('application/pdf'),
     sizeBytes: integer().notNull(),
     contentBase64: text().notNull(), // PDF bytes (resumes are small; keeps everything in one DB)
     text: text().notNull().default(''), // extracted text for matching
     publicLink: text(),
-    isPrimary: boolean().notNull().default(true),
+    /** the default resume: used by campaigns with no resume of their own. One per user at most. */
+    isPrimary: boolean().notNull().default(false),
     createdAt: createdAt(),
   },
-  t => [index().on(t.userId)],
+  t => [
+    index().on(t.userId),
+    uniqueIndex('resumes_one_default')
+      .on(t.userId)
+      .where(sql`${t.isPrimary}`),
+  ],
 ).enableRLS();
 
 /* ---------- settings ---------- */
@@ -183,6 +191,10 @@ export const userSettings = pgTable('user_settings', {
   sendingRules: jsonb().$type<Record<string, unknown>>(),
   providerKeysEnc: jsonb().$type<StoredProviderKeys>().notNull().default({}),
   imapState: jsonb().$type<StoredImapState>(),
+  /** job sources the user turned off; refreshes skip them */
+  disabledSources: text().array().notNull().default([]),
+  /** email finders (contact discovery steps) the user turned off */
+  disabledFinders: text().array().notNull().default([]),
   updatedAt: updatedAt(),
 }).enableRLS();
 
@@ -386,6 +398,8 @@ export const campaigns = pgTable(
       .notNull()
       .default(sql`'{}'::uuid[]`),
     attachResume: boolean().notNull().default(true),
+    /** null (or a deleted resume) falls back to the default resume */
+    resumeId: uuid().references(() => resumes.id, { onDelete: 'set null' }),
     useAi: boolean().notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -393,6 +407,7 @@ export const campaigns = pgTable(
   t => [
     index().on(t.userId),
     index().on(t.templateId), // FK index
+    index().on(t.resumeId), // FK index
     check('campaigns_status_check', sql`${t.status} in ${oneOf(CAMPAIGN_STATUSES)}`),
     check(
       'campaigns_follow_ups_check',

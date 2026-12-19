@@ -57,9 +57,6 @@ export const TEMPLATE_VARIABLES = {
 } as const;
 export type TemplateVariable = keyof typeof TEMPLATE_VARIABLES;
 
-/** Added below every email body when it is sent (not stored in the draft). */
-export const OPT_OUT_LINE = 'If this is not relevant, reply "no" and I won\'t email again.';
-
 const VARIABLE_RE = /\{\{\s*([a-zA-Z]+)\s*\}\}/g;
 
 /** Unknown {{names}} in a template text. */
@@ -105,6 +102,8 @@ const campaignFields = {
   /** follow-up templates in order; the gaps between them come from the sending rules */
   followUpTemplateIds: z.array(z.uuid()).max(MAX_FOLLOW_UPS).default([]),
   attachResume: z.boolean().default(true),
+  /** the resume this campaign sends; none means the default resume */
+  resumeId: z.uuid().nullable().default(null),
   /** write each opener with the AI provider from settings */
   useAi: z.boolean().default(false),
 };
@@ -117,6 +116,7 @@ export const campaignUpdateSchema = z
     templateId: campaignFields.templateId,
     followUpTemplateIds: z.array(z.uuid()).max(MAX_FOLLOW_UPS),
     attachResume: z.boolean(),
+    resumeId: z.uuid().nullable(),
     useAi: z.boolean(),
     status: z.enum(CAMPAIGN_STATUSES),
   })
@@ -142,6 +142,15 @@ export const emailUpdateSchema = z
 export type EmailUpdate = z.infer<typeof emailUpdateSchema>;
 
 /** Approve drafts by id (an initial email approves its follow-ups too) or every draft of a campaign. */
+/** The campaign a job is in: a job joins one campaign only, through its first email that is not cancelled or failed. */
+export type JobCampaign = {
+  campaignId: string;
+  campaignName: string;
+  emailId: string;
+  toEmail: string;
+  status: EmailStatus;
+};
+
 export const approveSchema = z
   .object({ ids: z.array(z.uuid()).min(1).max(500).optional(), campaignId: z.uuid().optional() })
   .refine(a => !!a.ids !== !!a.campaignId, { message: 'Send either ids or campaignId' });
@@ -166,14 +175,22 @@ export const suppressionInputSchema = z.object({ email: z.email().trim().toLower
 
 export const resumeUploadSchema = z.object({
   fileName: z.string().trim().min(1).max(200),
-  /** PDF bytes, base64; resumes are small, 5 MB at most */
-  contentBase64: z.base64().max(7_000_000),
+  /** PDF bytes, base64; resumes are small, 2 MB at most */
+  contentBase64: z.base64().max(2_800_000),
   /** a public link to the same resume, for {{resumeLink}} */
   publicLink: z.url().max(300).optional(),
   /** plain text of the resume, used by the AI opener (the client can extract it) */
   text: z.string().max(50_000).optional(),
 });
 export type ResumeUpload = z.infer<typeof resumeUploadSchema>;
+
+/** A new resume: the upload plus a label. */
+export const resumeCreateSchema = resumeUploadSchema.extend({
+  name: z.string().trim().min(1).max(60).optional(),
+});
+export type ResumeCreate = z.infer<typeof resumeCreateSchema>;
+
+export const resumeRenameSchema = z.object({ name: z.string().trim().min(1).max(60) });
 
 /* ---------- what the API returns ---------- */
 
@@ -194,6 +211,10 @@ export type CampaignView = {
   templateId: string;
   followUpTemplateIds: string[];
   attachResume: boolean;
+  /** the campaign's own resume, null when it uses the default */
+  resumeId: string | null;
+  /** the resume actually sent: the campaign's, else the default; null when the user has none */
+  resumeName: string | null;
   useAi: boolean;
   createdAt: string;
   /** emails per status (initial emails and follow-ups) */
@@ -224,7 +245,7 @@ export type EmailView = {
 };
 
 export type EmailEventView = { type: EmailEventType; detail: Record<string, unknown>; at: string };
-export type EmailDetail = EmailView & { footer: string; events: EmailEventView[] };
+export type EmailDetail = EmailView & { events: EmailEventView[] };
 
 export type EmailListResponse = { emails: EmailView[]; nextCursor: string | null };
 
@@ -259,6 +280,9 @@ export type ResumeData = {
 export type ResumeParseResult = { data: ResumeData; source: 'ai' | 'patterns' };
 
 export type ResumeView = {
+  id: string;
+  name: string;
+  isDefault: boolean;
   fileName: string;
   sizeBytes: number;
   publicLink: string | null;

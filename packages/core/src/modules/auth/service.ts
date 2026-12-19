@@ -1,7 +1,14 @@
 import crypto from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import { refreshTokens, users, type Db } from '@jobbuddy/db';
-import type { AuthResponse, AuthTokens, LoginInput, PublicUser, SignupInput } from '@jobbuddy/shared';
+import type {
+  AuthResponse,
+  AuthTokens,
+  ChangePasswordInput,
+  LoginInput,
+  PublicUser,
+  SignupInput,
+} from '@jobbuddy/shared';
 import type { CoreConfig } from '@core/config';
 import { AppError, isUniqueViolation } from '@core/errors';
 import { hashPassword, verifyPassword } from '@core/security/password';
@@ -72,6 +79,27 @@ export function createAuthService(db: Db, config: CoreConfig) {
       }
       await db.update(refreshTokens).set({ revokedAt: new Date() }).where(eq(refreshTokens.id, row.id));
       return issueTokens(row.userId, row.familyId);
+    },
+
+    /**
+     * Access tokens carry no session id, so the current login cannot be told apart from the others:
+     * every refresh token of the user is revoked and a fresh pair is returned for this device.
+     */
+    async changePassword(userId: string, input: ChangePasswordInput): Promise<AuthTokens> {
+      const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+      if (!user) throw new AppError('UNAUTHORIZED', 'Account not found. Please log in again.');
+      if (!(await verifyPassword(input.currentPassword, user.passwordHash))) {
+        throw new AppError('VALIDATION', 'Current password is incorrect', 400, [
+          { path: 'currentPassword', message: 'Current password is incorrect' },
+        ]);
+      }
+      const passwordHash = await hashPassword(input.newPassword);
+      await db.update(users).set({ passwordHash }).where(eq(users.id, userId));
+      await db
+        .update(refreshTokens)
+        .set({ revokedAt: new Date() })
+        .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
+      return issueTokens(userId);
     },
 
     async logout(refreshToken: string): Promise<void> {

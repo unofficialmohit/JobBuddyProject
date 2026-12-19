@@ -14,7 +14,7 @@ import { cleanOpener, ruleOpener } from '@core/modules/ai/prompts';
 import { parseResumeWithAi, parseResumeWithPatterns } from '@core/modules/ai/resume';
 import { createHttp, type FetchLike } from '@core/modules/jobs/http';
 import { classifySendError } from '@core/modules/outreach/mailer';
-import { followUpAt, gapAfter } from '@core/modules/outreach/schedule';
+import { dailyCap, followUpAt, gapAfter } from '@core/modules/outreach/schedule';
 import { firstNameOf, render, signatureOf, type TemplateValues } from '@core/modules/outreach/templates';
 import {
   indexSent,
@@ -141,6 +141,18 @@ describe('sending schedule', () => {
     const sent = new Date('2026-12-21T05:00:00Z');
     expect(followUpAt(sent, 1, rules)?.toISOString()).toBe('2026-12-24T05:00:00.000Z');
     expect(followUpAt(sent, 3, rules)).toBeNull();
+  });
+
+  it('warms a new account up: 5 on the first day, 3 more each day, up to the daily limit', () => {
+    const first = new Date('2026-12-21T05:00:00Z');
+    const day = (n: number) => new Date(first.getTime() + n * 86_400_000);
+    const warm = { ...rules, dailyLimit: 20, warmUp: true };
+    expect(dailyCap(warm, null, first)).toBe(5);
+    expect(dailyCap(warm, first, day(0))).toBe(5);
+    expect(dailyCap(warm, first, day(1))).toBe(8);
+    expect(dailyCap(warm, first, day(4))).toBe(17);
+    expect(dailyCap(warm, first, day(30))).toBe(20);
+    expect(dailyCap({ ...warm, warmUp: false }, null, first)).toBe(20);
   });
 });
 

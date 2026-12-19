@@ -7,7 +7,13 @@ import { countryName } from '@core/modules/matching/location';
 
 /* Company job boards. Each type has a board scan (for refresh) and a single-posting fetch (for paste-link import). */
 
-/** Runs one board fetcher over every board of its type; a failing board is logged and skipped. */
+/** Boards read at once per type. Workday shares one rate limit across every company, so it goes gently. */
+const BOARD_CONCURRENCY: Partial<Record<AtsType, number>> = { workday: 2 };
+
+/**
+ * Runs one board fetcher over every board of its type. A failing board is logged and skipped;
+ * once the host answers 429 the remaining boards of that type are skipped for this refresh.
+ */
 function boardAdapter(
   type: AtsType,
   fetchBoard: (ctx: SourceContext, board: Board) => Promise<NormalizedJob[]>,
@@ -17,7 +23,20 @@ function boardAdapter(
     enabled: ctx => ctx.boards.some(b => b.type === type),
     async fetchJobs(ctx) {
       const boards = ctx.boards.filter(b => b.type === type);
-      const results = await mapLimit(boards, 4, board => fetchBoard(ctx, board));
+      let limited = false;
+      const results = await mapLimit(boards, BOARD_CONCURRENCY[type] ?? 4, async board => {
+        if (limited) return [];
+        try {
+          return await fetchBoard(ctx, board);
+        } catch (err) {
+          if (err instanceof HttpError && err.status === 429) {
+            if (!limited) ctx.log(`${type}: rate-limited, skipping the rest of its boards this time`);
+            limited = true;
+            return [];
+          }
+          throw err;
+        }
+      });
       return results.flatMap((r, i) => {
         if (r.status === 'fulfilled') return r.value;
         ctx.log(`${type}/${boards[i]!.slug}: ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`);

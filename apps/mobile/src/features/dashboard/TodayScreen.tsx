@@ -21,6 +21,8 @@ import { tx } from '@mobile/i18n';
 import { day, num, WORK_MODE_LABEL } from '@mobile/lib/format';
 import type { TabScreen } from '@mobile/navigation/types';
 import { spacing, useTheme } from '@mobile/theme';
+import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
+import { goToTab } from '@mobile/navigation/actions';
 
 const NEW_MATCHES = {
   bucket: ['qualified' as const],
@@ -46,13 +48,9 @@ function Waiting({ navigation }: { navigation: Nav }) {
         {rules ? ` ${tx('today.sendingWindow', { start: rules.windowStart, end: rules.windowEnd })}` : ''}
       </Text>
       {summary.drafts ? (
-        <Button label={tx('today.reviewDrafts')} onPress={() => navigation.navigate('Tabs', { screen: 'Review' })} />
+        <Button label={tx('today.reviewDrafts')} onPress={() => goToTab(navigation, 'Review')} />
       ) : (
-        <Button
-          label={tx('today.findJobs')}
-          variant="outline"
-          onPress={() => navigation.navigate('Tabs', { screen: 'Jobs' })}
-        />
+        <Button label={tx('today.findJobs')} variant="outline" onPress={() => goToTab(navigation, 'Jobs')} />
       )}
     </View>
   );
@@ -96,7 +94,7 @@ function Replies({ navigation }: { navigation: Nav }) {
           label={tx('today.allReplies')}
           variant="ghost"
           size="sm"
-          onPress={() => navigation.navigate('Tabs', { screen: 'Outbox' })}
+          onPress={() => goToTab(navigation, 'Outbox')}
         />
       }
     >
@@ -141,7 +139,7 @@ function NewMatches({ navigation }: { navigation: Nav }) {
           label={total > 5 ? tx('today.allJobsCount', { n: num(total) }) : tx('today.allJobs')}
           variant="ghost"
           size="sm"
-          onPress={() => navigation.navigate('Tabs', { screen: 'Jobs' })}
+          onPress={() => goToTab(navigation, 'Jobs')}
         />
       }
     >
@@ -221,11 +219,10 @@ export function TodayScreen({ navigation }: TabScreen<'Today'>) {
   const summary = useSummary();
   const jobs = useJobs(NEW_MATCHES);
   const replied = useEmails({ status: ['replied'] });
-  const refreshing = summary.isRefetching || jobs.isRefetching || replied.isRefetching;
-  const refresh = () => void Promise.all([summary.refetch(), jobs.refetch(), replied.refetch()]);
+  const pull = usePullRefresh(summary.refetch, jobs.refetch, replied.refetch);
 
   return (
-    <Screen refreshing={refreshing} onRefresh={refresh}>
+    <Screen refreshing={pull.isRefreshing} onRefresh={pull.onRefresh}>
       <Header title={tx('today.title')} />
       {summary.error ? (
         <EmptyState

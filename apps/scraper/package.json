@@ -1,0 +1,11 @@
+{
+  "name": "@jobbuddy/scraper",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Optional Python scraper worker (jobs from LinkedIn, Naukri, Wellfound, career pages; company email scraping)",
+  "scripts": {
+    "dev": "python3 -m jobbuddy_scraper || echo 'Scraper worker not started (needs Python 3.10+ and: pip install -r apps/scraper/requirements.txt). The API runs without it.'",
+    "start": "python3 -m jobbuddy_scraper",
+    "test:py": "python3 -m unittest discover -s tests"
+  }
+}

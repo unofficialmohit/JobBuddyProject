@@ -10,17 +10,9 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import { useCancelEmail, useEmail } from '@web/features/outreach/api';
 import { stepName, type Thread } from '@web/features/outreach/threads';
 import { dayTime } from '@web/lib/format';
+import { tx } from '@web/i18n';
 
-const EVENT_LABEL: Record<EmailEventType, string> = {
-  approved: 'Approved',
-  sent: 'Sent',
-  retry: 'Will retry',
-  failed: 'Failed',
-  replied: 'Reply received',
-  bounced: 'Bounced',
-  opted_out: 'Asked not to be emailed',
-  cancelled: 'Cancelled',
-};
+const eventLabel = (type: EmailEventType) => tx(`outreach.event.${type}`);
 
 function eventNote(detail: Record<string, unknown>): string {
   const parts = [detail.error, detail.reason, detail.subject].filter((v): v is string => typeof v === 'string');
@@ -40,7 +32,6 @@ function StepDetail({ id }: { id: string }) {
       <div className="rounded-lg border bg-card p-4 text-sm">
         <p className="font-medium">{email.subject}</p>
         <p className="mt-3 leading-relaxed whitespace-pre-line">{email.body}</p>
-        {email.footer ? <p className="mt-3 text-muted-foreground">{email.footer}</p> : null}
       </div>
       {email.error ? <p className="text-sm text-destructive">{email.error}</p> : null}
       {email.events.length ? (
@@ -49,7 +40,7 @@ function StepDetail({ id }: { id: string }) {
             <li key={i} className="flex gap-3">
               <span className="tabular w-36 flex-none text-muted-foreground">{dayTime(ev.at)}</span>
               <span>
-                {EVENT_LABEL[ev.type]}
+                {eventLabel(ev.type)}
                 {eventNote(ev.detail) ? <span className="text-muted-foreground"> · {eventNote(ev.detail)}</span> : null}
               </span>
             </li>
@@ -78,7 +69,7 @@ export function ThreadSheet({
             <SheetHeader>
               <SheetTitle>{thread.first.company}</SheetTitle>
               <SheetDescription>
-                To {thread.first.contact?.name ?? thread.first.to}
+                {tx('outreach.review.to', { who: thread.first.contact?.name ?? thread.first.to })}
                 {thread.first.job ? ` · ${thread.first.job.title}` : ''} · {thread.first.campaign}
               </SheetDescription>
             </SheetHeader>
@@ -91,8 +82,8 @@ export function ThreadSheet({
                 <div className="flex flex-col gap-2 border-t pt-4">
                   <p className="text-sm text-muted-foreground">
                     {waiting.length === thread.steps.length
-                      ? 'Not sent yet. Cancelling stops the whole thread.'
-                      : 'The follow-ups still waiting can be stopped.'}
+                      ? tx('outreach.sheet.notSent')
+                      : tx('outreach.sheet.stopWaiting')}
                   </p>
                   <Button
                     variant="destructive"
@@ -101,10 +92,10 @@ export function ThreadSheet({
                     onClick={() => cancel.mutate(waiting[0]!.id)}
                   >
                     {cancel.isPending
-                      ? 'Cancelling…'
+                      ? tx('outreach.sheet.cancelling')
                       : waiting[0]!.step === 0
-                        ? 'Cancel this email'
-                        : 'Stop follow-ups'}
+                        ? tx('outreach.sheet.cancelEmail')
+                        : tx('outreach.sheet.stopFollowUps')}
                   </Button>
                   <ErrorNote error={cancel.error} />
                 </div>

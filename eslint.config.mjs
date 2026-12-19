@@ -50,8 +50,8 @@ export default tseslint.config(
       '**/.next/**',
       '**/next-env.d.ts',
       'packages/db/migrations/**',
-      'spikes/**', // throwaway Phase 0 app, not maintained
       'apps/mobile/{android,ios}/**', // native projects and their build output
+      'apps/mobile/nodejs-assets/**', // generated server bundle (scripts/build-backend.mjs)
     ],
   },
 
@@ -99,7 +99,7 @@ export default tseslint.config(
   },
   // Mobile's Babel, Metro and entry files are CommonJS/RN conventions, not app code.
   {
-    files: ['apps/mobile/*.js'],
+    files: ['apps/mobile/*.js', 'apps/mobile/scripts/*.{js,mjs}'],
     languageOptions: { globals: { ...globals.node, __DEV__: 'readonly' } },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },

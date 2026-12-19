@@ -2,6 +2,7 @@ import type { Db } from '@jobbuddy/db';
 import {
   DISCOVERY_STEPS,
   PASTED_JOB_URL,
+  type Confidence,
   type ContactImportResult,
   type ContactInput,
   type ContactListQuery,
@@ -11,17 +12,50 @@ import {
   type DiscoveryResult,
   type DiscoveryStep,
   type DiscoveryStepName,
+  EMAIL_FINDERS,
+  type EmailFinder,
+  type EmailFinderStatus,
+  type EmailFindersInput,
   type ProviderName,
 } from '@jobbuddy/shared';
 import { AppError } from '@core/errors';
+import {
+  buildCandidates,
+  buildCorpus,
+  extractPeople,
+  htmlToText,
+  pickEmailFormat,
+  searchEmails,
+  type AiPerson,
+} from '@core/modules/contacts/ai';
 import { contactsFromCsv } from '@core/modules/contacts/csv';
-import { contactRank, extractEmails, type FoundEmail } from '@core/modules/contacts/emails';
-import { apollo, getprospect, hunter, snov, tomba, type ProviderResult } from '@core/modules/contacts/providers';
+import {
+  contactRank,
+  emailDomain,
+  extractEmails,
+  mergeFoundEmails,
+  sameDomain,
+  type FoundEmail,
+} from '@core/modules/contacts/emails';
+import {
+  apollo,
+  getprospect,
+  hunter,
+  leadmagic,
+  prospeo,
+  skrap,
+  snov,
+  tomba,
+  type ProviderResult,
+} from '@core/modules/contacts/providers';
 import { createContactsRepository } from '@core/modules/contacts/repository';
 import { crawlSite, guessDomain, PATTERN_INBOXES, type MxCheck } from '@core/modules/contacts/website';
+import type { AiCredentials } from '@core/modules/ai/client';
+import { supportsWebSearch } from '@core/modules/ai/search';
 import type { Http } from '@core/modules/jobs/http';
 import { createJobsRepository } from '@core/modules/jobs/repository';
 import { companyKey } from '@core/modules/jobs/text';
+import type { ScraperClient } from '@core/modules/scraper/client';
 import type { createSettingsService } from '@core/modules/settings/service';
 
 /** Paid or slow steps are not repeated for the same company within this window (unless forced). */
@@ -29,10 +63,17 @@ const LOOKUP_TTL_MS = 30 * 86_400_000;
 
 type Deps = {
   http: Http;
-  settings: Pick<ReturnType<typeof createSettingsService>, 'resolveProviderKeys'>;
+  scraper?: ScraperClient | null;
+  settings: Pick<
+    ReturnType<typeof createSettingsService>,
+    'resolveProviderKeys' | 'getAiCredentials' | 'disabledFinders' | 'saveDisabledFinders'
+  >;
   hasMx: MxCheck;
   sleep: (ms: number) => Promise<void>;
 };
+
+/** The AI step stops starting new calls after this long (each call also has its own timeout). */
+const AI_STEP_BUDGET_MS = 150_000;
 
 const PROVIDER_STEPS: Partial<Record<DiscoveryStepName, ProviderName>> = {
   hunter: 'hunter',
@@ -40,7 +81,112 @@ const PROVIDER_STEPS: Partial<Record<DiscoveryStepName, ProviderName>> = {
   snov: 'snov',
   apollo: 'apollo',
   getprospect: 'getprospect',
+  skrap: 'skrap',
+  leadmagic: 'leadmagic',
+  prospeo: 'prospeo',
 };
+
+/** 'https://www.acme.dev/x' → 'acme.dev' (null when it is not a URL) */
+const domainOfUrl = (url: string): string | null => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '').toLowerCase() || null;
+  } catch {
+    return null;
+  }
+};
+
+/** Worker score (0-100) to contact confidence; same bands as the worker. Without a score (older worker) the
+ * worker's own confidence is used, and a confirmed mail server lifts low to medium. */
+const workerConfidence = (e: { score: number | null; confidence: Confidence; mx: string }): Confidence => {
+  if (e.score !== null) return e.score >= 50 ? 'high' : e.score >= 35 ? 'medium' : 'low';
+  return e.mx === 'ok' && e.confidence === 'low' ? 'medium' : e.confidence;
+};
+
+type AiStepInput = {
+  http: Http;
+  scraper: ScraperClient | null;
+  creds: AiCredentials;
+  company: string;
+  domain: string;
+  jobText: string;
+  sitePages: { url: string; text: string }[];
+  known: { name: string | null; role: string | null; email: string }[];
+};
+
+/**
+ * The AI step: (1) HR people from the text we already have, with emails kept only when written there, (2) the
+ * domain's address format to build guesses for named people, kept only when the worker verified them, (3) web
+ * search for providers that can. Failures become notes; nothing here throws.
+ */
+export async function aiStep(i: AiStepInput): Promise<{ emails: FoundEmail[]; errors: string[]; notes: string[] }> {
+  const started = Date.now();
+  const inTime = () => Date.now() - started < AI_STEP_BUDGET_MS;
+  const errors: string[] = [];
+  const notes: string[] = [];
+  const found: FoundEmail[] = [];
+  const msg = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+  let people: AiPerson[] = [];
+  try {
+    const corpus = buildCorpus(i);
+    people = await extractPeople(i.http, i.creds, corpus, i.domain);
+    for (const p of people) {
+      if (!p.email) continue;
+      found.push({
+        email: p.email,
+        name: p.name,
+        role: p.title || null,
+        confidence: 'medium',
+        verified: false,
+        sourceUrl: null,
+      });
+    }
+  } catch (err) {
+    errors.push(msg(err));
+  }
+
+  const unnamed = people.filter(p => !p.email);
+  if (unnamed.length && inTime()) {
+    try {
+      const observed = [...i.known.filter(k => sameDomain(emailDomain(k.email), i.domain)), ...found].map(o => ({
+        name: o.name,
+        email: o.email,
+      }));
+      const format = await pickEmailFormat(i.http, i.creds, i.domain, observed);
+      const candidates = format ? buildCandidates(format, unnamed, i.domain) : new Map<string, AiPerson>();
+      if (!i.scraper || !(await i.scraper.healthy())) {
+        if (unnamed.length) notes.push('guessed addresses dropped: no worker to verify them');
+      } else if (inTime()) {
+        const names = unnamed.map(p => p.name).slice(0, 10);
+        const scraped = await i.scraper.scrapeEmails({ company: i.company, domain: i.domain, names });
+        for (const e of scraped.emails) {
+          const email = e.email.trim().toLowerCase();
+          if (!e.verified || !sameDomain(emailDomain(email), i.domain)) continue;
+          const person = candidates.get(email);
+          found.push({
+            email,
+            name: e.name ?? person?.name ?? null,
+            role: e.role ?? person?.title ?? null,
+            confidence: workerConfidence(e),
+            verified: true,
+            sourceUrl: e.foundOn,
+          });
+        }
+      }
+    } catch (err) {
+      errors.push(msg(err));
+    }
+  }
+
+  if (supportsWebSearch(i.creds.provider) && inTime()) {
+    try {
+      found.push(...(await searchEmails(i.http, i.creds, i.company, i.domain)));
+    } catch (err) {
+      errors.push(msg(err));
+    }
+  }
+  return { emails: mergeFoundEmails(found), errors, notes };
+}
 
 const sortContacts = (list: ContactView[]) =>
   [...list].sort((a, b) => contactRank(a) - contactRank(b) || a.email.localeCompare(b.email));
@@ -73,6 +219,8 @@ export function createContactsService(db: Db, deps: Deps) {
         ? new Map<DiscoveryStepName, number>()
         : await repo.recentLookups(userId, job.companyId, new Date(Date.now() - LOOKUP_TTL_MS));
       const steps: DiscoveryStep[] = [];
+      let websiteEmails: FoundEmail[] = [];
+      const sitePages: { url: string; text: string }[] = [];
       let confident = (await repo.forCompany(userId, job.companyId)).some(c => c.confidence === 'high');
 
       const save = async (step: DiscoveryStepName, emails: FoundEmail[]) => {
@@ -88,7 +236,12 @@ export function createContactsService(db: Db, deps: Deps) {
         });
       };
 
+      const disabled = new Set<string>(await deps.settings.disabledFinders(userId));
       for (const step of DISCOVERY_STEPS) {
+        if (disabled.has(step)) {
+          steps.push({ step, status: 'skipped', found: 0, note: 'turned off' });
+          continue;
+        }
         if (confident) {
           steps.push({ step, status: 'skipped', found: 0, note: 'a confident contact was already found' });
           continue;
@@ -110,7 +263,70 @@ export function createContactsService(db: Db, deps: Deps) {
             await save(step, emails);
           } else if (step === 'website') {
             if (!domain) steps.push({ step, status: 'skipped', found: 0, note: 'company website not known' });
-            else await save(step, await crawlSite(deps.http, domain, deps.sleep));
+            else {
+              websiteEmails = await crawlSite(deps.http, domain, deps.sleep, (url, html) =>
+                sitePages.push({ url, text: htmlToText(html) }),
+              );
+              await save(step, websiteEmails);
+            }
+          } else if (step === 'scraper') {
+            if (!deps.scraper) steps.push({ step, status: 'skipped', found: 0, note: 'scraper worker not configured' });
+            else if (!(await deps.scraper.healthy()))
+              steps.push({ step, status: 'error', found: 0, note: 'scraper worker is not reachable' });
+            else {
+              const known = await repo.forCompany(userId, job.companyId);
+              const names = [...new Set(known.flatMap(c => (c.name ? [c.name] : [])))].slice(0, 10);
+              const scraped = await deps.scraper.scrapeEmails({
+                company: job.company,
+                domain,
+                ...(names.length ? { names } : {}),
+              });
+              // no website known: the worker looks it up, and later steps can use it
+              if (!domain && scraped.website) {
+                const site = domainOfUrl(scraped.website);
+                if (site) {
+                  domain = site;
+                  await repo.setCompanyDomain(job.companyId, site);
+                }
+              }
+              const found = scraped.emails.map((e): FoundEmail => ({
+                email: e.email.trim().toLowerCase(),
+                name: e.name,
+                role: e.role,
+                confidence: workerConfidence(e),
+                verified: e.verified,
+                sourceUrl: e.foundOn,
+              }));
+              // merged with the website step's result: one entry per address, best confidence, name/role kept
+              await save(step, mergeFoundEmails(websiteEmails, found));
+              const last = steps.at(-1)!;
+              last.found = found.length;
+              last.status = found.length ? 'found' : 'none';
+              if (scraped.error) last.note = scraped.error;
+            }
+          } else if (step === 'ai') {
+            const creds = await deps.settings.getAiCredentials(userId);
+            if (!creds) steps.push({ step, status: 'skipped', found: 0, note: 'no AI provider set up' });
+            else if (!domain) steps.push({ step, status: 'skipped', found: 0, note: 'company website not known' });
+            else {
+              const known = await repo.forCompany(userId, job.companyId);
+              const outcome = await aiStep({
+                http: deps.http,
+                scraper: deps.scraper ?? null,
+                creds,
+                company: job.company,
+                domain,
+                jobText: job.description,
+                sitePages,
+                known: known.map(c => ({ name: c.name, role: c.role, email: c.email })),
+              });
+              if (outcome.emails.length || !outcome.errors.length) {
+                await save(step, outcome.emails);
+                const last = steps.at(-1)!;
+                const notes = [...outcome.errors, ...outcome.notes];
+                if (notes.length) last.note = [last.note, ...notes].filter(Boolean).join('; ');
+              } else steps.push({ step, status: 'error', found: 0, note: outcome.errors.join('; ') });
+            }
           } else if (step === 'pattern') {
             const have = await repo.forCompany(userId, job.companyId);
             if (!domain) steps.push({ step, status: 'skipped', found: 0, note: 'company website not known' });
@@ -145,7 +361,16 @@ export function createContactsService(db: Db, deps: Deps) {
             else if (step === 'tomba') result = await tomba(ctx, keys, domain!);
             else if (step === 'snov') result = await snov(ctx, keys, domain!);
             else if (step === 'apollo') result = await apollo(ctx, keys, domain!);
-            else result = await getprospect(ctx, keys, domain!);
+            else if (step === 'skrap') result = await skrap(ctx, keys, domain!);
+            else if (step === 'leadmagic' || step === 'prospeo') {
+              // these two search people first and spend credits per email: skip people already found by name
+              const known = new Set(
+                (await repo.forCompany(userId, job.companyId)).flatMap(c =>
+                  c.name ? [c.name.trim().toLowerCase().replace(/\s+/g, ' ')] : [],
+                ),
+              );
+              result = await (step === 'leadmagic' ? leadmagic : prospeo)(ctx, keys, domain!, known);
+            } else result = await getprospect(ctx, keys, domain!);
             if (!domain && result.domain) {
               domain = result.domain;
               await repo.setCompanyDomain(job.companyId, domain);
@@ -164,6 +389,37 @@ export function createContactsService(db: Db, deps: Deps) {
         contacts: sortContacts(await repo.forCompany(userId, job.companyId)),
         steps,
       };
+    },
+
+    /** Every email finder with its on/off state and whether it can run now. */
+    async finders(userId: string): Promise<EmailFinderStatus[]> {
+      const disabled = new Set<string>(await deps.settings.disabledFinders(userId));
+      const readyOf = async (finder: EmailFinder): Promise<EmailFinderStatus['needs'] | 'ready'> => {
+        if (finder === 'ai') return (await deps.settings.getAiCredentials(userId)) ? 'ready' : 'ai';
+        if (finder === 'scraper') {
+          if (!deps.scraper) return 'scraper';
+          return (await deps.scraper.healthy().catch(() => false)) ? 'ready' : 'scraper';
+        }
+        const provider = PROVIDER_STEPS[finder];
+        if (provider) return (await deps.settings.resolveProviderKeys(userId, provider)) ? 'ready' : 'key';
+        return 'ready';
+      };
+      return Promise.all(
+        EMAIL_FINDERS.map(async (finder): Promise<EmailFinderStatus> => {
+          const need = await readyOf(finder);
+          return {
+            finder,
+            enabled: !disabled.has(finder),
+            ready: need === 'ready',
+            needs: need === 'ready' ? null : need,
+          };
+        }),
+      );
+    },
+
+    async setDisabledFinders(userId: string, input: EmailFindersInput): Promise<EmailFinderStatus[]> {
+      await deps.settings.saveDisabledFinders(userId, input);
+      return this.finders(userId);
     },
 
     async forJob(userId: string, jobId: string): Promise<ContactView[]> {

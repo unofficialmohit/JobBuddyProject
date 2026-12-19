@@ -36,6 +36,62 @@
       "when": 1797689882173,
       "tag": "0004_outreach",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797699337837,
+      "tag": "0005_job_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797703797239,
+      "tag": "0006_scraper_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797704941393,
+      "tag": "0007_more_job_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797708006195,
+      "tag": "0008_skrap",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797708259616,
+      "tag": "0009_leadmagic_prospeo",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797709444194,
+      "tag": "0010_ai_step",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797710758021,
+      "tag": "0011_email_finders",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797712013931,
+      "tag": "0012_resumes_per_campaign",
+      "breakpoints": true
     }
   ]
 }

@@ -55,19 +55,38 @@ export function makeJob(raw: RawJob): NormalizedJob | null {
 
 export const compact = <T>(items: (T | null | undefined)[]): T[] => items.filter((x): x is T => x != null);
 
-/** Minimal RSS reader: returns each <item>'s child tags as text (CDATA unwrapped, entities decoded). */
-export function parseRssItems(xml: string): Record<string, string>[] {
-  const items: Record<string, string>[] = [];
-  for (const [, body = ''] of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
-    const item: Record<string, string> = {};
-    for (const [, tag = '', value = ''] of body.matchAll(/<([a-z][\w:-]*)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
-      const cdata = /^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/.exec(value);
-      item[tag.toLowerCase()] = cdata ? (cdata[1] ?? '') : decodeEntities(value);
+/** Child tags of an XML fragment as text. CDATA is unwrapped, entities decoded; nested elements are flattened to their text and also listed under their own names. */
+function childTexts(body: string, into: Record<string, string>): void {
+  for (const [, tag = '', value = ''] of body.matchAll(/<([a-z][\w:-]*)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
+    const key = tag.toLowerCase();
+    const cdata = /^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/.exec(value);
+    if (cdata) {
+      into[key] = cdata[1] ?? '';
+    } else if (/<[a-z][\w:-]*\b[^>]*>/i.test(value)) {
+      childTexts(value, into);
+      into[key] = decodeEntities(value.replace(/<[^>]+>/g, ' '))
+        .replace(/\s+/g, ' ')
+        .trim();
+    } else {
+      into[key] = decodeEntities(value);
     }
+  }
+}
+
+/** Minimal XML reader: each `<element>`'s child tags as text. `elements` is the record tag, <item> for RSS. */
+function parseXmlItems(xml: string, elements: readonly string[] = ['item']): Record<string, string>[] {
+  const items: Record<string, string>[] = [];
+  const names = elements.join('|');
+  for (const [, , body = ''] of xml.matchAll(new RegExp(`<(${names})(?![\\w:-])[^>]*>([\\s\\S]*?)<\\/\\1>`, 'gi'))) {
+    const item: Record<string, string> = {};
+    childTexts(body, item);
     items.push(item);
   }
   return items;
 }
+
+/** Minimal RSS reader: each <item>'s child tags as text (CDATA unwrapped, entities decoded). */
+export const parseRssItems = (xml: string): Record<string, string>[] => parseXmlItems(xml, ['item']);
 
 /** Workday-style relative dates: "Posted Today", "Posted Yesterday", "Posted 3 Days Ago". "30+ Days" → unknown. */
 export function relativePosted(text: string | null | undefined, now = new Date()): Date | null {

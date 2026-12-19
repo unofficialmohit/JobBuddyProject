@@ -18,6 +18,8 @@ export class HttpError extends Error {
     readonly url: string,
     readonly status: number,
     message: string,
+    /** start of the response body for error statuses, for APIs that put the reason there */
+    readonly detail?: string,
   ) {
     super(message);
     this.name = 'HttpError';
@@ -53,7 +55,10 @@ export function createHttp(opts: HttpOptions = {}) {
             await sleep(Math.min(Number.isFinite(retryAfter) ? retryAfter * 1000 : 1500 * (attempt + 1), 10_000));
           continue;
         }
-        if (!res.ok) throw new HttpError(url, res.status, `HTTP ${res.status}`);
+        if (!res.ok) {
+          const detail = await res.text().catch(() => '');
+          throw new HttpError(url, res.status, `HTTP ${res.status}`, detail.slice(0, 500));
+        }
         const length = Number(res.headers.get('content-length'));
         if (length > maxBytes) throw new HttpError(url, res.status, `response too large (${length} bytes)`);
         const body = await res.text();

@@ -1,9 +1,12 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  JobSourcesInput,
+  JobSourceStatus,
   AiFit,
   ContactView,
   DiscoveryResult,
   ImportJobInput,
+  JobCampaign,
   JobDetail,
   JobListResponse,
   JobView,
@@ -46,16 +49,25 @@ export const useLastRefresh = () =>
       (await api<{ last: { result: RefreshResult } | null }>('/jobs/refresh/last')).last?.result ?? null,
   });
 
+const REFRESH_KEY = ['jobs', 'refresh'] as const;
+/** A full refresh reads dozens of boards (some slow or rate-limited), so it gets far longer than the usual 30 s. */
+const REFRESH_TIMEOUT_MS = 5 * 60_000;
+
 export function useRefreshJobs() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async () => (await api<{ result: RefreshResult }>('/jobs/refresh', { method: 'POST' })).result,
+    mutationKey: REFRESH_KEY,
+    mutationFn: async () =>
+      (await api<{ result: RefreshResult }>('/jobs/refresh', { method: 'POST', timeoutMs: REFRESH_TIMEOUT_MS })).result,
     onSuccess: result => {
       client.setQueryData(qk.lastRefresh, result);
       return client.invalidateQueries({ queryKey: qk.jobs() });
     },
   });
 }
+
+/** True while a job refresh started from any screen is still running (survives leaving and coming back). */
+export const useJobsRefreshing = () => useIsMutating({ mutationKey: REFRESH_KEY }) > 0;
 
 /** Shortlist / dismiss / undo; the job's row updates in every loaded list without a refetch. */
 export function useJobAction() {
@@ -117,3 +129,37 @@ export function useDiscoverContacts() {
     },
   });
 }
+
+/** Each job source: on/off, whether it can run, and its latest outcome. */
+export const useJobSources = () =>
+  useQuery({
+    queryKey: qk.jobSources,
+    queryFn: async () => (await api<{ sources: JobSourceStatus[] }>('/jobs/sources')).sources,
+  });
+
+/** Saves the list of sources that are off; the screen updates at once and rolls back if the save fails. */
+export function useSetDisabledSources() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: JobSourcesInput) =>
+      (await api<{ sources: JobSourceStatus[] }>('/jobs/sources', { method: 'PUT', body: input })).sources,
+    onMutate: async input => {
+      await client.cancelQueries({ queryKey: qk.jobSources });
+      const previous = client.getQueryData<JobSourceStatus[]>(qk.jobSources);
+      client.setQueryData<JobSourceStatus[]>(qk.jobSources, list =>
+        list?.map(s => ({ ...s, enabled: !input.disabled.includes(s.source) })),
+      );
+      return { previous };
+    },
+    onError: (_e, _input, ctx) => client.setQueryData(qk.jobSources, ctx?.previous),
+    onSuccess: sources => client.setQueryData(qk.jobSources, sources),
+  });
+}
+
+/** The campaign this job is in (one at most), or null. */
+export const useJobCampaign = (jobId: string | null) =>
+  useQuery({
+    queryKey: qk.jobCampaign(jobId ?? ''),
+    enabled: !!jobId,
+    queryFn: async () => (await api<{ campaign: JobCampaign | null }>(`/jobs/${jobId}/campaign`)).campaign,
+  });

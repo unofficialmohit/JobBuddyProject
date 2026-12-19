@@ -12,6 +12,7 @@ import { groupThreads, stepName } from '@mobile/features/outreach/threads';
 import { tx } from '@mobile/i18n';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing } from '@mobile/theme';
+import { leave } from '@mobile/navigation/actions';
 
 export function EmailEditScreen({ navigation, route }: AppScreen<'EmailEdit'>) {
   const { id } = route.params;
@@ -34,7 +35,7 @@ export function EmailEditScreen({ navigation, route }: AppScreen<'EmailEdit'>) {
   const first = thread?.first ?? email;
   const busy = approve.isPending || cancel.isPending;
 
-  const done = () => navigation.goBack();
+  const done = () => leave(navigation);
   const send = () => {
     if (!first) return;
     approve.mutate(

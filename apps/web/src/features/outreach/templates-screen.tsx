@@ -5,7 +5,6 @@ import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { cn } from 'cn';
 import {
-  OPT_OUT_LINE,
   TEMPLATE_VARIABLES,
   unknownVariables,
   type TemplateKind,
@@ -32,33 +31,29 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import { Textarea } from '@web/components/ui/textarea';
 import { useDeleteTemplate, useSaveTemplate, useTemplates } from '@web/features/outreach/api';
 import { fieldErrors } from '@web/lib/api';
+import { tx } from '@web/i18n';
 
-const KIND_LABEL: Record<TemplateKind, string> = { initial: 'First email', follow_up: 'Follow-up' };
+const kindLabel = (kind: TemplateKind) => tx(`outreach.templates.kind.${kind}`);
+const kindPlural = (kind: TemplateKind) => tx(`outreach.templates.kindPlural.${kind}`);
 
 /** Made-up values, so the preview reads like a real email. Labelled as samples on screen. */
-const SAMPLE: Record<TemplateVariable, string> = {
-  firstName: 'Priya',
-  company: 'Acme',
-  role: 'React Native Engineer',
-  opener:
-    'I have shipped two React Native apps to the Play Store and moved one to the New Architecture, which matches what your team is hiring for.',
-  mySkills: 'React Native, TypeScript and Redux',
-  matchReasons: 'title matches, 6 of 8 skills, remote',
-  resumeLine: 'My resume is attached.',
-  resumeLink: 'https://example.com/resume.pdf',
-  myName: 'Your name',
-  signature: 'Your name\n+91 98xxx xxxxx\nlinkedin.com/in/you',
-};
+const sample = (name: TemplateVariable): string =>
+  name === 'resumeLink' ? 'https://example.com/resume.pdf' : tx(`outreach.templates.sample.${name}`);
 
 /** The text with each variable replaced by its sample value. */
 function preview(text: string): string {
   return text.replace(/\{\{\s*([a-zA-Z]+)\s*\}\}/g, (_, name: string) =>
-    name in SAMPLE ? SAMPLE[name as TemplateVariable] : `{{${name}}}`,
+    name in TEMPLATE_VARIABLES ? sample(name as TemplateVariable) : `{{${name}}}`,
   );
 }
 
 type Draft = { id?: string; name: string; kind: TemplateKind; subject: string; body: string };
-const blank = (kind: TemplateKind): Draft => ({ name: '', kind, subject: '', body: 'Hi {{firstName}},\n\n' });
+const blank = (kind: TemplateKind): Draft => ({
+  name: '',
+  kind,
+  subject: '',
+  body: tx('outreach.templates.blankBody', { firstName: '{{firstName}}' }),
+});
 
 function Editor({
   initial,
@@ -100,7 +95,7 @@ function Editor({
       { id: draft.id, input: { name: draft.name, kind: draft.kind, subject: draft.subject, body: draft.body } },
       {
         onSuccess: t => {
-          toast.success('Template saved');
+          toast.success(tx('outreach.templates.saved'));
           onSaved(t);
         },
       },
@@ -111,15 +106,16 @@ function Editor({
     <div className="grid items-start gap-8 xl:grid-cols-2">
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
-          <Field label="Name" htmlFor="tpl-name" error={errors.name}>
+          <Field label={tx('outreach.templates.name')} htmlFor="tpl-name" error={errors.name}>
             <Input
+              placeholder={tx('placeholders.templateName')}
               id="tpl-name"
               className="h-9"
               value={draft.name}
               onChange={e => setDraft(d => ({ ...d, name: e.target.value }))}
             />
           </Field>
-          <Field label="Used for" htmlFor="tpl-kind">
+          <Field label={tx('outreach.templates.usedFor')} htmlFor="tpl-kind">
             <div id="tpl-kind" role="radiogroup" className="flex rounded-lg border bg-card p-0.5">
               {(['initial', 'follow_up'] as const).map(k => (
                 <button
@@ -130,15 +126,16 @@ function Editor({
                   onClick={() => setDraft(d => ({ ...d, kind: k }))}
                   className="flex-1 rounded-md px-2 py-1 text-sm text-muted-foreground aria-checked:bg-primary aria-checked:text-primary-foreground"
                 >
-                  {KIND_LABEL[k]}
+                  {kindLabel(k)}
                 </button>
               ))}
             </div>
           </Field>
         </div>
         {draft.kind === 'initial' ? (
-          <Field label="Subject" htmlFor="tpl-subject" error={errors.subject}>
+          <Field label={tx('outreach.editor.subject')} htmlFor="tpl-subject" error={errors.subject}>
             <Input
+              placeholder={tx('placeholders.subject')}
               id="tpl-subject"
               className="h-9"
               value={draft.subject}
@@ -146,16 +143,20 @@ function Editor({
             />
           </Field>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            Follow-ups reply in the same thread, as “Re:” and the first email’s subject.
-          </p>
+          <p className="text-sm text-muted-foreground">{tx('outreach.templates.followUpNote')}</p>
         )}
         <Field
-          label="Message"
+          label={tx('outreach.editor.message')}
           htmlFor="tpl-body"
-          error={errors.body ?? (unknown.length ? `Unknown: ${unknown.map(v => `{{${v}}}`).join(', ')}` : undefined)}
+          error={
+            errors.body ??
+            (unknown.length
+              ? tx('outreach.templates.unknown', { names: unknown.map(v => `{{${v}}}`).join(', ') })
+              : undefined)
+          }
         >
           <Textarea
+            placeholder={tx('placeholders.message')}
             ref={bodyRef}
             id="tpl-body"
             rows={14}
@@ -165,13 +166,13 @@ function Editor({
           />
         </Field>
         <div className="flex flex-col gap-2">
-          <p className="text-sm font-medium">Insert</p>
+          <p className="text-sm font-medium">{tx('outreach.templates.insert')}</p>
           <ul className="flex flex-wrap gap-1.5">
             {(Object.keys(TEMPLATE_VARIABLES) as TemplateVariable[]).map(v => (
               <li key={v}>
                 <button
                   type="button"
-                  title={TEMPLATE_VARIABLES[v]}
+                  title={tx(`outreach.templates.variable.${v}`)}
                   onClick={() => insert(v)}
                   className="rounded-md border bg-card px-2 py-0.5 font-mono text-[0.8rem] hover:border-primary"
                 >
@@ -180,7 +181,7 @@ function Editor({
               </li>
             ))}
           </ul>
-          <p className="text-sm text-muted-foreground">Hover a variable to see what it becomes.</p>
+          <p className="text-sm text-muted-foreground">{tx('outreach.templates.hover')}</p>
         </div>
 
         <ErrorNote error={Object.keys(errors).length ? null : (save.error ?? remove.error)} />
@@ -189,51 +190,52 @@ function Editor({
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button type="button" variant="ghost">
-                  Delete
+                  {tx('common.delete')}
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Delete “{draft.name}”?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Drafts already written stay as they are. A template a campaign uses can’t be deleted.
-                  </AlertDialogDescription>
+                  <AlertDialogTitle>{tx('outreach.templates.deleteTitle', { name: draft.name })}</AlertDialogTitle>
+                  <AlertDialogDescription>{tx('outreach.templates.deleteBody')}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>Keep it</AlertDialogCancel>
+                  <AlertDialogCancel>{tx('outreach.templates.keep')}</AlertDialogCancel>
                   <AlertDialogAction
                     variant="destructive"
                     onClick={() =>
                       remove.mutate(draft.id!, {
                         onSuccess: () => {
-                          toast.success('Template deleted');
+                          toast.success(tx('outreach.templates.deleted'));
                           onDeleted();
                         },
                       })
                     }
                   >
-                    Delete
+                    {tx('common.delete')}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
           ) : null}
           <Button type="submit" className="ml-auto" disabled={save.isPending || !dirty || !!unknown.length}>
-            {save.isPending ? 'Saving…' : draft.id ? 'Save template' : 'Create template'}
+            {save.isPending
+              ? tx('outreach.templates.saving')
+              : draft.id
+                ? tx('outreach.templates.save')
+                : tx('outreach.templates.create')}
           </Button>
         </div>
       </form>
 
-      <section aria-label="Preview" className="sticky top-6 flex flex-col gap-2">
-        <p className="text-sm text-muted-foreground">Preview with sample values</p>
+      <section aria-label={tx('outreach.templates.preview')} className="sticky top-6 flex flex-col gap-2">
+        <p className="text-sm text-muted-foreground">{tx('outreach.templates.previewNote')}</p>
         <div className="rounded-lg border bg-card p-5 text-sm leading-relaxed">
           {draft.kind === 'initial' ? (
-            <p className="mb-4 font-medium">{preview(draft.subject) || 'No subject yet'}</p>
+            <p className="mb-4 font-medium">{preview(draft.subject) || tx('outreach.templates.noSubject')}</p>
           ) : (
-            <p className="mb-4 font-medium text-muted-foreground">Re: (first email’s subject)</p>
+            <p className="mb-4 font-medium text-muted-foreground">{tx('outreach.templates.rePlaceholder')}</p>
           )}
           <p className="whitespace-pre-line">{preview(draft.body)}</p>
-          <p className="mt-4 text-muted-foreground">{OPT_OUT_LINE}</p>
         </div>
       </section>
     </div>
@@ -252,11 +254,11 @@ export function TemplatesScreen() {
 
   return (
     <Workspace
-      title="Templates"
-      description="Campaigns write each email from these. The opener is written per job; everything else comes from here."
+      title={tx('outreach.templates.title')}
+      description={tx('outreach.templates.description')}
       tools={
         <Button onClick={() => setSelected('new-initial')}>
-          <Plus /> New template
+          <Plus /> {tx('outreach.templates.new')}
         </Button>
       }
     >
@@ -266,10 +268,10 @@ export function TemplatesScreen() {
         <ErrorNote error={error} />
       ) : (
         <div className="grid items-start gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
-          <nav aria-label="Templates" className="flex flex-col gap-5">
+          <nav aria-label={tx('outreach.templates.title')} className="flex flex-col gap-5">
             {(['initial', 'follow_up'] as const).map(kind => (
               <div key={kind}>
-                <p className="mb-1.5 px-2 text-sm text-muted-foreground">{KIND_LABEL[kind]}s</p>
+                <p className="mb-1.5 px-2 text-sm text-muted-foreground">{kindPlural(kind)}</p>
                 <ul className="flex flex-col gap-0.5">
                   {templates
                     ?.filter(t => t.kind === kind)
@@ -301,8 +303,8 @@ export function TemplatesScreen() {
             />
           ) : (
             <EmptyState
-              title="No templates"
-              action={<Button onClick={() => setSelected('new-initial')}>New template</Button>}
+              title={tx('outreach.templates.none')}
+              action={<Button onClick={() => setSelected('new-initial')}>{tx('outreach.templates.new')}</Button>}
             />
           )}
         </div>

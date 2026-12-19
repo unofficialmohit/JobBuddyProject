@@ -1,90 +1,128 @@
 'use client';
 
-import { Search } from 'lucide-react';
-import type { Confidence, ContactSource } from '@jobbuddy/shared';
+import { Search, UserPlus } from 'lucide-react';
+import { useState } from 'react';
+import { type Confidence, type ContactSource, type ContactView, splitCompanyInboxes } from '@jobbuddy/shared';
 import { ErrorNote } from '@web/components/common/empty-state';
 import { Block } from '@web/components/common/workspace';
 import { Button } from '@web/components/ui/button';
+import { AddJobContact } from '@web/features/jobs/add-job-contact';
 import { useDiscoverContacts, useJobContacts } from '@web/features/jobs/api';
+import { tx } from '@web/i18n';
 
-export const SOURCE_LABEL: Record<ContactSource, string> = {
-  job_post: 'Job posting',
-  website: 'Company website',
+const FINDER_NAME = {
   hunter: 'Hunter',
   tomba: 'Tomba',
   snov: 'Snov.io',
   apollo: 'Apollo',
   getprospect: 'GetProspect',
-  pattern: 'Guessed',
-  manual: 'Added by you',
-  csv: 'Imported',
-};
+  skrap: 'Skrap',
+  leadmagic: 'LeadMagic',
+  prospeo: 'Prospeo',
+  ai: 'AI',
+} as const;
 
-export const CONFIDENCE_LABEL: Record<Confidence, string> = {
-  high: 'Hiring contact',
-  medium: 'Likely inbox',
-  low: 'Unverified guess',
-};
+export const contactSourceLabel = (source: ContactSource) =>
+  source in FINDER_NAME ? FINDER_NAME[source as keyof typeof FINDER_NAME] : tx(`jobs.contacts.source.${source}`);
 
-const STEP_STATUS = {
-  found: 'found',
-  none: 'nothing',
-  skipped: 'skipped',
-  cached: 'checked recently',
-  error: 'failed',
-};
+export const confidenceLabel = (confidence: Confidence) => tx(`jobs.contacts.confidence.${confidence}`);
+
+/** Names the step and its outcome; a failed step also says why, e.g. "HTTP 429 from acme.com". */
+const stepLine = (s: {
+  step: ContactSource;
+  status: 'found' | 'none' | 'skipped' | 'cached' | 'error';
+  found: number;
+  note?: string;
+}) =>
+  `${contactSourceLabel(s.step)} ${stepStatus(s.status)}${s.found ? ` (${s.found})` : ''}${s.status === 'error' && s.note ? `: ${s.note}` : ''}`;
+
+const stepStatus = (status: 'found' | 'none' | 'skipped' | 'cached' | 'error') =>
+  tx(`jobs.contacts.stepStatus.${status}`);
+
+/** Shared mailboxes (hr@, careers@ … sales@, support@) the mail server confirmed or the company published. */
+function CompanyInboxes({ inboxes }: { inboxes: ContactView[] }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        {tx('jobs.contacts.companyInboxes')}
+      </h4>
+      <ul className="divide-y rounded-lg border bg-card">
+        {inboxes.map(c => (
+          <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5">
+            <p className="min-w-0 flex-1 truncate text-sm font-medium">{c.email}</p>
+            <p className="text-sm text-muted-foreground">
+              {c.verified ? tx('jobs.contacts.verifiedInbox') : tx('jobs.contacts.seenOnSite')}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /** The company's hiring contacts, best first, with a button to look for more. */
-export function JobContacts({ jobId, onDraftTo }: { jobId: string; onDraftTo: (contactId: string) => void }) {
+export function JobContacts({ jobId, company }: { jobId: string; company: string }) {
+  const [adding, setAdding] = useState(false);
   const { data: contacts, isPending } = useJobContacts(jobId);
   const discover = useDiscoverContacts();
+  const { others, inboxes } = splitCompanyInboxes(contacts ?? []);
   const steps = discover.data?.steps.filter(s => s.status !== 'skipped') ?? [];
 
   return (
     <Block
-      title="Who to email"
+      title={tx('jobs.contacts.title')}
       action={
         <Button variant="outline" size="sm" onClick={() => discover.mutate({ jobId })} disabled={discover.isPending}>
-          <Search /> {discover.isPending ? 'Looking…' : contacts?.length ? 'Look again' : 'Find contacts'}
+          <Search />{' '}
+          {discover.isPending
+            ? tx('jobs.contacts.looking')
+            : contacts?.length
+              ? tx('jobs.contacts.lookAgain')
+              : tx('jobs.contacts.find')}
         </Button>
       }
     >
       {isPending ? null : contacts?.length ? (
-        <ul className="divide-y rounded-lg border bg-card">
-          {contacts.map(c => (
-            <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">
-                  {c.name ?? c.email}
-                  {c.role ? <span className="font-normal text-muted-foreground"> · {c.role}</span> : null}
-                </p>
-                <p className="truncate text-sm text-muted-foreground">
-                  {c.name ? `${c.email} · ` : ''}
-                  {CONFIDENCE_LABEL[c.confidence]}
-                  {c.verified ? ', verified' : ''} · {SOURCE_LABEL[c.source]}
-                </p>
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => onDraftTo(c.id)}>
-                Draft to {c.name?.split(' ')[0] ?? 'this address'}
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <>
+          {others.length ? (
+            <ul className="divide-y rounded-lg border bg-card">
+              {others.map(c => (
+                <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">
+                      {c.name ?? c.email}
+                      {c.role ? <span className="font-normal text-muted-foreground"> · {c.role}</span> : null}
+                    </p>
+                    <p className="truncate text-sm text-muted-foreground">
+                      {c.name ? `${c.email} · ` : ''}
+                      {confidenceLabel(c.confidence)}
+                      {c.verified ? `, ${tx('jobs.contacts.verified')}` : ''} · {contactSourceLabel(c.source)}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {inboxes.length ? <CompanyInboxes inboxes={inboxes} /> : null}
+        </>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          No contacts yet. Finding them checks the posting and the company website first, then any email finders you
-          added keys for.
-        </p>
+        <p className="text-sm text-muted-foreground">{tx('jobs.contacts.none')}</p>
       )}
       {steps.length ? (
         <p className="text-sm text-muted-foreground">
-          Last search:{' '}
-          {steps
-            .map(s => `${SOURCE_LABEL[s.step]} ${STEP_STATUS[s.status]}${s.found ? ` (${s.found})` : ''}`)
-            .join(' · ')}
+          {tx('jobs.contacts.lastSearch')} {steps.map(stepLine).join(' · ')}
         </p>
       ) : null}
       <ErrorNote error={discover.error} />
+      {adding ? (
+        <AddJobContact company={company} onDone={() => setAdding(false)} />
+      ) : (
+        <div>
+          <Button variant={contacts?.length ? 'ghost' : 'outline'} size="sm" onClick={() => setAdding(true)}>
+            <UserPlus /> {tx('jobs.contacts.addManual')}
+          </Button>
+        </div>
+      )}
     </Block>
   );
 }

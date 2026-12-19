@@ -47,6 +47,7 @@ export function AddContact({ visible, onClose }: { visible: boolean; onClose: ()
       <View style={{ gap: spacing.lg }}>
         <TextField
           label={tx('contacts.email')}
+          placeholder={tx('placeholders.email')}
           value={form.email}
           onChangeText={set('email')}
           error={errors.email}
@@ -56,12 +57,14 @@ export function AddContact({ visible, onClose }: { visible: boolean; onClose: ()
         />
         <TextField
           label={tx('contacts.company')}
+          placeholder={tx('placeholders.company')}
           value={form.company}
           onChangeText={set('company')}
           error={errors.company}
         />
         <TextField
           label={tx('contacts.name')}
+          placeholder={tx('placeholders.personName')}
           optional
           value={form.name}
           onChangeText={set('name')}
@@ -69,6 +72,7 @@ export function AddContact({ visible, onClose }: { visible: boolean; onClose: ()
         />
         <TextField
           label={tx('contacts.role')}
+          placeholder={tx('placeholders.personRole')}
           optional
           value={form.role}
           onChangeText={set('role')}
@@ -76,6 +80,7 @@ export function AddContact({ visible, onClose }: { visible: boolean; onClose: ()
         />
         <TextField
           label={tx('contacts.domain')}
+          placeholder={tx('placeholders.domain')}
           optional
           hint={tx('contacts.domainHint')}
           value={form.domain}

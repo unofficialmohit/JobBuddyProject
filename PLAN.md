@@ -308,7 +308,7 @@ GET/POST /templates   PUT/DELETE /templates/:id
 GET/POST /campaigns   PATCH /campaigns/:id   POST /campaigns/:id/drafts   POST /emails/approve (bulk)
 GET /emails?status=&campaignId=   GET/PATCH /emails/:id   POST /emails/:id/rewrite   POST /emails/:id/cancel
 GET/POST /suppressions   DELETE /suppressions/:email
-GET /dashboard/summary   GET /export/csv   POST /backup/export   POST /backup/import
+GET /dashboard/summary   GET /export/csv
 GET /health
 ```
 Validation via shared zod schemas. Security: custom security-headers middleware (helmet 9 needs Node 22, but the phone runs Node 18), rate limit on auth, CORS allow-list (web origin + none needed for phone).
@@ -386,7 +386,7 @@ Start from Maalem's versions, then bump **each** to the latest release that supp
 | Forms | react-hook-form 7.x, @hookform/resolvers, zod 4.x |
 | HTTP | axios 1.x |
 | UI/animation | react-native-reanimated 4.x + react-native-worklets, gesture-handler 3.x, keyboard-controller 1.x, react-native-svg 15.x, sonner-native (toasts), lottie-react-native (empty states, optional), haptic-feedback |
-| Files | @react-native-documents/picker 12.x (resume), @react-native-documents/viewer 4.x (preview), @dr.pogodin/react-native-fs 2.x (copy resume, backup export) |
+| Files | @react-native-documents/picker 12.x (resume), @react-native-documents/viewer 4.x (preview), @dr.pogodin/react-native-fs 2.x (copy resume) |
 | Background | **react-native-notify-kit** 10.x (already used in Maalem for notifications) as the **foreground service** for sending; fallback: small custom Kotlin module (decided in Phase 0) |
 | Device | @react-native-community/netinfo, react-native-splash-view, @zoontek/react-native-navigation-bar, datetimepicker + modal-datetime-picker (sending window) |
 | **New** | **nodejs-mobile-react-native** (embedded server), `@jobbuddy/shared` |
@@ -406,7 +406,7 @@ apps/mobile/src/
 │  ├─ review/      (approve drafts)
 │  ├─ outbox/      (status board, timeline)
 │  ├─ dashboard/
-│  └─ settings/    (profile, AI, SMTP, sending rules, backup, logs)
+│  └─ settings/    (profile, AI, SMTP, sending rules, logs)
 ├─ backend/        startEmbedded.ts · bridge.ts · getBaseUrl.ts · foregroundService.ts · health.ts
 ├─ api/            axiosInstance.ts · api.ts · queryClient.ts · queryKeys.ts
 ├─ components/
@@ -466,7 +466,7 @@ JWT_SECRET=long-random-string         # openssl rand -base64 48
 | 4. Email engine ✅ (live check pending) | Templates, AI layer, drafts, review, sending engine, locks, IMAP tracking, follow-ups, suppression | End-to-end: 3 test emails sent to your own inboxes, reply detected, follow-up cancelled |
 | 5. Web ✅ | All pages + onboarding wizard | Full flow in browser |
 | 6. Mobile (debug) ✅ | **6a.** `npx @react-native-community/cli init JobBuddy --version 0.89.1` inside `apps/mobile` (fresh native folders) · **6b.** bring over Maalem infra per §9.1, delete everything Maalem-specific · **6c.** bump libraries per §9.2 · **6d.** ui-ux-pro-max → theme + `components/ui`, then impeccable repolish · **6e.** features one by one against the laptop API | App builds on emulator with no Maalem leftovers (`grep -ri maalem` empty); full flow works |
-| 7. Mobile (release) | Embedded backend bundle (esbuild node18), boot handshake (secrets from `.env` via bridge), foreground service, backup export/import | Full flow on a phone with the laptop off |
+| 7. Mobile (release) | Embedded backend bundle (esbuild node18), boot handshake (secrets from `.env` via bridge), foreground service · ~~backup export/import~~ dropped: the data lives in the user's own Supabase, which they can open, query and export from its dashboard | Full flow on a phone with the laptop off |
 | 8. Hardening | Unit tests (core), API tests, error/log screen, docs, hosted deploy guide | README lets a fresh machine run everything |
 
 **End of every phase: clean-up pass.** Run `yarn check` (lint, format, typecheck, tests, `dependency-cruiser` for cycles and cross-feature imports, `knip` for unused files and exports), check file sizes against §2.1, and move anything misplaced. Nothing goes to the next phase with warnings.
@@ -499,7 +499,7 @@ One project's license adds a "no selling" clause (Commons Clause). AGPL forbids 
 8. Web cannot reach the phone's server, so you need Supabase + a hosted API to share data.
 9. **Lock** so phone and server never both send the same email.
 10. Android foreground service + battery optimization; iOS background limits.
-11. Backup/export for local mode; secrets must be re-entered after a restore.
+11. ~~Backup/export for local mode~~: dropped; the Supabase dashboard is the backup and export tool.
 12. Forgot password, change password, delete account.
 13. Job freshness / archive, source on/off toggles, "add job by link".
 14. Privacy note: with AI on, resume text and job descriptions are sent to the AI provider.

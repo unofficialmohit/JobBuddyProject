@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { schedulerLocks } from '@jobbuddy/db';
-import type { BoardView, JobListResponse, JobView, RefreshResult } from '@jobbuddy/shared';
+import type { BoardView, JobListResponse, JobSourceStatus, JobView, RefreshResult } from '@jobbuddy/shared';
 import { createTestApp, signup, type TestApp } from '@api-test/helpers';
 import { jobsFetch } from '@api-test/jobs-fixtures';
 
@@ -120,6 +120,40 @@ describe.skipIf(onRealDb)('jobs', () => {
     expect((await list('?status=shortlisted')).total).toBe(1);
     const last = await t.http.get('/api/v1/jobs/refresh/last').set(auth(u.access));
     expect(last.body.last.trigger).toBe('manual');
+  });
+
+  it('lists job sources with their last outcome, and a source turned off is skipped', async () => {
+    const sources = async () => {
+      const res = await t.http.get('/api/v1/jobs/sources').set(auth(u.access));
+      expect(res.status).toBe(200);
+      return res.body.sources as JobSourceStatus[];
+    };
+    const of = (list: JobSourceStatus[], s: string) => list.find(x => x.source === s)!;
+
+    const before = await sources();
+    expect(before.some(x => x.source === ('manual' as string))).toBe(false);
+    expect(of(before, 'remotive')).toMatchObject({ enabled: true, ready: true, needs: null });
+    expect(of(before, 'remotive').last).toMatchObject({ fetched: 2 });
+    // no keys in tests: key-based sources say what they need
+    expect(before.some(x => x.source === ('careerjet' as string))).toBe(false);
+    for (const keyed of ['jooble', 'findwork']) expect(of(before, keyed)).toMatchObject({ ready: false, needs: 'key' });
+
+    const off = await t.http
+      .put('/api/v1/jobs/sources')
+      .set(auth(u.access))
+      .send({ disabled: ['remotive'] });
+    expect(off.status).toBe(200);
+    expect(of(off.body.sources as JobSourceStatus[], 'remotive').enabled).toBe(false);
+    const run = await t.http.post('/api/v1/jobs/refresh').set(auth(u.access));
+    expect((run.body.result as RefreshResult).stats.some(x => x.source === 'remotive')).toBe(false);
+
+    const bad = await t.http
+      .put('/api/v1/jobs/sources')
+      .set(auth(u.access))
+      .send({ disabled: ['nope'] });
+    expect(bad.status).toBe(400);
+    await t.http.put('/api/v1/jobs/sources').set(auth(u.access)).send({ disabled: [] });
+    expect(of(await sources(), 'remotive').enabled).toBe(true);
   });
 
   it('only one refresh per user at a time', async () => {

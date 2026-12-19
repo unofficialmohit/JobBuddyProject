@@ -1,0 +1,2 @@
+ALTER TABLE "jobs" DROP CONSTRAINT "jobs_source_check";--> statement-breakpoint
+ALTER TABLE "jobs" ADD CONSTRAINT "jobs_source_check" CHECK ("jobs"."source" in ('greenhouse', 'lever', 'ashby', 'workday', 'remotive', 'remoteok', 'jobicy', 'himalayas', 'arbeitnow', 'weworkremotely', 'hackernews', 'adzuna', 'careerjet', 'themuse', 'jooble', 'devitjobs', 'findwork', 'linkedin', 'naukri', 'wellfound', 'careers', 'manual'));

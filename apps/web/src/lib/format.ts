@@ -1,4 +1,6 @@
-import type { JobView, WorkMode } from '@jobbuddy/shared';
+import i18next from 'i18next';
+import { formatPostedAt, type JobView, type WorkMode } from '@jobbuddy/shared';
+import { tx } from '@web/i18n';
 
 const dateFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
 const dateYearFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -21,22 +23,26 @@ export function dayTime(iso: string | null | undefined): string {
   const today = new Date();
   const yesterday = new Date(today.getTime() - 86_400_000);
   const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-  const label = same(d, today) ? 'Today' : same(d, yesterday) ? 'Yesterday' : day(iso);
+  const label = same(d, today) ? tx('time.today') : same(d, yesterday) ? tx('time.yesterday') : day(iso);
   return `${label} ${timeFmt.format(d)}`;
 }
+
+/** "19 Dec 2026, 3:45 PM" in the app's language and the device's timezone; date only when the source gave no time. */
+export const postedOn = (iso: string | null | undefined) =>
+  formatPostedAt(iso, i18next.language === 'en' ? 'en-IN' : i18next.language);
 
 /** "3 days ago", "just now"; for posting dates. */
 export function ago(iso: string | null | undefined): string {
   if (!iso) return '';
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (days <= 0) return 'today';
-  if (days === 1) return 'yesterday';
-  if (days < 30) return `${days} days ago`;
+  if (days <= 0) return tx('time.agoToday');
+  if (days === 1) return tx('time.agoYesterday');
+  if (days < 30) return tx('time.agoDays', { n: days });
   const months = Math.floor(days / 30);
-  return months === 1 ? 'a month ago' : `${months} months ago`;
+  return months === 1 ? tx('time.agoMonth') : tx('time.agoMonths', { n: months });
 }
 
-export const WORK_MODE_LABEL: Record<WorkMode, string> = { remote: 'Remote', hybrid: 'Hybrid', office: 'On-site' };
+export const workModeLabel = (mode: WorkMode) => tx(`workMode.${mode}`);
 
 function money(n: number, currency: string): string {
   if (currency === 'INR' && n >= 100_000) return `₹${(n / 100_000).toFixed(n % 100_000 ? 1 : 0)} L`;
@@ -55,7 +61,8 @@ export function salary(s: JobView['salary']): string {
     s.min != null && s.max != null && s.min !== s.max
       ? `${money(s.min, c)} – ${money(s.max, c)}`
       : money((s.min ?? s.max)!, c);
-  return s.period ? `${range} a ${s.period}` : range;
+  return s.period ? tx('format.perPeriod', { range, period: tx(`format.period.${s.period}`) }) : range;
 }
 
-export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
+/** "1 job", "3 jobs": `noun` names an entry under `nouns` in the strings, which holds the one and many forms. */
+export const plural = (n: number, noun: string) => `${num(n)} ${tx(`nouns.${noun}.${n === 1 ? 'one' : 'many'}`)}`;

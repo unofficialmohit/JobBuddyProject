@@ -2,7 +2,6 @@ import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Pressable, StyleSheet, type TextInput, View } from 'react-native';
 import { toast } from 'sonner-native';
 import {
-  OPT_OUT_LINE,
   TEMPLATE_VARIABLES,
   unknownVariables,
   type TemplateKind,
@@ -128,6 +127,7 @@ function Editor({
       <View style={styles.form}>
         <TextField
           label={tx('template.name')}
+          placeholder={tx('placeholders.templateName')}
           value={draft.name}
           onChangeText={name => setDraft(d => ({ ...d, name }))}
           error={errors.name}
@@ -144,6 +144,7 @@ function Editor({
         {draft.kind === 'initial' ? (
           <TextField
             label={tx('template.subject')}
+            placeholder={tx('placeholders.subject')}
             value={draft.subject}
             onChangeText={subject => setDraft(d => ({ ...d, subject }))}
             error={errors.subject}
@@ -157,6 +158,7 @@ function Editor({
         <TextField
           ref={bodyRef}
           label={tx('template.message')}
+          placeholder={tx('placeholders.message')}
           multiline
           value={draft.body}
           onChangeText={body => setDraft(d => ({ ...d, body }))}
@@ -193,9 +195,6 @@ function Editor({
                 : tx('template.previewFollowUpSubject')}
             </Text>
             <Text>{preview(draft.body)}</Text>
-            <Text variant="small" color="textDim">
-              {OPT_OUT_LINE}
-            </Text>
           </View>
         </Field>
       </View>

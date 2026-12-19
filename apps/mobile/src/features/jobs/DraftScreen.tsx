@@ -21,6 +21,7 @@ import { tx } from '@mobile/i18n';
 import { plural } from '@mobile/lib/format';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing } from '@mobile/theme';
+import { goToTab, leave } from '@mobile/navigation/actions';
 
 /**
  * Draft the email thread for one job in a chosen campaign. Nothing is sent: drafts wait in Review.
@@ -43,7 +44,7 @@ export function DraftScreen({ route, navigation }: AppScreen<'Draft'>) {
   const submit = () =>
     draft.mutate({ campaignId: chosen, request: { items: [{ jobId, ...(contactId ? { contactId } : {}) }] } });
 
-  const goReview = () => navigation.navigate('Tabs', { screen: 'Review' });
+  const goReview = () => goToTab(navigation, 'Review');
 
   return (
     <Screen
@@ -52,7 +53,7 @@ export function DraftScreen({ route, navigation }: AppScreen<'Draft'>) {
       footer={
         result ? (
           <>
-            <Button label={tx('draft.close')} variant="ghost" onPress={() => navigation.goBack()} />
+            <Button label={tx('draft.close')} variant="ghost" onPress={() => leave(navigation)} />
             {result.created.length ? <Button label={tx('draft.reviewDrafts')} onPress={goReview} /> : null}
           </>
         ) : (
@@ -66,18 +67,15 @@ export function DraftScreen({ route, navigation }: AppScreen<'Draft'>) {
         )
       }
     >
-      <BackBar title={result ? tx('draft.resultTitle') : tx('draft.title')} onBack={() => navigation.goBack()} />
+      <BackBar title={result ? tx('draft.resultTitle') : tx('draft.title')} onBack={() => leave(navigation)} />
       <View style={styles.body}>
         <Text color="textDim">{result ? tx('draft.nothingSent') : tx('draft.intro')}</Text>
 
         {result ? (
           <>
             <Text>
-              {tx('draft.written', { drafts: plural(result.created.length, tx('draft.draftNoun')) })}
-              {result.aiFallbacks
-                ? tx('draft.aiFallback', { openers: plural(result.aiFallbacks, tx('draft.openerNoun')) })
-                : ''}
-              .
+              {tx('draft.written', { drafts: plural(result.created.length, 'draft') })}
+              {result.aiFallbacks ? tx('draft.aiFallback', { openers: plural(result.aiFallbacks, 'opener') }) : ''}.
             </Text>
             {result.skipped.length ? (
               <View style={styles.skipped}>

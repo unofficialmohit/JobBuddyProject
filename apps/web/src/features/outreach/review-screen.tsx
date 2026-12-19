@@ -29,14 +29,15 @@ import { useApprove, useCampaigns, useCancelEmail, useEmails } from '@web/featur
 import { DraftEditor } from '@web/features/outreach/draft-editor';
 import { groupThreads, stepName, type Thread } from '@web/features/outreach/threads';
 import { day, plural } from '@web/lib/format';
+import { tx } from '@web/i18n';
 
-function SetupHint({ error }: { error: unknown }) {
+export function SetupHint({ error }: { error: unknown }) {
   if (error instanceof ApiError && error.code === 'SETUP_REQUIRED') {
     return (
       <p role="alert" className="text-sm text-destructive">
         {error.message}{' '}
         <Link className="font-medium underline" href="/settings?section=email">
-          Open email settings
+          {tx('outreach.review.openEmailSettings')}
         </Link>
       </p>
     );
@@ -58,7 +59,7 @@ function ThreadPanel({ thread, onDone, canRewrite }: { thread: Thread; onDone: (
           {first.job ? <span className="font-normal text-muted-foreground"> · {first.job.title}</span> : null}
         </h2>
         <p className="text-sm text-muted-foreground">
-          To {who}
+          {tx('outreach.review.to', { who })}
           {first.contact?.role ? `, ${first.contact.role}` : ''} · {first.campaign}
         </p>
       </header>
@@ -86,7 +87,7 @@ function ThreadPanel({ thread, onDone, canRewrite }: { thread: Thread; onDone: (
           onClick={() => cancel.mutate(first.id, { onSuccess: onDone })}
           disabled={cancel.isPending || approve.isPending}
         >
-          Don’t send
+          {tx('outreach.review.dontSend')}
         </Button>
         <Button
           onClick={() =>
@@ -96,8 +97,8 @@ function ThreadPanel({ thread, onDone, canRewrite }: { thread: Thread; onDone: (
                 onSuccess: () => {
                   toast.success(
                     thread.steps.length > 1
-                      ? `Approved with ${plural(thread.steps.length - 1, 'follow-up')}`
-                      : 'Approved',
+                      ? tx('outreach.review.approvedWith', { count: plural(thread.steps.length - 1, 'followUp') })
+                      : tx('outreach.review.approved'),
                   );
                   onDone();
                 },
@@ -106,7 +107,7 @@ function ThreadPanel({ thread, onDone, canRewrite }: { thread: Thread; onDone: (
           }
           disabled={approve.isPending || cancel.isPending}
         >
-          {approve.isPending ? 'Approving…' : 'Approve and send'}
+          {approve.isPending ? tx('outreach.review.approving') : tx('outreach.review.approveSend')}
         </Button>
       </div>
       <SetupHint error={approve.error ?? cancel.error} />
@@ -121,20 +122,19 @@ function ApproveAll({ campaignId, count }: { campaignId: string; count: number }
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger asChild>
         <Button variant="outline" disabled={!count}>
-          Approve all {count ? count : ''}
+          {tx('outreach.review.approveAll')} {count ? count : ''}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Approve {plural(count, 'draft')} without reading them?</AlertDialogTitle>
-          <AlertDialogDescription>
-            They go out one at a time within your sending window and daily limit, with their follow-ups. You can cancel
-            any email in the Outbox until it is sent.
-          </AlertDialogDescription>
+          <AlertDialogTitle>
+            {tx('outreach.review.approveAllTitle', { count: plural(count, 'draft') })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>{tx('outreach.review.approveAllBody')}</AlertDialogDescription>
         </AlertDialogHeader>
         <SetupHint error={approve.error} />
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep reviewing</AlertDialogCancel>
+          <AlertDialogCancel>{tx('outreach.review.keepReviewing')}</AlertDialogCancel>
           <AlertDialogAction
             onClick={e => {
               e.preventDefault();
@@ -142,7 +142,7 @@ function ApproveAll({ campaignId, count }: { campaignId: string; count: number }
                 { campaignId },
                 {
                   onSuccess: r => {
-                    toast.success(`${plural(r.approved, 'email')} approved`);
+                    toast.success(tx('outreach.review.emailsApproved', { count: plural(r.approved, 'email') }));
                     setOpen(false);
                   },
                 },
@@ -150,7 +150,7 @@ function ApproveAll({ campaignId, count }: { campaignId: string; count: number }
             }}
             disabled={approve.isPending}
           >
-            {approve.isPending ? 'Approving…' : 'Approve all'}
+            {approve.isPending ? tx('outreach.review.approving') : tx('outreach.review.approveAll')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -187,17 +187,17 @@ export function ReviewScreen() {
 
   return (
     <Workspace
-      title="Review"
-      description="Nothing is sent until you approve it."
+      title={tx('outreach.review.title')}
+      description={tx('outreach.review.description')}
       tools={
         <>
           <NativeSelect
-            aria-label="Campaign"
+            aria-label={tx('outreach.campaignLabel')}
             className="w-56"
             value={campaignId ?? ''}
             onChange={e => go({ campaign: e.target.value || null, thread: null })}
           >
-            <option value="">All campaigns</option>
+            <option value="">{tx('outreach.allCampaigns')}</option>
             {campaigns?.map(c => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -207,7 +207,9 @@ export function ReviewScreen() {
           {campaignId ? <ApproveAll campaignId={campaignId} count={threads.length} /> : null}
         </>
       }
-      scope={drafts.data ? <span>{plural(threads.length, 'draft')} waiting</span> : null}
+      scope={
+        drafts.data ? <span>{tx('outreach.review.waiting', { count: plural(threads.length, 'draft') })}</span> : null
+      }
     >
       {drafts.isPending ? (
         <Skeleton className="h-80 w-full" />
@@ -215,18 +217,18 @@ export function ReviewScreen() {
         <ErrorNote error={drafts.error} />
       ) : !current ? (
         <EmptyState
-          title="No drafts to review"
+          title={tx('outreach.review.none')}
           action={
             <Button asChild>
-              <Link href="/jobs">Pick jobs to email</Link>
+              <Link href="/jobs">{tx('outreach.review.pickJobs')}</Link>
             </Button>
           }
         >
-          Pick jobs on the Jobs page and choose Draft emails. Drafts wait here until you approve them.
+          {tx('outreach.review.noneHelp')}
         </EmptyState>
       ) : (
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]">
-          <ul className="overflow-hidden rounded-lg border bg-card" aria-label="Drafts">
+          <ul className="overflow-hidden rounded-lg border bg-card" aria-label={tx('outreach.review.drafts')}>
             {threads.map(t => (
               <li key={t.id} className="border-b last:border-0">
                 <button

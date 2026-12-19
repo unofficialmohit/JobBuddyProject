@@ -1,0 +1,25 @@
+import { accountArea } from '@mobile/i18n/pt/accountArea';
+import { base } from '@mobile/i18n/pt/base';
+import { campaignArea } from '@mobile/i18n/pt/campaignArea';
+import { findersArea } from '@mobile/i18n/pt/finders';
+import { jobsArea } from '@mobile/i18n/pt/jobsArea';
+import { manageArea } from '@mobile/i18n/pt/manageArea';
+import { outreachArea } from '@mobile/i18n/pt/outreachArea';
+import { placeholdersArea } from '@mobile/i18n/pt/placeholders';
+import { resumesArea } from '@mobile/i18n/pt/resumesArea';
+import { systemArea } from '@mobile/i18n/pt/systemArea';
+import type { Strings } from '@mobile/i18n/types';
+
+/** Portuguese strings. */
+export const pt = {
+  ...base,
+  ...jobsArea,
+  ...outreachArea,
+  ...campaignArea,
+  ...manageArea,
+  ...systemArea,
+  ...accountArea,
+  ...placeholdersArea,
+  ...findersArea,
+  ...resumesArea,
+} satisfies Strings;

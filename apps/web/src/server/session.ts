@@ -1,6 +1,7 @@
 import 'server-only';
 import type { NextResponse } from 'next/server';
 import type { AuthTokens } from '@jobbuddy/shared';
+import { tx } from '@web/i18n';
 
 /** Where the route handlers send API calls. Server-side only: the browser talks to this app, never to the API. */
 export const API_URL = (process.env.API_URL ?? 'http://localhost:4000').replace(/\/+$/, '');
@@ -26,5 +27,5 @@ export function clearSession(res: NextResponse) {
   res.cookies.set(REFRESH_COOKIE, '', { ...base, maxAge: 0 });
 }
 
-export const unauthorized = { error: { code: 'UNAUTHORIZED', message: 'Please log in again.' } } as const;
-export const forbidden = { error: { code: 'UNAUTHORIZED', message: 'Request blocked.' } } as const;
+export const unauthorized = () => ({ error: { code: 'UNAUTHORIZED', message: tx('errors.loginAgain') } }) as const;
+export const forbidden = () => ({ error: { code: 'UNAUTHORIZED', message: tx('errors.blocked') } }) as const;

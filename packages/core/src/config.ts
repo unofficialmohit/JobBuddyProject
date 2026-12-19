@@ -10,6 +10,8 @@ export type CoreConfig = {
   accessTokenTtlSec: number;
   refreshTokenTtlDays: number;
   providerKeys: EnvProviderKeys;
+  /** optional Python scraper worker, e.g. http://127.0.0.1:4100 */
+  scraper?: { url: string; token?: string; searxngUrl?: string; githubToken?: string };
 };
 
 /** env var name for a provider field: tomba.secret → TOMBA_SECRET, adzuna.appId → ADZUNA_APP_ID */

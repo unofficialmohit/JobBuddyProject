@@ -2,6 +2,12 @@ import { createCore } from '@jobbuddy/core';
 import { createDb, runMigrations } from '@jobbuddy/db';
 import { createApp } from '@api/app';
 import { loadEnv } from '@api/env';
+import { captureLogs, createLogBuffer } from '@api/system/logs';
+
+// everything logged from here on is kept for Settings → System (secrets are removed first)
+const logs = createLogBuffer();
+logs.redactor.addEnv(process.env);
+captureLogs(logs);
 
 const env = loadEnv();
 const handle = createDb(env.DATABASE_URL);
@@ -10,7 +16,7 @@ const handle = createDb(env.DATABASE_URL);
 if (env.AUTO_MIGRATE ?? handle.kind === 'pglite') await runMigrations(handle);
 
 const core = createCore(handle.db, env.core);
-const app = createApp(core, { webOrigin: env.WEB_ORIGIN });
+const app = createApp(core, { webOrigin: env.WEB_ORIGIN, logs, logsEnabled: env.SYSTEM_LOGS === 'on' });
 const scheduler = env.JOBS_SCHEDULER === 'on' ? core.startScheduler() : null;
 const outreach = env.OUTREACH_SCHEDULER === 'on' ? core.startOutreachScheduler() : null;
 

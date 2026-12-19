@@ -1,4 +1,6 @@
-import type { JobView, WorkMode } from '@jobbuddy/shared';
+import i18next from 'i18next';
+import { formatPostedAt, type JobView, type WorkMode } from '@jobbuddy/shared';
+import { tx } from '@mobile/i18n';
 
 const dateFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
 const dateYearFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -24,6 +26,10 @@ export function dayTime(iso: string | null | undefined): string {
   const label = same(d, today) ? 'Today' : same(d, yesterday) ? 'Yesterday' : day(iso);
   return `${label} ${timeFmt.format(d)}`;
 }
+
+/** "19 Dec 2026, 3:45 PM" in the app's language and the device's timezone; date only when the source gave no time. */
+export const postedOn = (iso: string | null | undefined) =>
+  formatPostedAt(iso, i18next.language === 'en' ? 'en-IN' : i18next.language);
 
 /** "3 days ago", "just now"; for posting dates. */
 export function ago(iso: string | null | undefined): string {
@@ -58,4 +64,5 @@ export function salary(s: JobView['salary']): string {
   return s.period ? `${range} a ${s.period}` : range;
 }
 
-export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
+/** "1 job", "3 jobs": `noun` names an entry under `nouns` in the strings, which holds the one and many forms. */
+export const plural = (n: number, noun: string) => `${num(n)} ${tx(`nouns.${noun}.${n === 1 ? 'one' : 'many'}`)}`;

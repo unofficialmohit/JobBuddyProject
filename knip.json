@@ -1,10 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["spikes/**"],
   "workspaces": {
     "apps/api": {
-      "entry": ["src/scripts/*.ts"],
-      "project": ["src/**/*.ts", "test/**/*.ts"]
+      "entry": ["src/scripts/*.ts", "src/embedded/main.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"],
+      "ignoreDependencies": ["rn-bridge"]
     },
     "packages/*": {
       "project": ["src/**/*.ts", "test/**/*.ts"]
@@ -20,9 +20,13 @@
         "semver",
         "@babel/preset-env",
         "@babel/runtime",
-        "@react-native/community-cli-plugin"
+        "@react-native/community-cli-plugin",
+        "@babel/plugin-transform-unicode-property-regex",
+        "@babel/plugin-transform-unicode-sets-regex",
+        "@electric-sql/pglite"
       ],
-      "ignoreBinaries": ["adb"]
+      "ignoreBinaries": ["adb"],
+      "entry": ["scripts/*.{js,mjs}"]
     }
   }
 }

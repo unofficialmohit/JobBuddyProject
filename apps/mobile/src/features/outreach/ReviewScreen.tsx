@@ -12,6 +12,8 @@ import { tx } from '@mobile/i18n';
 import { day } from '@mobile/lib/format';
 import type { TabScreen } from '@mobile/navigation/types';
 import { spacing } from '@mobile/theme';
+import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
+import { goToTab } from '@mobile/navigation/actions';
 
 function DraftRow({ thread, onOpen }: { thread: Thread; onOpen: () => void }) {
   const approve = useApprove();
@@ -65,6 +67,7 @@ export function ReviewScreen({ navigation }: TabScreen<'Review'>) {
   const { data: campaigns } = useCampaigns();
   useSettings();
   const drafts = useEmails({ status: ['draft'], ...(campaignId ? { campaignId } : {}) });
+  const pull = usePullRefresh(drafts.refetch);
   const approveAll = useApprove();
   const threads = useMemo(() => groupThreads(drafts.data?.pages.flatMap(p => p.emails) ?? []), [drafts.data]);
 
@@ -139,12 +142,7 @@ export function ReviewScreen({ navigation }: TabScreen<'Review'>) {
               <EmptyState
                 title={tx('review.emptyTitle')}
                 body={tx('review.emptyBody')}
-                action={
-                  <Button
-                    label={tx('review.emptyAction')}
-                    onPress={() => navigation.navigate('Tabs', { screen: 'Jobs' })}
-                  />
-                }
+                action={<Button label={tx('review.emptyAction')} onPress={() => goToTab(navigation, 'Jobs')} />}
               />
             </View>
           )
@@ -162,8 +160,8 @@ export function ReviewScreen({ navigation }: TabScreen<'Review'>) {
         onEndReached={() => {
           if (drafts.hasNextPage && !drafts.isFetchingNextPage) void drafts.fetchNextPage();
         }}
-        refreshing={drafts.isRefetching && !drafts.isFetchingNextPage}
-        onRefresh={() => void drafts.refetch()}
+        refreshing={pull.isRefreshing}
+        onRefresh={pull.onRefresh}
         contentContainerStyle={styles.list}
       />
     </Screen>

@@ -4,6 +4,8 @@ import { createContactsService } from '@core/modules/contacts/service';
 import { createMxCheck, type MxCheck } from '@core/modules/contacts/website';
 import { createHttp, type FetchLike } from '@core/modules/jobs/http';
 import { startJobScheduler, type SchedulerOptions } from '@core/modules/jobs/scheduler';
+import { createScraperClient } from '@core/modules/scraper/client';
+import type { BrowserBridge } from '@core/modules/jobs/types';
 import { createJobsService } from '@core/modules/jobs/service';
 import { createOutreachEngine } from '@core/modules/outreach/engine';
 import { createImapReader, type InboxReader } from '@core/modules/outreach/inbox';
@@ -26,6 +28,8 @@ export type CoreDeps = {
   /** replaces global fetch for job sources (tests use a fixture fetch, never the network) */
   fetch?: FetchLike;
   log?: (msg: string) => void;
+  /** a real browser the host lends to sources that need one (the phone app's hidden web view) */
+  browser?: BrowserBridge;
   /** mail-server check for guessed inboxes (tests pass a fake) */
   hasMx?: MxCheck;
   /** waits between website requests and provider polls (tests pass a no-op) */
@@ -46,9 +50,11 @@ export function createCore(db: Db, config: CoreConfig, deps: CoreDeps = {}) {
   const log = deps.log ?? (msg => console.log(`[jobs] ${msg}`));
   const http = createHttp({ fetch: deps.fetch });
   const resume = createResumeService(db);
-  const jobs = createJobsService(db, { http, profile, settings, resume, log });
+  const scraper = config.scraper ? createScraperClient(config.scraper, { fetch: deps.fetch }) : null;
+  const jobs = createJobsService(db, { http, scraper, browser: deps.browser, profile, settings, resume, log });
   const contacts = createContactsService(db, {
     http,
+    scraper,
     settings,
     hasMx: deps.hasMx ?? createMxCheck(http),
     sleep: deps.sleep ?? (ms => new Promise(r => setTimeout(r, ms))),
@@ -72,6 +78,8 @@ export function createCore(db: Db, config: CoreConfig, deps: CoreDeps = {}) {
     resume,
     outreach,
     engine,
+    /** the optional Python worker client (null when SCRAPER_URL is not set) */
+    scraper,
     startScheduler: (opts: SchedulerOptions = {}) => startJobScheduler(jobs, { log, ...opts }),
     startOutreachScheduler: (opts: OutreachSchedulerOptions = {}) =>
       startOutreachScheduler(engine, locks, { log: msg => log(`[outreach] ${msg}`), ...opts }),

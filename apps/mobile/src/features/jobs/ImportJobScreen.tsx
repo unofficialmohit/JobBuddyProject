@@ -9,6 +9,7 @@ import { tx } from '@mobile/i18n';
 import { mergedErrors, zodErrors } from '@mobile/lib/form';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing } from '@mobile/theme';
+import { leave } from '@mobile/navigation/actions';
 
 /** Add one job: a link to the posting, or its text when the page can't be read. */
 export function ImportJobScreen({ navigation }: AppScreen<'ImportJob'>) {
@@ -54,7 +55,7 @@ export function ImportJobScreen({ navigation }: AppScreen<'ImportJob'>) {
     >
       <Header
         title={tx('importJob.title')}
-        right={<IconButton icon={X} label={tx('importJob.close')} onPress={() => navigation.goBack()} />}
+        right={<IconButton icon={X} label={tx('importJob.close')} onPress={() => leave(navigation)} />}
       />
       <View style={{ gap: spacing.md }}>
         <Text color="textDim">{tx('importJob.intro')}</Text>
@@ -62,7 +63,7 @@ export function ImportJobScreen({ navigation }: AppScreen<'ImportJob'>) {
           label={tx('importJob.url')}
           value={url}
           onChangeText={setUrl}
-          placeholder="https://"
+          placeholder={tx('placeholders.jobUrl')}
           keyboardType="url"
           autoCapitalize="none"
           autoCorrect={false}
@@ -70,6 +71,7 @@ export function ImportJobScreen({ navigation }: AppScreen<'ImportJob'>) {
         />
         <TextField
           label={tx('importJob.text')}
+          placeholder={tx('placeholders.jobText')}
           optional
           value={text}
           onChangeText={setText}
@@ -80,6 +82,7 @@ export function ImportJobScreen({ navigation }: AppScreen<'ImportJob'>) {
           <>
             <TextField
               label={tx('importJob.company')}
+              placeholder={tx('placeholders.company')}
               optional
               value={company}
               onChangeText={setCompany}
@@ -87,6 +90,7 @@ export function ImportJobScreen({ navigation }: AppScreen<'ImportJob'>) {
             />
             <TextField
               label={tx('importJob.jobTitle')}
+              placeholder={tx('placeholders.jobTitle')}
               optional
               value={title}
               onChangeText={setTitle}

@@ -5,38 +5,31 @@ import { useState } from 'react';
 import { cn } from 'cn';
 import { PASTED_JOB_URL, skillLabel, type JobDetail as Job, type MatchReason } from '@jobbuddy/shared';
 import { ErrorNote } from '@web/components/common/empty-state';
-import { BUCKET_LABEL, FitScore } from '@web/components/common/status';
+import { FitScore, bucketLabel } from '@web/components/common/status';
 import { Block } from '@web/components/common/workspace';
 import { Button } from '@web/components/ui/button';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { useSettings } from '@web/features/account/api';
 import { useAiScore, useJob, useJobAction } from '@web/features/jobs/api';
 import { JobContacts } from '@web/features/jobs/job-contacts';
-import { SOURCE_NAME } from '@web/features/jobs/labels';
-import { DraftDialog } from '@web/features/outreach/draft-dialog';
-import { WORK_MODE_LABEL, ago, salary } from '@web/lib/format';
+import { sourceName } from '@web/features/jobs/labels';
+import { JobCampaignAction } from '@web/features/outreach/job-campaign-action';
+import { ago, postedOn, salary, workModeLabel } from '@web/lib/format';
+import { tx } from '@web/i18n';
 
-const FACTOR_LABEL: Record<MatchReason['factor'], string> = {
-  title: 'Title',
-  skills: 'Skills',
-  experience: 'Experience',
-  location: 'Location',
-  salary: 'Pay',
-  freshness: 'Freshness',
-  penalty: 'Penalty',
-};
+const factorLabel = (factor: MatchReason['factor']) => tx(`jobs.detail.factor.${factor}`);
 
-const DECISION = { apply: 'Apply', consider: 'Consider', skip: 'Skip' };
+const decisionLabel = (decision: 'apply' | 'consider' | 'skip') => tx(`jobs.detail.decision.${decision}`);
 
 function Reasons({ reasons }: { reasons: MatchReason[] }) {
   return (
     <table className="w-full text-sm">
-      <caption className="sr-only">How the score adds up</caption>
+      <caption className="sr-only">{tx('jobs.detail.scoreCaption')}</caption>
       <tbody>
         {reasons.map((r, i) => (
           <tr key={i} className="border-b last:border-0">
             <th scope="row" className="w-28 py-2 pr-3 text-left align-baseline font-medium">
-              {FACTOR_LABEL[r.factor]}
+              {factorLabel(r.factor)}
             </th>
             <td className="py-2 pr-3 align-baseline text-muted-foreground">{r.text}</td>
             <td
@@ -85,11 +78,16 @@ function AiFitBlock({ job }: { job: Job }) {
   const aiOn = !!settings?.ai.enabled;
   return (
     <Block
-      title="AI fit"
+      title={tx('jobs.detail.aiFit')}
       action={
         aiOn ? (
           <Button variant="outline" size="sm" onClick={() => score.mutate(job.id)} disabled={score.isPending}>
-            <Sparkles /> {score.isPending ? 'Scoring…' : ai ? 'Score again' : 'Score with AI'}
+            <Sparkles />{' '}
+            {score.isPending
+              ? tx('jobs.detail.scoring')
+              : ai
+                ? tx('jobs.detail.scoreAgain')
+                : tx('jobs.detail.scoreWithAi')}
           </Button>
         ) : null
       }
@@ -98,15 +96,11 @@ function AiFitBlock({ job }: { job: Job }) {
         <p className="text-sm">
           <span className="tabular font-semibold">{ai.score.toFixed(1)}</span>
           <span className="text-muted-foreground"> / 5 · </span>
-          <span className="font-medium">{DECISION[ai.decision]}</span>
+          <span className="font-medium">{decisionLabel(ai.decision)}</span>
           <span className="mt-1 block max-w-[65ch] text-muted-foreground">{ai.reason}</span>
         </p>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          {aiOn
-            ? 'A second opinion from your AI provider: role fit, proof in your resume, pay and red flags, scored 1 to 5.'
-            : 'Turn on an AI provider in Settings to get a 1–5 fit score with a reason.'}
-        </p>
+        <p className="text-sm text-muted-foreground">{aiOn ? tx('jobs.detail.aiOn') : tx('jobs.detail.aiOff')}</p>
       )}
       <ErrorNote error={score.error} />
     </Block>
@@ -116,8 +110,6 @@ function AiFitBlock({ job }: { job: Job }) {
 export function JobDetailView({ id, className }: { id: string; className?: string }) {
   const { data: job, isPending, error } = useJob(id);
   const act = useJobAction();
-  const [draftOpen, setDraftOpen] = useState(false);
-  const [contactId, setContactId] = useState<string | undefined>();
   const [showFull, setShowFull] = useState(false);
 
   if (isPending) {
@@ -134,9 +126,9 @@ export function JobDetailView({ id, className }: { id: string; className?: strin
   const { match } = job;
   const facts = [
     job.location,
-    job.workMode ? WORK_MODE_LABEL[job.workMode] : null,
+    job.workMode ? workModeLabel(job.workMode) : null,
     salary(job.salary),
-    job.postedAt ? `posted ${ago(job.postedAt)}` : null,
+    job.postedAt ? tx('jobs.detail.posted', { when: `${postedOn(job.postedAt)} · ${ago(job.postedAt)}` }) : null,
   ].filter(Boolean);
   const description = job.description.trim();
   const long = description.length > 1800;
@@ -154,14 +146,7 @@ export function JobDetailView({ id, className }: { id: string; className?: strin
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            onClick={() => {
-              setContactId(undefined);
-              setDraftOpen(true);
-            }}
-          >
-            Draft an email
-          </Button>
+          <JobCampaignAction jobId={job.id} company={job.company} />
           {match.status === 'new' ? (
             <>
               <Button
@@ -169,14 +154,14 @@ export function JobDetailView({ id, className }: { id: string; className?: strin
                 onClick={() => act.mutate({ id: job.id, action: 'shortlist' })}
                 disabled={act.isPending}
               >
-                Shortlist
+                {tx('jobs.detail.shortlist')}
               </Button>
               <Button
                 variant="ghost"
                 onClick={() => act.mutate({ id: job.id, action: 'dismiss' })}
                 disabled={act.isPending}
               >
-                Dismiss
+                {tx('jobs.detail.dismiss')}
               </Button>
             </>
           ) : (
@@ -185,13 +170,13 @@ export function JobDetailView({ id, className }: { id: string; className?: strin
               onClick={() => act.mutate({ id: job.id, action: 'undo' })}
               disabled={act.isPending}
             >
-              {match.status === 'shortlisted' ? 'Remove from shortlist' : 'Restore'}
+              {match.status === 'shortlisted' ? tx('jobs.detail.unshortlist') : tx('jobs.detail.restore')}
             </Button>
           )}
           {job.url === PASTED_JOB_URL ? null : (
             <Button variant="link" asChild>
               <a href={job.url} target="_blank" rel="noreferrer">
-                Posting on {SOURCE_NAME[job.source]} <ExternalLink />
+                {tx('jobs.detail.postingOn', { source: sourceName(job.source) })} <ExternalLink />
               </a>
             </Button>
           )}
@@ -202,32 +187,26 @@ export function JobDetailView({ id, className }: { id: string; className?: strin
       <Block
         title={
           <span className="flex items-baseline gap-2">
-            Match <FitScore score={match.score} bucket={match.bucket} className="text-lg" />
+            {tx('jobs.detail.match')} <FitScore score={match.score} bucket={match.bucket} className="text-lg" />
             <span className="text-sm font-normal text-muted-foreground">
-              of 100, {BUCKET_LABEL[match.bucket].toLowerCase()}
+              {tx('jobs.detail.of100', { bucket: bucketLabel(match.bucket).toLowerCase() })}
             </span>
           </span>
         }
       >
         <Reasons reasons={match.reasons} />
         <div className="flex flex-col gap-3">
-          <SkillList label="Your skills it asks for" skills={match.matchedSkills} tone="match" />
-          <SkillList label="Asked for, not in your profile" skills={match.missingSkills} tone="missing" />
+          <SkillList label={tx('jobs.detail.yourSkills')} skills={match.matchedSkills} tone="match" />
+          <SkillList label={tx('jobs.detail.missing')} skills={match.missingSkills} tone="missing" />
         </div>
       </Block>
 
       <AiFitBlock job={job} />
 
-      <JobContacts
-        jobId={job.id}
-        onDraftTo={id => {
-          setContactId(id);
-          setDraftOpen(true);
-        }}
-      />
+      <JobContacts jobId={job.id} company={job.company} />
 
       {description ? (
-        <Block title="The posting">
+        <Block title={tx('jobs.detail.posting')}>
           <div
             className={cn(
               'relative max-w-[70ch] text-sm leading-relaxed whitespace-pre-line text-foreground/90',
@@ -241,18 +220,11 @@ export function JobDetailView({ id, className }: { id: string; className?: strin
           </div>
           {long ? (
             <Button variant="link" className="self-start p-0" onClick={() => setShowFull(v => !v)}>
-              {showFull ? 'Show less' : 'Show the whole posting'}
+              {showFull ? tx('jobs.detail.showLess') : tx('jobs.detail.showAll')}
             </Button>
           ) : null}
         </Block>
       ) : null}
-
-      <DraftDialog
-        open={draftOpen}
-        onOpenChange={setDraftOpen}
-        jobs={[{ id: job.id, title: job.title, company: job.company }]}
-        contactId={contactId}
-      />
     </article>
   );
 }

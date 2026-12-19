@@ -1,16 +1,18 @@
 import type { EmailStatus } from '@jobbuddy/shared';
 import { cn } from 'cn';
-import { EMAIL_STATUS_LABEL, EMAIL_STATUS_TONE } from '@web/components/common/status';
+import { EMAIL_STATUS_TONE, emailStatusLabel } from '@web/components/common/status';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { dayTime } from '@web/lib/format';
+import { tx } from '@web/i18n';
 
 export type ThreadStep = { step: number; status: EmailStatus; sentAt: string | null; scheduledAt: string | null };
 
-const stepName = (step: number) => (step === 0 ? 'First email' : `Follow-up ${step}`);
+const stepName = (step: number) => (step === 0 ? tx('outreach.firstEmail') : tx('outreach.followUpN', { n: step }));
 
 function when(s: ThreadStep): string {
-  if (s.sentAt) return `sent ${dayTime(s.sentAt)}`;
-  if (s.scheduledAt && (s.status === 'queued' || s.status === 'sending')) return `due ${dayTime(s.scheduledAt)}`;
+  if (s.sentAt) return tx('outreach.sentAt', { when: dayTime(s.sentAt) });
+  if (s.scheduledAt && (s.status === 'queued' || s.status === 'sending'))
+    return tx('outreach.dueAt', { when: dayTime(s.scheduledAt) });
   return '';
 }
 
@@ -21,7 +23,7 @@ function when(s: ThreadStep): string {
 export function ThreadLine({ steps, className }: { steps: ThreadStep[]; className?: string }) {
   const ordered = [...steps].sort((a, b) => a.step - b.step);
   const summary = ordered
-    .map(s => `${stepName(s.step)}: ${EMAIL_STATUS_LABEL[s.status].toLowerCase()} ${when(s)}`.trim())
+    .map(s => `${stepName(s.step)}: ${emailStatusLabel(s.status).toLowerCase()} ${when(s)}`.trim())
     .join('; ');
 
   return (
@@ -48,7 +50,7 @@ export function ThreadLine({ steps, className }: { steps: ThreadStep[]; classNam
                 />
               </TooltipTrigger>
               <TooltipContent>
-                {stepName(s.step)} · {EMAIL_STATUS_LABEL[s.status]}
+                {stepName(s.step)} · {emailStatusLabel(s.status)}
                 {when(s) ? ` · ${when(s)}` : ''}
               </TooltipContent>
             </Tooltip>

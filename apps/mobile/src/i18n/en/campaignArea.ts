@@ -1,0 +1,33 @@
+export const campaignArea = {
+  addCampaign: {
+    add: 'Add to campaign',
+    added: 'Added to campaign “{{name}}”',
+    view: 'View campaign',
+    recipient: 'To {{email}}',
+    title: 'Add to campaign',
+    createTitle: 'Create a campaign first',
+    createBody: 'A campaign holds the jobs you email together. Make one to continue.',
+    pickCampaign: 'Campaign',
+    pickRecipient: 'Who gets the email',
+    enterEmail: 'Enter an email',
+    confirm: 'Add job to campaign',
+    adding: 'Adding…',
+    done: 'Job added to the campaign',
+    notAdded: 'This job could not be added.',
+    skipped: 'Not added',
+    warmUp: 'Warm up a new account',
+    warmUpHint: 'Starts at 5 emails a day and adds 3 each day, up to your daily limit.',
+  },
+  campaignSend: {
+    button: 'Send campaign ({{drafts}})',
+    confirmTitle: 'Send this campaign?',
+    confirmBody:
+      '{{drafts}} will be approved. They go out one at a time across your sending window, from your own email account.',
+    send: 'Send',
+    queued: '{{n}} approved. They will go out one at a time.',
+    hint: 'Sent one at a time, spread across your sending window.',
+    none: 'No drafts waiting to send.',
+    jobs: 'Jobs in this campaign',
+    empty: 'No jobs yet. Add jobs from their detail page.',
+  },
+} as const;

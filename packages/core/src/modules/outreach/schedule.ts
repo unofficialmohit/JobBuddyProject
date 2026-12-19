@@ -18,3 +18,10 @@ export function followUpAt(sentAt: Date, step: number, rules: SendingRules): Dat
   const days = rules.followUps[step - 1];
   return days ? new Date(sentAt.getTime() + days * 86_400_000) : null;
 }
+
+/** Today's cap: the daily limit, or less while warming up (5 on the first sending day, then 3 more each day). */
+export function dailyCap(rules: SendingRules, firstSentAt: Date | null, at: Date): number {
+  if (!rules.warmUp || !firstSentAt) return rules.warmUp ? Math.min(rules.dailyLimit, 5) : rules.dailyLimit;
+  const days = Math.floor((at.getTime() - firstSentAt.getTime()) / 86_400_000);
+  return Math.min(rules.dailyLimit, 5 + 3 * Math.max(0, days));
+}

@@ -11,19 +11,15 @@ import { useParseResume, useResume, useUploadResume } from '@web/features/accoun
 import { FormActions } from '@web/features/settings/forms/form-actions';
 import { day } from '@web/lib/format';
 import { pdfText, toBase64 } from '@web/lib/pdf-text';
+import { tx } from '@web/i18n';
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 2 * 1024 * 1024;
 type Stage = 'idle' | 'reading' | 'uploading' | 'parsing';
-const STAGE_LABEL: Record<Stage, string> = {
-  idle: '',
-  reading: 'Reading the PDF…',
-  uploading: 'Uploading…',
-  parsing: 'Reading your details…',
-};
+const stageLabel = (stage: Stage) => (stage === 'idle' ? '' : tx(`settings.resume.stage.${stage}`));
 
 export function ResumeForm({
   onDone,
-  submitLabel = 'Upload',
+  submitLabel = tx('settings.resume.upload'),
 }: {
   /** after upload; `parsed` holds profile suggestions read from the resume (when it had text) */
   onDone?: (parsed: ResumeData | null) => void;
@@ -41,8 +37,9 @@ export function ResumeForm({
   const pick = (f: File | undefined) => {
     setError(null);
     if (!f) return setFile(null);
-    if (f.type !== 'application/pdf' && !f.name.toLowerCase().endsWith('.pdf')) return setError('Choose a PDF file.');
-    if (f.size > MAX_BYTES) return setError('That PDF is over 5 MB. Export a smaller one and try again.');
+    if (f.type !== 'application/pdf' && !f.name.toLowerCase().endsWith('.pdf'))
+      return setError(tx('settings.resume.notPdf'));
+    if (f.size > MAX_BYTES) return setError(tx('settings.resume.tooBig'));
     setFile(f);
   };
 
@@ -50,7 +47,7 @@ export function ResumeForm({
     e.preventDefault();
     if (!file) {
       if (resume) return onDone?.(null);
-      return setError('Choose your resume PDF.');
+      return setError(tx('settings.resume.choose'));
     }
     setError(null);
     try {
@@ -69,12 +66,12 @@ export function ResumeForm({
         setStage('parsing');
         parsed = (await parse.mutateAsync().catch(() => null))?.data ?? null;
       }
-      toast.success('Resume saved');
+      toast.success(tx('settings.resume.saved'));
       setFile(null);
       if (fileRef.current) fileRef.current.value = '';
       onDone?.(parsed);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed. Try again.');
+      setError(err instanceof Error ? err.message : tx('settings.resume.uploadFailed'));
     } finally {
       setStage('idle');
     }
@@ -90,18 +87,21 @@ export function ResumeForm({
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{resume.fileName}</p>
             <p className="text-sm text-muted-foreground">
-              {(resume.sizeBytes / 1024).toFixed(0)} KB · added {day(resume.createdAt)}
-              {resume.hasText ? '' : ' · no text found, so AI openers cannot quote it'}
-              {resume.publicLink ? ' · has a public link' : ''}
+              {tx('settings.resume.fileInfo', {
+                size: (resume.sizeBytes / 1024).toFixed(0),
+                date: day(resume.createdAt),
+              })}
+              {resume.hasText ? '' : ` · ${tx('settings.resume.noText')}`}
+              {resume.publicLink ? ` · ${tx('settings.resume.hasLink')}` : ''}
             </p>
           </div>
         </div>
       ) : null}
 
       <Field
-        label={resume ? 'Replace with a new PDF' : 'Resume (PDF)'}
+        label={resume ? tx('settings.resume.replace') : tx('settings.resume.label')}
         htmlFor="resume-file"
-        hint="Attached to your emails when a campaign attaches it. 5 MB at most."
+        hint={tx('settings.resume.hint')}
       >
         <Input
           ref={fileRef}
@@ -113,16 +113,16 @@ export function ResumeForm({
         />
       </Field>
       <Field
-        label="Public link to the same resume"
+        label={tx('settings.resume.linkLabel')}
         htmlFor="resume-link"
         optional
-        hint="A Drive or portfolio link. Used as {{resumeLink}} in emails."
+        hint={tx('settings.resume.linkHint', { resumeLink: '{{resumeLink}}' })}
       >
         <Input
           id="resume-link"
           type="url"
           inputMode="url"
-          placeholder="https://"
+          placeholder={tx('placeholders.resumeUrl')}
           value={link}
           onChange={e => setLink(e.target.value)}
           className="h-9"
@@ -131,7 +131,7 @@ export function ResumeForm({
 
       {busy ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {STAGE_LABEL[stage]}
+          {stageLabel(stage)}
         </p>
       ) : null}
       <ErrorNote error={error ? new Error(error) : null} />
@@ -140,8 +140,8 @@ export function ResumeForm({
         busy={busy}
         // with a saved resume and no new file, onboarding can move on; settings has nothing to save
         disabled={!file && !(resume && onDone)}
-        label={file || !resume ? submitLabel : 'Continue'}
-        busyLabel={STAGE_LABEL[stage]}
+        label={file || !resume ? submitLabel : tx('settings.continue')}
+        busyLabel={stageLabel(stage)}
       />
     </form>
   );

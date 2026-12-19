@@ -1,0 +1,33 @@
+/** Several resumes: the list, the picker for a campaign. */
+export const resumesArea = {
+  resumes: {
+    title: 'ਤੁਹਾਡੇ ਰੈਜ਼ਿਊਮੇ',
+    intro:
+      'ਹਰ ਕਿਸਮ ਦੀ ਭੂਮਿਕਾ ਲਈ ਇੱਕ ਰੈਜ਼ਿਊਮੇ ਜੋੜੋ। ਕੈਂਪੇਨ ਉਹੀ ਭੇਜਦੀ ਹੈ ਜੋ ਤੁਸੀਂ ਚੁਣਦੇ ਹੋ; ਜੇ ਕੈਂਪੇਨ ਵਿੱਚ ਕੋਈ ਨਾ ਚੁਣਿਆ ਹੋਵੇ ਤਾਂ ਡਿਫ਼ਾਲਟ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ।',
+    empty: 'ਹਾਲੇ ਕੋਈ ਰੈਜ਼ਿਊਮੇ ਨਹੀਂ। ਹੇਠਾਂ ਆਪਣਾ ਪਹਿਲਾ ਜੋੜੋ।',
+    addTitle: 'ਰੈਜ਼ਿਊਮੇ ਜੋੜੋ',
+    nameLabel: 'ਨਾਂ',
+    nameHint: 'ਸਿਰਫ਼ ਤੁਹਾਡੇ ਲਈ, ਜਿਵੇਂ “ਫਰੰਟਐਂਡ ਰੈਜ਼ਿਊਮੇ”।',
+    namePlaceholder: 'ਫਰੰਟਐਂਡ ਰੈਜ਼ਿਊਮੇ',
+    add: 'ਰੈਜ਼ਿਊਮੇ ਜੋੜੋ',
+    adding: 'ਜੋੜ ਰਹੇ ਹਾਂ…',
+    added: 'ਰੈਜ਼ਿਊਮੇ ਜੋੜਿਆ ਗਿਆ',
+    renamed: 'ਰੈਜ਼ਿਊਮੇ ਦਾ ਨਾਂ ਬਦਲਿਆ ਗਿਆ',
+    defaultSet: '{{name}} ਹੁਣ ਤੁਹਾਡਾ ਡਿਫ਼ਾਲਟ ਹੈ',
+    deleted: 'ਰੈਜ਼ਿਊਮੇ ਹਟਾਇਆ ਗਿਆ',
+    defaultBadge: 'ਡਿਫ਼ਾਲਟ',
+    makeDefault: 'ਡਿਫ਼ਾਲਟ ਬਣਾਓ',
+    rename: 'ਨਾਂ ਬਦਲੋ',
+    preview: 'ਝਲਕ',
+    delete: 'ਹਟਾਓ',
+    deleteTitle: '{{name}} ਹਟਾਉਣਾ ਹੈ?',
+    deleteBody: 'ਜੋ ਕੈਂਪੇਨ ਇਸਨੂੰ ਵਰਤਦੀਆਂ ਹਨ ਉਹ ਇਸ ਦੀ ਥਾਂ ਤੁਹਾਡਾ ਡਿਫ਼ਾਲਟ ਰੈਜ਼ਿਊਮੇ ਭੇਜਣਗੀਆਂ। ਇਹ ਵਾਪਸ ਨਹੀਂ ਹੋ ਸਕਦਾ।',
+    pickerLabel: 'ਰੈਜ਼ਿਊਮੇ',
+    pickerHint: 'ਇਸ ਕੈਂਪੇਨ ਦੀ ਪਹਿਲੀ ਈਮੇਲ ਨਾਲ ਜੁੜਿਆ ਹੁੰਦਾ ਹੈ।',
+    pickerDefault: '{{name}} (ਡਿਫ਼ਾਲਟ)',
+    pickerNone: 'ਹਾਲੇ ਕੋਈ ਰੈਜ਼ਿਊਮੇ ਨਹੀਂ ਜੋੜਿਆ ਗਿਆ।',
+    pickerManage: 'ਰੈਜ਼ਿਊਮੇ ਜੋੜੋ ਜਾਂ ਸੰਭਾਲੋ',
+    onCampaign: 'ਰੈਜ਼ਿਊਮੇ: {{name}}',
+    previewBody: '{{file}}\n{{size}} KB · {{date}} ਨੂੰ ਜੋੜਿਆ ਗਿਆ',
+  },
+};

@@ -2,6 +2,8 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  JobSourcesInput,
+  JobSourceStatus,
   AiFit,
   ContactView,
   DiscoveryResult,
@@ -117,5 +119,31 @@ export function useDiscoverContacts() {
       client.setQueryData(qk.jobContacts(jobId), result.contacts);
       return client.invalidateQueries({ queryKey: qk.contacts() });
     },
+  });
+}
+
+/** Each job source: on/off, whether it can run, and its latest outcome. */
+export const useJobSources = () =>
+  useQuery({
+    queryKey: qk.jobSources,
+    queryFn: async () => (await api<{ sources: JobSourceStatus[] }>('/jobs/sources')).sources,
+  });
+
+/** Saves the list of sources that are off; the screen updates at once and rolls back if the save fails. */
+export function useSetDisabledSources() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: JobSourcesInput) =>
+      (await api<{ sources: JobSourceStatus[] }>('/jobs/sources', { method: 'PUT', body: input })).sources,
+    onMutate: async input => {
+      await client.cancelQueries({ queryKey: qk.jobSources });
+      const previous = client.getQueryData<JobSourceStatus[]>(qk.jobSources);
+      client.setQueryData<JobSourceStatus[]>(qk.jobSources, list =>
+        list?.map(s => ({ ...s, enabled: !input.disabled.includes(s.source) })),
+      );
+      return { previous };
+    },
+    onError: (_e, _input, ctx) => client.setQueryData(qk.jobSources, ctx?.previous),
+    onSuccess: sources => client.setQueryData(qk.jobSources, sources),
   });
 }

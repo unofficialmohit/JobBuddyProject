@@ -1,0 +1,33 @@
+export const campaignArea = {
+  addCampaign: {
+    add: 'Ajouter à une campagne',
+    added: 'Ajouté à la campagne « {{name}} »',
+    view: 'Voir la campagne',
+    recipient: 'À {{email}}',
+    title: 'Ajouter à une campagne',
+    createTitle: 'Créez d’abord une campagne',
+    createBody: 'Une campagne regroupe les offres auxquelles vous écrivez ensemble. Créez-en une pour continuer.',
+    pickCampaign: 'Campagne',
+    pickRecipient: 'Qui reçoit l’e-mail',
+    enterEmail: 'Saisir une adresse e-mail',
+    confirm: 'Ajouter l’offre à la campagne',
+    adding: 'Ajout…',
+    done: 'Offre ajoutée à la campagne',
+    notAdded: 'Cette offre n’a pas pu être ajoutée.',
+    skipped: 'Non ajoutée',
+    warmUp: 'Chauffer un nouveau compte',
+    warmUpHint: 'Démarre à 5 e-mails par jour et en ajoute 3 chaque jour, jusqu’à votre limite quotidienne.',
+  },
+  campaignSend: {
+    button: 'Envoyer la campagne ({{drafts}})',
+    confirmTitle: 'Envoyer cette campagne ?',
+    confirmBody:
+      '{{drafts}} seront approuvés. Ils partent un par un pendant votre fenêtre d’envoi, depuis votre propre compte e-mail.',
+    send: 'Envoyer',
+    queued: '{{n}} approuvés. Ils partiront un par un.',
+    hint: 'Envoyés un par un, répartis sur votre fenêtre d’envoi.',
+    none: 'Aucun brouillon en attente d’envoi.',
+    jobs: 'Offres de cette campagne',
+    empty: 'Aucune offre pour l’instant. Ajoutez-en depuis leur page de détail.',
+  },
+} as const;

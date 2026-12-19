@@ -1,3 +1,4 @@
+import type { Confidence } from '@jobbuddy/shared';
 import { HttpError, type Http } from '@core/modules/jobs/http';
 import {
   HIRING_ROLE,
@@ -269,6 +270,230 @@ export async function getprospect({ http }: Ctx, keys: Keys, domain: string): Pr
     if (!email || status === 'not_found' || status === 'invalid') continue;
     const f = found(email, name, role, null, status === 'valid');
     if (f) emails.push(f);
+  }
+  return { emails };
+}
+
+/* ---------- Skrap: HR decision-makers with verified emails, then find-email for named people without one ---------- */
+
+type SkrapPerson = {
+  fullName?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  title?: string | null;
+  email?: { address?: string | null; status?: string | null } | null;
+};
+type SkrapFind = { email?: string | null; status?: string | null; score?: number | null; catchAll?: boolean | null };
+
+const SKRAP_API = 'https://api.skrap.ai/api/v2';
+const SKRAP_TITLES = ['recruiter', 'talent acquisition', 'HR manager', 'hiring manager', 'people partner'];
+const SKRAP_LIMIT = 5;
+/** named people without an email are looked up one by one (1 credit each, only when found) */
+const SKRAP_FINDS = 3;
+
+/** valid → high, risky or catch-all → medium, invalid/unknown → no contact */
+function skrapConfidence(status: string, catchAll: boolean): Confidence | null {
+  if (status === 'valid') return catchAll ? 'medium' : 'high';
+  if (status === 'risky') return 'medium';
+  return null;
+}
+
+export async function skrap({ http }: Ctx, keys: Keys, domain: string): Promise<ProviderResult> {
+  const headers = { 'x-api-key': keys.apiKey ?? '' };
+  const emails: FoundEmail[] = [];
+  const add = (address: string | null | undefined, name: string | null, role: string | null, c: Confidence | null) => {
+    const e = lower(address);
+    if (!c || !e.includes('@')) return;
+    emails.push({ email: e, name, role, confidence: c, verified: c === 'high', sourceUrl: null });
+  };
+
+  // 401 (bad or expired key) and 402 (no credits) throw out of the step: nothing more is called this run
+  const search = await http.postJson<{ people?: SkrapPerson[] }>(
+    `${SKRAP_API}/enrich/decision-makers`,
+    { domain, role: 'hr', titles: SKRAP_TITLES, limit: SKRAP_LIMIT },
+    { headers },
+  );
+  const missing: SkrapPerson[] = [];
+  for (const p of search.people ?? []) {
+    const name = p.fullName?.trim() || fullName(p.firstName, p.lastName);
+    if (p.email?.address) add(p.email.address, name, p.title ?? null, skrapConfidence(lower(p.email.status), false));
+    else if (name && (p.firstName || p.fullName)) missing.push(p);
+  }
+
+  for (const p of missing.slice(0, SKRAP_FINDS)) {
+    const name = p.fullName?.trim() || fullName(p.firstName, p.lastName);
+    const who = p.firstName && p.lastName ? { firstName: p.firstName, lastName: p.lastName } : { fullName: name ?? '' };
+    try {
+      const r = await http.postJson<SkrapFind>(`${SKRAP_API}/find-email`, { ...who, domain }, { headers });
+      add(r.email, name, p.title ?? null, skrapConfidence(lower(r.status), !!r.catchAll));
+    } catch (err) {
+      if (!(err instanceof HttpError)) throw err;
+      if (err.status === 401 || err.status === 402) throw err;
+      if (err.status === 429) break; // rate limited: keep what was found
+      // a miss or an unresolvable company only skips that person
+    }
+  }
+  return { emails };
+}
+
+/* ---------- shared by the people-search finders below ---------- */
+
+const PEOPLE_TITLES = ['recruiter', 'talent acquisition', 'HR manager', 'hiring manager', 'people partner'];
+const PEOPLE_FINDS = 3;
+const nameKey = (n: string | null | undefined) => lower(n).replace(/\s+/g, ' ');
+/** one result per person, first name + last name, skipping people another step already has an email for */
+const alreadyKnown = (known: ReadonlySet<string>, name: string | null) => !!name && known.has(nameKey(name));
+
+/* ---------- LeadMagic: people search (no emails), then email finder for at most three (valid only) ---------- */
+
+type LeadMagicPerson = {
+  contact_full_name?: string | null;
+  contact_first_name?: string | null;
+  contact_last_name?: string | null;
+  contact_job_title?: string | null;
+};
+type LeadMagicFind = { email?: string | null; status?: string | null };
+
+const LEADMAGIC_API = 'https://api.leadmagic.io';
+
+export async function leadmagic(
+  { http }: Ctx,
+  keys: Keys,
+  domain: string,
+  known: ReadonlySet<string> = new Set(),
+): Promise<ProviderResult> {
+  const headers = { 'x-api-key': keys.apiKey ?? '' };
+  // 401/402 throw out of the step; a 429 keeps what was found
+  const search = await http.postJson<{ people?: LeadMagicPerson[] }>(
+    `${LEADMAGIC_API}/v3/people/search`,
+    {
+      company_domain: domain,
+      titles: [...PEOPLE_TITLES, 'head of people'],
+      people_filters: { contact_job_function: ['Human Resources'] },
+      limit: 5,
+    },
+    { headers },
+  );
+  const people = (search.people ?? [])
+    .filter(p => p.contact_first_name && p.contact_last_name)
+    .filter(p => !alreadyKnown(known, p.contact_full_name ?? fullName(p.contact_first_name, p.contact_last_name)))
+    .sort((a, b) => rolePriority(a.contact_job_title) - rolePriority(b.contact_job_title))
+    .slice(0, PEOPLE_FINDS);
+
+  const emails: FoundEmail[] = [];
+  for (const p of people) {
+    try {
+      const r = await http.postJson<LeadMagicFind>(
+        `${LEADMAGIC_API}/v1/people/email-finder`,
+        { first_name: p.contact_first_name, last_name: p.contact_last_name, domain },
+        { headers },
+      );
+      if (lower(r.status) !== 'valid') continue;
+      const f = found(
+        r.email ?? '',
+        p.contact_full_name?.trim() || fullName(p.contact_first_name, p.contact_last_name),
+        p.contact_job_title ?? null,
+        null,
+        true,
+      );
+      if (f) emails.push({ ...f, confidence: 'high' });
+    } catch (err) {
+      if (!(err instanceof HttpError)) throw err;
+      if (err.status === 401 || err.status === 402) throw err;
+      if (err.status === 429) break;
+    }
+  }
+  return { emails };
+}
+
+/* ---------- Prospeo: person search, then enrich at most three (verified emails only) ---------- */
+
+type ProspeoPerson = {
+  person?: {
+    person_id?: string | null;
+    first_name?: string | null;
+    last_name?: string | null;
+    full_name?: string | null;
+    current_job_title?: string | null;
+  } | null;
+};
+
+const PROSPEO_API = 'https://api.prospeo.io';
+const PROSPEO_STOP = new Set(['INVALID_API_KEY', 'INSUFFICIENT_CREDITS']);
+const PROSPEO_TITLE = /recruit|talent|\bhr\b|human resources|hiring|people/i;
+
+/** Prospeo reports most failures as HTTP 400 with an error_code in the body */
+function prospeoCode(err: HttpError): string {
+  try {
+    return String((JSON.parse(err.detail ?? '') as { error_code?: string }).error_code ?? '');
+  } catch {
+    return '';
+  }
+}
+
+export async function prospeo(
+  { http }: Ctx,
+  keys: Keys,
+  domain: string,
+  known: ReadonlySet<string> = new Set(),
+): Promise<ProviderResult> {
+  const headers = { 'x-key': keys.apiKey ?? '' };
+  let search: { results?: ProspeoPerson[] };
+  try {
+    search = await http.postJson(
+      `${PROSPEO_API}/search-person`,
+      {
+        page: 1,
+        filters: {
+          company: { websites: { include: [domain] } },
+          person_job_title: { include: PEOPLE_TITLES },
+        },
+      },
+      { headers },
+    );
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 400 && prospeoCode(err) === 'NO_RESULTS') return { emails: [] };
+    throw err;
+  }
+  const people = (search.results ?? [])
+    .map(r => r.person)
+    .filter(p => !!p && (p.person_id || (p.first_name && p.last_name)))
+    .filter(p => PROSPEO_TITLE.test(p!.current_job_title ?? ''))
+    .filter(p => !alreadyKnown(known, p!.full_name ?? fullName(p!.first_name, p!.last_name)))
+    .sort((a, b) => rolePriority(a!.current_job_title) - rolePriority(b!.current_job_title))
+    .slice(0, PEOPLE_FINDS);
+
+  const emails: FoundEmail[] = [];
+  for (const p of people) {
+    try {
+      const r = await http.postJson<{
+        person?: { email?: { status?: string | null; revealed?: boolean | null; email?: string | null } | null };
+      }>(
+        `${PROSPEO_API}/enrich-person`,
+        {
+          only_verified_email: true,
+          data: p!.person_id
+            ? { person_id: p!.person_id }
+            : { first_name: p!.first_name, last_name: p!.last_name, company_website: domain },
+        },
+        { headers },
+      );
+      const e = r.person?.email;
+      if (!e?.email || !e.revealed || e.email.includes('*') || e.status !== 'VERIFIED') continue;
+      const f = found(
+        e.email,
+        p!.full_name?.trim() || fullName(p!.first_name, p!.last_name),
+        p!.current_job_title ?? null,
+        null,
+        true,
+      );
+      if (f) emails.push({ ...f, confidence: 'high' });
+    } catch (err) {
+      if (!(err instanceof HttpError)) throw err;
+      if (err.status === 401 || err.status === 402 || PROSPEO_STOP.has(prospeoCode(err))) throw err;
+      if (err.status === 429) break;
+      // NO_MATCH and other misses only skip that person
+    }
   }
   return { emails };
 }

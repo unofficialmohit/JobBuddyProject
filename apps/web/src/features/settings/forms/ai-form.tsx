@@ -12,6 +12,7 @@ import { Switch } from '@web/components/ui/switch';
 import { useSaveAi, useSettings, useTestAi } from '@web/features/account/api';
 import { FormActions, FormSkeleton, type FormProps } from '@web/features/settings/forms/form-actions';
 import { fieldErrors } from '@web/lib/api';
+import { tx } from '@web/i18n';
 
 const PROVIDER_LABEL: Record<AiProvider, string> = {
   gemini: 'Google Gemini',
@@ -25,7 +26,7 @@ const PROVIDER_LABEL: Record<AiProvider, string> = {
 
 function AiFormInner({
   onDone,
-  submitLabel = 'Save',
+  submitLabel = tx('common.save'),
   skippable,
   settings,
 }: FormProps & { skippable?: boolean; settings: SettingsView }) {
@@ -54,7 +55,7 @@ function AiFormInner({
     save.mutate(input, {
       onSuccess: () => {
         setApiKey('');
-        toast.success(enabled ? 'AI provider saved' : 'AI turned off');
+        toast.success(enabled ? tx('settings.ai.saved') : tx('settings.ai.off'));
         onDone?.();
       },
     });
@@ -67,17 +68,14 @@ function AiFormInner({
       <label className="flex items-start gap-3">
         <Switch checked={enabled} onCheckedChange={setEnabled} className="mt-0.5" />
         <span>
-          <span className="block text-sm font-medium">Use an AI provider</span>
-          <span className="block text-sm text-muted-foreground">
-            Writes the opening lines of each email and scores how well a job fits you (1–5). Without it, JobBuddy uses
-            templates and rule-based matching.
-          </span>
+          <span className="block text-sm font-medium">{tx('settings.ai.use')}</span>
+          <span className="block text-sm text-muted-foreground">{tx('settings.ai.useHelp')}</span>
         </span>
       </label>
 
       {enabled ? (
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Provider" htmlFor="ai-provider">
+          <Field label={tx('settings.ai.provider')} htmlFor="ai-provider">
             <NativeSelect
               id="ai-provider"
               value={provider}
@@ -91,25 +89,30 @@ function AiFormInner({
             </NativeSelect>
           </Field>
           <Field
-            label="Model"
+            label={tx('settings.ai.model')}
             htmlFor="ai-model"
             error={errors.model}
-            hint={`Suggested: ${AI_SUGGESTED_MODELS[provider]}`}
+            hint={tx('settings.ai.suggested', { model: AI_SUGGESTED_MODELS[provider] })}
           >
-            <Input id="ai-model" value={model} onChange={e => setModel(e.target.value)} className="h-9" />
+            <Input
+              placeholder={tx('placeholders.aiModel')}
+              id="ai-model"
+              value={model}
+              onChange={e => setModel(e.target.value)}
+              className="h-9"
+            />
           </Field>
           <Field
-            label="API key"
+            label={tx('settings.apiKey')}
             htmlFor="ai-key"
             className="sm:col-span-2"
             error={errors.apiKey}
             hint={
-              keyState?.set
-                ? `Saved key ending ${keyState.hint ?? '••••'}. Leave empty to keep it.`
-                : 'Stored encrypted. It is never shown again after saving.'
+              keyState?.set ? tx('settings.keySaved', { hint: keyState.hint ?? '••••' }) : tx('settings.keyEncrypted')
             }
           >
             <Input
+              placeholder={tx('placeholders.apiKey')}
               id="ai-key"
               type="password"
               autoComplete="off"
@@ -123,7 +126,7 @@ function AiFormInner({
 
       <ErrorNote error={Object.keys(errors).length ? null : save.error} />
       {test.data ? (
-        <p className="text-sm text-state-replied">Connected. The model answered “{test.data.reply}”.</p>
+        <p className="text-sm text-state-replied">{tx('settings.ai.connected', { reply: test.data.reply })}</p>
       ) : (
         <ErrorNote error={test.error} />
       )}
@@ -131,12 +134,12 @@ function AiFormInner({
       <FormActions busy={save.isPending} label={submitLabel}>
         {skippable ? (
           <Button type="button" variant="ghost" onClick={skip} disabled={save.isPending}>
-            Skip, no AI
+            {tx('settings.ai.skip')}
           </Button>
         ) : null}
         {saved ? (
           <Button type="button" variant="outline" onClick={() => test.mutate()} disabled={test.isPending}>
-            {test.isPending ? 'Testing…' : 'Test connection'}
+            {test.isPending ? tx('settings.testing') : tx('settings.testConnection')}
           </Button>
         ) : null}
       </FormActions>

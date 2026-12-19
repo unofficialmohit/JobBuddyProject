@@ -111,6 +111,7 @@ function Inner({ onDone, submitLabel = tx('smtp.saveCheck'), settings }: FormPro
       {help}
       <TextField
         label={tx('smtp.email')}
+        placeholder={tx('placeholders.email')}
         value={user}
         onChangeText={setUser}
         keyboardType="email-address"
@@ -120,6 +121,7 @@ function Inner({ onDone, submitLabel = tx('smtp.saveCheck'), settings }: FormPro
       />
       <TextField
         label={tx('smtp.password')}
+        placeholder={tx('placeholders.smtpPassword')}
         value={password}
         onChangeText={setPassword}
         secret
@@ -130,6 +132,7 @@ function Inner({ onDone, submitLabel = tx('smtp.saveCheck'), settings }: FormPro
       />
       <TextField
         label={tx('smtp.fromName')}
+        placeholder={tx('placeholders.personName')}
         value={fromName}
         onChangeText={setFromName}
         autoComplete="name"
@@ -137,6 +140,7 @@ function Inner({ onDone, submitLabel = tx('smtp.saveCheck'), settings }: FormPro
       />
       <TextField
         label={tx('smtp.replyTo')}
+        placeholder={tx('placeholders.email')}
         optional
         value={replyTo}
         onChangeText={setReplyTo}
@@ -150,6 +154,7 @@ function Inner({ onDone, submitLabel = tx('smtp.saveCheck'), settings }: FormPro
           <View style={{ flex: 2 }}>
             <TextField
               label={tx('smtp.host')}
+              placeholder={tx('placeholders.smtpHost')}
               value={host}
               onChangeText={setHost}
               autoCapitalize="none"
@@ -159,6 +164,7 @@ function Inner({ onDone, submitLabel = tx('smtp.saveCheck'), settings }: FormPro
           <View style={gap.cell}>
             <TextField
               label={tx('smtp.port')}
+              placeholder={tx('placeholders.smtpPort')}
               value={port}
               onChangeText={setPort}
               keyboardType="number-pad"
@@ -170,6 +176,7 @@ function Inner({ onDone, submitLabel = tx('smtp.saveCheck'), settings }: FormPro
           <View style={{ flex: 2 }}>
             <TextField
               label={tx('smtp.imapHost')}
+              placeholder={tx('placeholders.imapHost')}
               value={imapHost}
               onChangeText={setImapHost}
               autoCapitalize="none"
@@ -180,6 +187,7 @@ function Inner({ onDone, submitLabel = tx('smtp.saveCheck'), settings }: FormPro
           <View style={gap.cell}>
             <TextField
               label={tx('smtp.port')}
+              placeholder={tx('placeholders.imapPort')}
               value={imapPort}
               onChangeText={setImapPort}
               keyboardType="number-pad"

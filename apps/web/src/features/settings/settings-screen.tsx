@@ -7,21 +7,31 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@web/components/ui/tabs';
 import { useProfile } from '@web/features/account/api';
 import { AiForm } from '@web/features/settings/forms/ai-form';
+import { PasswordForm } from '@web/features/settings/forms/password-form';
 import { ProfileForm } from '@web/features/settings/forms/profile-form';
 import { ProvidersForm } from '@web/features/settings/forms/providers-form';
-import { ResumeForm } from '@web/features/settings/forms/resume-form';
+import { ResumesManager } from '@web/features/resumes/resumes-manager';
 import { SendingForm } from '@web/features/settings/forms/sending-form';
 import { SmtpForm } from '@web/features/settings/forms/smtp-form';
+import { Appearance } from '@web/features/settings/appearance';
+import { EmailFinders } from '@web/features/settings/email-finders';
+import { JobSources } from '@web/features/settings/job-sources';
 import { Suppressions } from '@web/features/settings/suppressions';
+import { SystemSection } from '@web/features/settings/system/system-section';
+import { tx } from '@web/i18n';
 
 const SECTIONS = [
-  { key: 'profile', label: 'Profile' },
-  { key: 'resume', label: 'Resume' },
-  { key: 'email', label: 'Email account' },
-  { key: 'sending', label: 'Sending rules' },
-  { key: 'ai', label: 'AI' },
-  { key: 'keys', label: 'API keys' },
-  { key: 'blocked', label: 'Do not email' },
+  { key: 'profile', labelKey: 'settings.sections.profile' },
+  { key: 'password', labelKey: 'changePassword.tab' },
+  { key: 'resume', labelKey: 'settings.sections.resume' },
+  { key: 'email', labelKey: 'settings.sections.email' },
+  { key: 'sending', labelKey: 'settings.sections.sending' },
+  { key: 'ai', labelKey: 'settings.sections.ai' },
+  { key: 'sources', labelKey: 'settings.sections.sources' },
+  { key: 'finders', labelKey: 'finders.title' },
+  { key: 'keys', labelKey: 'settings.sections.keys' },
+  { key: 'blocked', labelKey: 'settings.sections.blocked' },
+  { key: 'appearance', labelKey: 'settings.sections.appearance' },
 ] as const;
 
 export function SettingsScreen() {
@@ -32,47 +42,62 @@ export function SettingsScreen() {
   const { data: profile, isPending } = useProfile();
 
   return (
-    <Workspace title="Settings">
-      <Tabs
-        value={section}
-        onValueChange={v => router.replace(`${pathname}?section=${v}` as Route, { scroll: false })}
-        className="gap-6"
-      >
-        <TabsList variant="line" className="w-full justify-start overflow-x-auto border-b">
-          {SECTIONS.map(s => (
-            <TabsTrigger key={s.key} value={s.key} className="flex-none">
-              {s.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <div className="max-w-3xl">
-          <TabsContent value="profile">
-            {isPending ? (
-              <Skeleton className="h-96" />
-            ) : (
-              <ProfileForm key={profile ? 'saved' : 'new'} profile={profile} />
-            )}
-          </TabsContent>
-          <TabsContent value="resume">
-            <ResumeForm />
-          </TabsContent>
-          <TabsContent value="email">
-            <SmtpForm />
-          </TabsContent>
-          <TabsContent value="sending">
-            <SendingForm />
-          </TabsContent>
-          <TabsContent value="ai">
-            <AiForm />
-          </TabsContent>
-          <TabsContent value="keys">
-            <ProvidersForm />
-          </TabsContent>
-          <TabsContent value="blocked">
-            <Suppressions />
-          </TabsContent>
-        </div>
-      </Tabs>
+    <Workspace title={tx('settings.title')}>
+      <div className="flex flex-col gap-10">
+        <Tabs
+          value={section}
+          onValueChange={v => router.replace(`${pathname}?section=${v}` as Route, { scroll: false })}
+          className="gap-6"
+        >
+          <TabsList variant="line" className="w-full justify-start overflow-x-auto border-b">
+            {SECTIONS.map(s => (
+              <TabsTrigger key={s.key} value={s.key} className="flex-none">
+                {tx(s.labelKey)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <div className="max-w-3xl">
+            <TabsContent value="profile">
+              {isPending ? (
+                <Skeleton className="h-96" />
+              ) : (
+                <ProfileForm key={profile ? 'saved' : 'new'} profile={profile} />
+              )}
+            </TabsContent>
+            <TabsContent value="password">
+              <PasswordForm />
+            </TabsContent>
+            <TabsContent value="resume">
+              <ResumesManager />
+            </TabsContent>
+            <TabsContent value="email">
+              <SmtpForm />
+            </TabsContent>
+            <TabsContent value="sending">
+              <SendingForm />
+            </TabsContent>
+            <TabsContent value="ai">
+              <AiForm />
+            </TabsContent>
+            <TabsContent value="sources">
+              <JobSources />
+            </TabsContent>
+            <TabsContent value="finders">
+              <EmailFinders />
+            </TabsContent>
+            <TabsContent value="keys">
+              <ProvidersForm />
+            </TabsContent>
+            <TabsContent value="blocked">
+              <Suppressions />
+            </TabsContent>
+            <TabsContent value="appearance">
+              <Appearance />
+            </TabsContent>
+          </div>
+        </Tabs>
+        <SystemSection />
+      </div>
     </Workspace>
   );
 }

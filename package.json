@@ -11,7 +11,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "turbo run dev --filter=@jobbuddy/api --filter=@jobbuddy/web",
+    "dev": "turbo run dev --filter=@jobbuddy/api --filter=@jobbuddy/web --filter=@jobbuddy/scraper",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "lint": "eslint .",

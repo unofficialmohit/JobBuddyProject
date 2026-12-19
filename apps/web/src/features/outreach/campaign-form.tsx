@@ -11,12 +11,15 @@ import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { Switch } from '@web/components/ui/switch';
 import { useSettings } from '@web/features/account/api';
+import { useResumes } from '@web/features/resumes/api';
 import { useSaveCampaign, useTemplates } from '@web/features/outreach/api';
 import { fieldErrors } from '@web/lib/api';
+import { tx } from '@web/i18n';
 
 export function CampaignForm({ campaign, onSaved }: { campaign?: CampaignView; onSaved?: (c: CampaignView) => void }) {
   const { data: templates } = useTemplates();
   const { data: settings } = useSettings();
+  const { data: resumes } = useResumes();
   const save = useSaveCampaign();
   const initials = templates?.filter(t => t.kind === 'initial') ?? [];
   const followUps = templates?.filter(t => t.kind === 'follow_up') ?? [];
@@ -37,6 +40,8 @@ export function CampaignForm({ campaign, onSaved }: { campaign?: CampaignView; o
       : []);
   const editFollowUps = (change: (ids: string[]) => string[]) => setFollowUpIds(change(followUpIds));
   const [attachResume, setAttachResume] = useState(campaign?.attachResume ?? true);
+  // '' means no pick of its own: the campaign follows the default resume
+  const [resumeId, setResumeId] = useState(campaign?.resumeId ?? '');
   const [useAi, setUseAi] = useState(campaign?.useAi ?? aiOn);
   const errors = fieldErrors(save.error);
   const firstTemplate = templateId || initials[0]?.id || '';
@@ -48,6 +53,7 @@ export function CampaignForm({ campaign, onSaved }: { campaign?: CampaignView; o
       templateId: firstTemplate,
       followUpTemplateIds: followUpIds,
       attachResume,
+      resumeId: attachResume && resumeId && resumes?.some(r => r.id === resumeId) ? resumeId : null,
       useAi,
     };
     save.mutate(campaign ? { id: campaign.id, input } : { input }, { onSuccess: c => onSaved?.(c) });
@@ -55,10 +61,21 @@ export function CampaignForm({ campaign, onSaved }: { campaign?: CampaignView; o
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
-      <Field label="Name" htmlFor="campaign-name" error={errors.name} hint="For you only, e.g. “React Native, India”.">
-        <Input id="campaign-name" className="h-9" value={name} onChange={e => setName(e.target.value)} />
+      <Field
+        label={tx('outreach.form.name')}
+        htmlFor="campaign-name"
+        error={errors.name}
+        hint={tx('outreach.form.nameHint')}
+      >
+        <Input
+          placeholder={tx('placeholders.campaignName')}
+          id="campaign-name"
+          className="h-9"
+          value={name}
+          onChange={e => setName(e.target.value)}
+        />
       </Field>
-      <Field label="First email" htmlFor="campaign-template" error={errors.templateId}>
+      <Field label={tx('outreach.firstEmail')} htmlFor="campaign-template" error={errors.templateId}>
         <NativeSelect id="campaign-template" value={firstTemplate} onChange={e => setTemplateId(e.target.value)}>
           {initials.map(t => (
             <option key={t.id} value={t.id}>
@@ -68,28 +85,27 @@ export function CampaignForm({ campaign, onSaved }: { campaign?: CampaignView; o
         </NativeSelect>
       </Field>
       <Field
-        label="Follow-ups"
+        label={tx('outreach.form.followUps')}
         error={errors.followUpTemplateIds}
         hint={
           followUpIds.length > gaps ? (
             <>
-              Your sending rules have {gaps} follow-up {gaps === 1 ? 'gap' : 'gaps'}, so only the first {gaps} will be
-              sent.{' '}
+              {gaps === 1 ? tx('outreach.form.tooManyOne', { gaps }) : tx('outreach.form.tooManyMany', { gaps })}{' '}
               <Link className="underline" href="/settings?section=sending">
-                Change the sending rules
+                {tx('outreach.form.changeRules')}
               </Link>
             </>
           ) : (
-            'Sent in the same thread when there is no reply, after the gaps in your sending rules.'
+            tx('outreach.form.followUpsHint')
           )
         }
       >
         <ol className="flex flex-col gap-2">
           {followUpIds.map((id, i) => (
             <li key={i} className="flex items-center gap-2">
-              <span className="w-24 flex-none text-sm">Follow-up {i + 1}</span>
+              <span className="w-24 flex-none text-sm">{tx('outreach.followUpN', { n: i + 1 })}</span>
               <NativeSelect
-                aria-label={`Follow-up ${i + 1} template`}
+                aria-label={tx('outreach.form.followUpTemplate', { n: i + 1 })}
                 className="flex-1"
                 value={id}
                 onChange={e => editFollowUps(ids => ids.map((x, j) => (j === i ? e.target.value : x)))}
@@ -104,7 +120,7 @@ export function CampaignForm({ campaign, onSaved }: { campaign?: CampaignView; o
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Remove follow-up ${i + 1}`}
+                aria-label={tx('outreach.form.removeFollowUp', { n: i + 1 })}
                 onClick={() => editFollowUps(ids => ids.filter((_, j) => j !== i))}
               >
                 <X />
@@ -120,32 +136,67 @@ export function CampaignForm({ campaign, onSaved }: { campaign?: CampaignView; o
             className="self-start"
             onClick={() => editFollowUps(ids => [...ids, followUps[Math.min(ids.length, followUps.length - 1)]!.id])}
           >
-            <Plus /> Add a follow-up
+            <Plus /> {tx('outreach.form.addFollowUp')}
           </Button>
         ) : null}
       </Field>
       <label className="flex items-start gap-3">
         <Switch checked={attachResume} onCheckedChange={setAttachResume} className="mt-0.5" />
         <span>
-          <span className="block text-sm font-medium">Attach my resume</span>
-          <span className="block text-sm text-muted-foreground">To the first email only.</span>
+          <span className="block text-sm font-medium">{tx('outreach.form.attach')}</span>
+          <span className="block text-sm text-muted-foreground">{tx('outreach.form.attachHint')}</span>
         </span>
       </label>
+      {attachResume ? (
+        <Field
+          label={tx('resumes.pickerLabel')}
+          htmlFor="campaign-resume"
+          error={errors.resumeId}
+          hint={
+            resumes?.length ? (
+              tx('resumes.pickerHint')
+            ) : (
+              <>
+                {tx('resumes.pickerNone')}{' '}
+                <Link className="underline" href="/settings?section=resume">
+                  {tx('resumes.pickerManage')}
+                </Link>
+              </>
+            )
+          }
+        >
+          {resumes?.length ? (
+            <NativeSelect
+              id="campaign-resume"
+              value={resumeId || resumes.find(r => r.isDefault)?.id || ''}
+              onChange={e => setResumeId(e.target.value)}
+            >
+              {resumes.map(r => (
+                <option key={r.id} value={r.id}>
+                  {r.isDefault ? tx('resumes.pickerDefault', { name: r.name }) : r.name}
+                </option>
+              ))}
+            </NativeSelect>
+          ) : null}
+        </Field>
+      ) : null}
       <label className="flex items-start gap-3">
         <Switch checked={useAi && aiOn} onCheckedChange={setUseAi} disabled={!aiOn} className="mt-0.5" />
         <span>
-          <span className="block text-sm font-medium">Write each opener with AI</span>
+          <span className="block text-sm font-medium">{tx('outreach.form.useAi')}</span>
           <span className="block text-sm text-muted-foreground">
-            {aiOn
-              ? 'One or two sentences per job: one way you match the role and one proof point from your resume.'
-              : 'Turn on an AI provider in Settings to use this. Without it, openers come from your skills and the match.'}
+            {aiOn ? tx('outreach.form.aiOn') : tx('outreach.form.aiOff')}
           </span>
         </span>
       </label>
       <ErrorNote error={Object.keys(errors).length ? null : save.error} />
       <div className="flex justify-end border-t pt-4">
         <Button type="submit" disabled={save.isPending || !name.trim() || !firstTemplate}>
-          {save.isPending ? 'Saving…' : campaign ? 'Save campaign' : 'Create campaign'}
+          {save.isPending
+            ? tx('outreach.form.saving')
+            : campaign
+              ? tx('outreach.form.save')
+              : tx('outreach.form.create')}
         </Button>
       </div>
     </form>

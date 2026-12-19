@@ -3,17 +3,18 @@ import { Screen, Text } from '@mobile/components/ui';
 import { AiForm } from '@mobile/features/settings/forms/AiForm';
 import { ProfileForm } from '@mobile/features/settings/forms/ProfileForm';
 import { ProvidersForm } from '@mobile/features/settings/forms/ProvidersForm';
-import { ResumeForm } from '@mobile/features/settings/forms/ResumeForm';
+import { ResumesManager } from '@mobile/features/resumes/ResumesManager';
 import { SendingForm } from '@mobile/features/settings/forms/SendingForm';
 import { SmtpForm } from '@mobile/features/settings/forms/SmtpForm';
 import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { tx } from '@mobile/i18n';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing } from '@mobile/theme';
+import { leave } from '@mobile/navigation/actions';
 
 export function SettingsFormScreen({ navigation, route }: AppScreen<'SettingsForm'>) {
   const { form } = route.params;
-  const done = () => navigation.goBack();
+  const done = () => leave(navigation);
   return (
     <Screen preset="form" edges={['top', 'bottom']}>
       <BackBar title={tx(`setup.steps.${form}.title`)} onBack={navigation.goBack} />
@@ -22,7 +23,7 @@ export function SettingsFormScreen({ navigation, route }: AppScreen<'SettingsFor
       </Text>
       <View>
         {form === 'ai' ? <AiForm onDone={done} /> : null}
-        {form === 'resume' ? <ResumeForm onDone={done} /> : null}
+        {form === 'resume' ? <ResumesManager /> : null}
         {form === 'profile' ? <ProfileForm onDone={done} /> : null}
         {form === 'smtp' ? <SmtpForm onDone={done} /> : null}
         {form === 'sending' ? <SendingForm onDone={done} /> : null}

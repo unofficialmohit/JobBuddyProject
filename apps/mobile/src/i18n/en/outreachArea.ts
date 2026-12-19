@@ -41,7 +41,7 @@ export const outreachArea = {
     subject: 'Subject',
     message: 'Message',
     followUpSubject: 'Follow-ups reply in the same thread, so they keep this subject.',
-    optOut: 'Sent as plain text. This line is added at the end: “{{line}}”',
+    optOut: 'Sent as plain text, exactly as written.',
     save: 'Save changes',
     saving: 'Saving…',
     saved: 'Saved',

@@ -15,6 +15,7 @@ const DEFAULT_STATUS: Record<ErrorCode, number> = {
   IMPORT_FAILED: 422,
   AI_FAILED: 502,
   SETUP_REQUIRED: 409,
+  LOGS_DISABLED: 403,
   INTERNAL: 500,
 };
 

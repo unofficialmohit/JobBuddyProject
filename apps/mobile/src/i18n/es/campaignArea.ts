@@ -1,0 +1,33 @@
+export const campaignArea = {
+  addCampaign: {
+    add: 'Añadir a una campaña',
+    added: 'Añadido a la campaña «{{name}}»',
+    view: 'Ver campaña',
+    recipient: 'Para {{email}}',
+    title: 'Añadir a una campaña',
+    createTitle: 'Crea primero una campaña',
+    createBody: 'Una campaña reúne los empleos a los que escribes juntos. Crea una para continuar.',
+    pickCampaign: 'Campaña',
+    pickRecipient: 'Quién recibe el correo',
+    enterEmail: 'Escribir un correo',
+    confirm: 'Añadir empleo a la campaña',
+    adding: 'Añadiendo…',
+    done: 'Empleo añadido a la campaña',
+    notAdded: 'No se pudo añadir este empleo.',
+    skipped: 'No añadido',
+    warmUp: 'Calentar una cuenta nueva',
+    warmUpHint: 'Empieza con 5 correos al día y suma 3 cada día, hasta tu límite diario.',
+  },
+  campaignSend: {
+    button: 'Enviar campaña ({{drafts}})',
+    confirmTitle: '¿Enviar esta campaña?',
+    confirmBody:
+      'Se aprobarán {{drafts}}. Salen de uno en uno durante tu ventana de envío, desde tu propia cuenta de correo.',
+    send: 'Enviar',
+    queued: '{{n}} aprobados. Saldrán de uno en uno.',
+    hint: 'Se envían de uno en uno, repartidos en tu ventana de envío.',
+    none: 'No hay borradores por enviar.',
+    jobs: 'Empleos de esta campaña',
+    empty: 'Aún no hay empleos. Añádelos desde su página de detalle.',
+  },
+} as const;

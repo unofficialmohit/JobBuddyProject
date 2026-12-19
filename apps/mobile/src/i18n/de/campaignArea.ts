@@ -1,0 +1,33 @@
+export const campaignArea = {
+  addCampaign: {
+    add: 'Zur Kampagne hinzufügen',
+    added: 'Zur Kampagne „{{name}}“ hinzugefügt',
+    view: 'Kampagne ansehen',
+    recipient: 'An {{email}}',
+    title: 'Zur Kampagne hinzufügen',
+    createTitle: 'Erst eine Kampagne erstellen',
+    createBody: 'Eine Kampagne bündelt die Jobs, die du gemeinsam anschreibst. Erstelle eine, um fortzufahren.',
+    pickCampaign: 'Kampagne',
+    pickRecipient: 'Wer die E-Mail bekommt',
+    enterEmail: 'E-Mail-Adresse eingeben',
+    confirm: 'Job zur Kampagne hinzufügen',
+    adding: 'Wird hinzugefügt…',
+    done: 'Job zur Kampagne hinzugefügt',
+    notAdded: 'Dieser Job konnte nicht hinzugefügt werden.',
+    skipped: 'Nicht hinzugefügt',
+    warmUp: 'Neues Konto aufwärmen',
+    warmUpHint: 'Startet mit 5 E-Mails pro Tag und steigert um 3 pro Tag, bis zu deinem Tageslimit.',
+  },
+  campaignSend: {
+    button: 'Kampagne senden ({{drafts}})',
+    confirmTitle: 'Diese Kampagne senden?',
+    confirmBody:
+      '{{drafts}} werden freigegeben. Sie gehen nacheinander innerhalb deines Sendefensters von deinem eigenen E-Mail-Konto raus.',
+    send: 'Senden',
+    queued: '{{n}} freigegeben. Sie gehen nacheinander raus.',
+    hint: 'Einzeln nacheinander, verteilt über dein Sendefenster.',
+    none: 'Keine Entwürfe zum Senden.',
+    jobs: 'Jobs in dieser Kampagne',
+    empty: 'Noch keine Jobs. Füge sie auf ihrer Detailseite hinzu.',
+  },
+} as const;

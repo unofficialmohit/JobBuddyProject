@@ -1,14 +1,28 @@
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
+import { Send } from 'lucide-react-native';
 import { toast } from 'sonner-native';
-import { Button, EmptyState, ErrorNote, ListSkeleton, Screen, Section, Text } from '@mobile/components/ui';
+import {
+  Button,
+  EmptyState,
+  ErrorNote,
+  ListSkeleton,
+  Row,
+  Screen,
+  Section,
+  StatusText,
+  Text,
+} from '@mobile/components/ui';
 import { CampaignForm } from '@mobile/features/campaigns/CampaignForm';
 import { rate } from '@mobile/features/campaigns/rate';
-import { useCampaigns, useSaveCampaign, useSummary } from '@mobile/features/outreach/api';
+import { useApprove, useCampaigns, useEmails, useSaveCampaign, useSummary } from '@mobile/features/outreach/api';
+import { SetupHint } from '@mobile/features/outreach/review/SetupHint';
 import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { tx } from '@mobile/i18n';
-import { num } from '@mobile/lib/format';
+import { num, plural } from '@mobile/lib/format';
 import type { AppScreen } from '@mobile/navigation/types';
 import { radius, spacing, useTheme } from '@mobile/theme';
+import { goToTab } from '@mobile/navigation/actions';
+import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 
 export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
   const { colors } = useTheme();
@@ -16,6 +30,9 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
   const { data: campaigns, isPending } = useCampaigns();
   const { data: summary } = useSummary();
   const save = useSaveCampaign();
+  const approve = useApprove();
+  const emails = useEmails({ status: [], campaignId: id }, !!id);
+  const pull = usePullRefresh(emails.refetch);
   const campaign = id ? campaigns?.find(c => c.id === id) : undefined;
   const f = summary?.campaigns.find(c => c.id === id);
   const back = navigation.goBack;
@@ -55,6 +72,20 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
   }
 
   const paused = campaign.status === 'paused';
+  const jobEmails = emails.data?.pages.flatMap(p => p.emails).filter(m => m.step === 0) ?? [];
+  const waiting = campaign.threads.draft ?? 0;
+  const sendAll = () =>
+    Alert.alert(tx('campaignSend.confirmTitle'), tx('campaignSend.confirmBody', { drafts: plural(waiting, 'draft') }), [
+      { text: tx('common.cancel'), style: 'cancel' },
+      {
+        text: tx('campaignSend.send'),
+        onPress: () =>
+          approve.mutate(
+            { campaignId: campaign.id },
+            { onSuccess: r => toast.success(tx('campaignSend.queued', { n: r.approved })) },
+          ),
+      },
+    ]);
   const sent = f?.sent ?? 0;
   const facts: [string, string][] = [
     [tx('campaigns.toReview'), num(campaign.threads.draft ?? 0)],
@@ -65,14 +96,41 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
   ];
 
   return (
-    <Screen preset="form" edges={['top', 'bottom']}>
-      <BackBar title={campaign.name} subtitle={paused ? tx('campaign.pausedNote') : undefined} onBack={back} />
+    <Screen preset="form" edges={['top', 'bottom']} refreshing={pull.isRefreshing} onRefresh={pull.onRefresh}>
+      <BackBar
+        title={campaign.name}
+        subtitle={
+          [
+            paused ? tx('campaign.pausedNote') : null,
+            campaign.attachResume && campaign.resumeName
+              ? tx('resumes.onCampaign', { name: campaign.resumeName })
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' · ') || undefined
+        }
+        onBack={back}
+      />
+      <View style={styles.send}>
+        <Button
+          icon={Send}
+          label={tx('campaignSend.button', { drafts: plural(waiting, 'draft') })}
+          onPress={sendAll}
+          disabled={!waiting || paused}
+          busy={approve.isPending}
+          block
+        />
+        <Text variant="caption" color="textDim">
+          {waiting ? tx('campaignSend.hint') : tx('campaignSend.none')}
+        </Text>
+        <SetupHint error={approve.error} />
+      </View>
       <View style={styles.actions}>
         <View style={styles.flex}>
           <Button
             variant="outline"
             label={tx('campaign.reviewDrafts')}
-            onPress={() => navigation.navigate('Tabs', { screen: 'Review' })}
+            onPress={() => goToTab(navigation, 'Review')}
             block
           />
         </View>
@@ -92,6 +150,35 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
         </View>
       </View>
       <ErrorNote error={save.error} />
+      <Section title={tx('campaignSend.jobs')}>
+        {emails.isPending ? (
+          <ListSkeleton />
+        ) : emails.error ? (
+          <ErrorNote error={emails.error} />
+        ) : jobEmails.length ? (
+          <View style={styles.list}>
+            {jobEmails.map(m => (
+              <Row
+                key={m.id}
+                accessibilityLabel={m.job?.title ?? m.company}
+                onPress={() => navigation.navigate('EmailEdit', { id: m.id })}
+              >
+                <Text variant="bodyMedium" numberOfLines={1}>
+                  {m.job ? `${m.job.title} · ${m.company}` : m.company}
+                </Text>
+                <Text variant="small" color="textDim" numberOfLines={1}>
+                  {m.to}
+                </Text>
+                <StatusText status={m.status} />
+              </Row>
+            ))}
+          </View>
+        ) : (
+          <Text variant="small" color="textDim">
+            {tx('campaignSend.empty')}
+          </Text>
+        )}
+      </Section>
       <Section title={tx('campaign.results')}>
         <View style={[styles.facts, { borderColor: colors.border, backgroundColor: colors.card }]}>
           {facts.map(([label, value], i) => (
@@ -123,6 +210,8 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
 }
 
 const styles = StyleSheet.create({
+  send: { gap: spacing.xs, marginTop: spacing.sm, marginBottom: spacing.xs },
+  list: { gap: spacing.xs },
   actions: { flexDirection: 'row', gap: spacing.xs },
   flex: { flex: 1 },
   facts: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, overflow: 'hidden' },

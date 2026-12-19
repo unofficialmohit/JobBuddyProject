@@ -18,11 +18,13 @@ import {
   TextField,
   type Option,
 } from '@mobile/components/ui';
-import { useJobs, useLastRefresh, useRefreshJobs, type JobFilters } from '@mobile/features/jobs/api';
+import { useJobs, useJobsRefreshing, useLastRefresh, useRefreshJobs, type JobFilters } from '@mobile/features/jobs/api';
+import { useBackToExit } from '@mobile/hooks/useBackToExit';
 import { tx } from '@mobile/i18n';
 import { ago, num, plural, WORK_MODE_LABEL } from '@mobile/lib/format';
 import type { TabScreen } from '@mobile/navigation/types';
 import { radius, spacing, TOUCH, useTheme } from '@mobile/theme';
+import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 
 type View_ = 'open' | 'shortlisted' | 'dismissed';
 type BucketKey = (typeof MATCH_BUCKETS)[number] | 'all';
@@ -78,8 +80,12 @@ function JobRow({ job, onOpen }: { job: JobView; onOpen: () => void }) {
   );
 }
 
+/** Wait this long after the last keystroke before searching, so each letter doesn't start a new search. */
+const SEARCH_DEBOUNCE_MS = 2000;
+
 export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
   const { colors } = useTheme();
+  useBackToExit();
   const [bucket, setBucket] = useState<BucketKey>('qualified');
   const [view, setView] = useState<View_>('open');
   const [mode, setMode] = useState<WorkMode | ''>('');
@@ -87,9 +93,9 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
 
-  // typing searches after a short pause
+  // typing searches 2 s after the last keystroke; the keyboard search key searches at once
   useEffect(() => {
-    const t = setTimeout(() => setQ(search.trim()), 350);
+    const t = setTimeout(() => setQ(search.trim()), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [search]);
 
@@ -104,8 +110,10 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
     [bucket, view, mode, q, sort],
   );
   const jobs = useJobs(filters);
+  const pull = usePullRefresh(jobs.refetch);
   const last = useLastRefresh();
   const refresh = useRefreshJobs();
+  const refreshing = useJobsRefreshing();
 
   const list = useMemo(() => jobs.data?.pages.flatMap(p => p.jobs) ?? [], [jobs.data]);
   const total = jobs.data?.pages[0]?.total ?? 0;
@@ -115,7 +123,7 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
     () =>
       refresh.mutate(undefined, {
         onSuccess: r =>
-          toast.success(tx('jobList.fetched', { added: plural(r.added, tx('jobList.newJob')), scored: num(r.scored) })),
+          toast.success(tx('jobList.fetched', { added: plural(r.added, 'newJob'), scored: num(r.scored) })),
         onError: err => toast.error(err.message),
       }),
     [refresh],
@@ -181,16 +189,28 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
         <Text variant="caption" color="textDim">
           {jobs.isPending
             ? tx('common.loading')
-            : tx('jobList.showing', { shown: num(list.length), total: plural(total, tx('jobList.job')) })}
+            : tx('jobList.showing', { shown: num(list.length), total: plural(total, 'job') })}
         </Text>
         {last.data ? (
-          <Text variant="caption" color="textDim">
-            {tx('jobList.updated', {
-              when: ago(last.data.finishedAt),
-              added: plural(last.data.added, tx('jobList.newJob')),
-            })}
-            {failed ? tx('jobList.failedSources', { failed: plural(failed, tx('jobList.source')) }) : ''}
-          </Text>
+          <View style={styles.updatedRow}>
+            <Text variant="caption" color="textDim" style={styles.updatedText}>
+              {tx('jobList.updated', {
+                when: ago(last.data.finishedAt),
+                added: plural(last.data.added, 'newJob'),
+              })}
+            </Text>
+            {failed ? (
+              <Text
+                variant="caption"
+                color="stateBounced"
+                accessibilityRole="link"
+                onPress={() => navigation.navigate('JobSources')}
+                style={styles.link}
+              >
+                {tx('jobList.failedSources', { failed: plural(failed, 'source') })}
+              </Text>
+            ) : null}
+          </View>
         ) : null}
       </View>
     </View>
@@ -206,7 +226,7 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
       body={tx('jobList.emptyBody')}
       action={
         <View style={styles.actions}>
-          <Button label={tx('jobList.refreshNow')} onPress={runRefresh} busy={refresh.isPending} size="sm" />
+          <Button label={tx('jobList.refreshNow')} onPress={runRefresh} busy={refreshing} size="sm" />
           <Button label={tx('jobList.seeReview')} variant="outline" onPress={() => setBucket('review')} size="sm" />
         </View>
       }
@@ -227,9 +247,9 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
             <IconButton icon={Plus} label={tx('jobList.add')} onPress={() => navigation.navigate('ImportJob')} />
             <IconButton
               icon={RefreshCw}
-              label={refresh.isPending ? tx('jobList.fetching') : tx('jobList.fetch')}
+              label={refreshing ? tx('jobList.fetching') : tx('jobList.fetch')}
               onPress={runRefresh}
-              color={refresh.isPending ? colors.primary : undefined}
+              busy={refreshing}
             />
           </>
         }
@@ -266,8 +286,8 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
-            refreshing={jobs.isRefetching && !jobs.isFetchingNextPage}
-            onRefresh={() => void jobs.refetch()}
+            refreshing={pull.isRefreshing}
+            onRefresh={pull.onRefresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />
@@ -280,6 +300,9 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
 }
 
 const styles = StyleSheet.create({
+  updatedRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
+  updatedText: { flexShrink: 1 },
+  link: { textDecorationLine: 'underline', marginLeft: 'auto' },
   content: { paddingBottom: spacing.xxl },
   filters: { gap: spacing.sm, paddingBottom: spacing.sm },
   pair: { flexDirection: 'row', gap: spacing.sm },

@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { Db } from '@jobbuddy/db';
 import {
+  type JobSourcesInput,
+  FETCH_SOURCES,
+  type FetchSource,
+  type JobSourceStatus,
   MATCH_BUCKETS,
+  SCRAPER_SOURCES,
+  type ScraperSource,
   type AddBoardInput,
   type BoardView,
   type ImportJobInput,
@@ -21,14 +27,17 @@ import {
 import { AppError } from '@core/errors';
 import { fitPrompt, scoreFit } from '@core/modules/ai/fit';
 import { parseAtsUrl } from '@core/modules/jobs/ats-url';
+import { pickCareerTargets } from '@core/modules/jobs/career-pages';
 import { canonicalJobHash, dedupeBatch } from '@core/modules/jobs/dedupe';
+import { createScraperRun } from '@core/modules/jobs/sources/scraper';
+import type { ScraperClient } from '@core/modules/scraper/client';
 import type { Http } from '@core/modules/jobs/http';
 import { importJob, nameFromSlug } from '@core/modules/jobs/import';
 import { createJobsRepository, type JobRow, type ListedRow } from '@core/modules/jobs/repository';
 import { SEED_BOARDS } from '@core/modules/jobs/seed-boards';
 import { JOB_SOURCE_ADAPTERS } from '@core/modules/jobs/sources';
 import { ashby, greenhouse, lever, workday } from '@core/modules/jobs/sources/ats';
-import type { Board, NormalizedJob, SourceContext } from '@core/modules/jobs/types';
+import type { Board, BrowserBridge, NormalizedJob, SourceContext } from '@core/modules/jobs/types';
 import { canonicalSkills, isRelevant, scoreJob, type MatchResult } from '@core/modules/matching/score';
 import type { ResumeService } from '@core/modules/profile/resume';
 import type { createProfileService } from '@core/modules/profile/service';
@@ -39,8 +48,13 @@ const SCORE_BATCH = 200;
 
 type Deps = {
   http: Http;
+  scraper?: ScraperClient | null;
+  browser?: BrowserBridge;
   profile: ReturnType<typeof createProfileService>;
-  settings: Pick<ReturnType<typeof createSettingsService>, 'resolveProviderKeys' | 'getAiCredentials'>;
+  settings: Pick<
+    ReturnType<typeof createSettingsService>,
+    'resolveProviderKeys' | 'getAiCredentials' | 'disabledSources' | 'saveDisabledSources'
+  >;
   resume: Pick<ResumeService, 'file'>;
   log: (msg: string) => void;
   now?: () => Date;
@@ -75,6 +89,18 @@ const toView = ({ job, match }: ListedRow): JobView => ({
 
 const boardKey = (b: Pick<Board, 'type' | 'slug'>) => `${b.type}:${b.slug.toLowerCase()}`;
 
+/** How many past refreshes to look through for each source's latest outcome. */
+const RECENT_RUNS = 20;
+
+/** Why a source cannot run for this user. */
+function needsOf(source: JobSource, ctx: SourceContext): JobSourceStatus['needs'] {
+  if (source === 'linkedin' || source === 'naukri' || source === 'wellfound' || source === 'careers') return 'scraper';
+  if (source === 'greenhouse' || source === 'lever' || source === 'ashby' || source === 'workday') return 'boards';
+  if (source === 'adzuna' && ctx.keys.adzuna?.appId && ctx.keys.adzuna.appKey) return 'country';
+  return 'key';
+}
+
+const isFetchSource = (s: string): s is FetchSource => (FETCH_SOURCES as readonly string[]).includes(s);
 export function createJobsService(db: Db, deps: Deps) {
   const repo = createJobsRepository(db);
   const now = deps.now ?? (() => new Date());
@@ -114,8 +140,57 @@ export function createJobsService(db: Db, deps: Deps) {
     return results;
   }
 
-  async function runSources(ctx: SourceContext): Promise<{ jobs: NormalizedJob[]; stats: SourceRunStat[] }> {
-    const enabled = JOB_SOURCE_ADAPTERS.filter(a => a.enabled(ctx));
+  /** What every source needs to run for this user: their search, company boards and API keys. */
+  async function contextFor(userId: string, profile: Profile): Promise<SourceContext> {
+    const skills = canonicalSkills(profile.skills);
+    const keys: Record<string, Record<string, string>> = {};
+    for (const provider of ['adzuna', 'jooble', 'findwork'] as const) {
+      const k = await deps.settings.resolveProviderKeys(userId, provider);
+      if (k) keys[provider] = k;
+    }
+    // a small rotating slice of the shipped company list, on top of the boards and pages the user saved
+    const picked = pickCareerTargets({
+      known: await repo.companyKeys(),
+      country: profile.country,
+      cities: profile.cities,
+      day: Math.floor(now().getTime() / 86_400_000),
+    });
+    const boards = await allBoards();
+    const have = new Set(boards.map(boardKey));
+    for (const b of picked.boards) if (!have.has(boardKey(b))) boards.push({ ...b, seeded: false });
+    const careerPages = deps.scraper ? [...new Set([...(await repo.careerPages()), ...picked.pages])] : [];
+    return {
+      http: deps.http,
+      query: {
+        designations: profile.designations,
+        skills: profile.skills,
+        country: profile.country,
+        cities: profile.cities,
+        workModes: profile.workModes,
+      },
+      boards,
+      scraper: deps.scraper ?? null,
+      ...(deps.browser ? { browser: deps.browser } : {}),
+      careerPages,
+      relevant: title => isRelevant(title, profile, skills),
+      keys,
+      log: deps.log,
+    };
+  }
+
+  async function runSources(
+    ctx: SourceContext,
+    disabled: readonly string[],
+  ): Promise<{ jobs: NormalizedJob[]; stats: SourceRunStat[] }> {
+    const enabled = JOB_SOURCE_ADAPTERS.filter(a => !disabled.includes(a.name) && a.enabled(ctx));
+    if (ctx.scraper) {
+      const wanted = enabled
+        .map(a => a.name)
+        .filter((n): n is ScraperSource => SCRAPER_SOURCES.includes(n as ScraperSource))
+        // Naukri is read through the host's browser when there is one, so the worker skips it
+        .filter(n => !(n === 'naukri' && ctx.browser));
+      if (wanted.length) ctx = { ...ctx, scraperRun: createScraperRun(ctx.scraper, ctx, wanted) };
+    }
     const runs = await Promise.all(
       enabled.map(async adapter => {
         const started = Date.now();
@@ -151,28 +226,8 @@ export function createJobsService(db: Db, deps: Deps) {
         throw new AppError('BUSY', 'A refresh is already running');
       const startedAt = now();
       try {
-        const skills = canonicalSkills(profile.skills);
-        const keys: Record<string, Record<string, string>> = {};
-        for (const provider of ['adzuna', 'careerjet'] as const) {
-          const k = await deps.settings.resolveProviderKeys(userId, provider);
-          if (k) keys[provider] = k;
-        }
-        const ctx: SourceContext = {
-          http: deps.http,
-          query: {
-            designations: profile.designations,
-            skills: profile.skills,
-            country: profile.country,
-            cities: profile.cities,
-            workModes: profile.workModes,
-          },
-          boards: await allBoards(),
-          relevant: title => isRelevant(title, profile, skills),
-          keys,
-          log: deps.log,
-        };
-
-        const { jobs, stats } = await runSources(ctx);
+        const ctx = await contextFor(userId, profile);
+        const { jobs, stats } = await runSources(ctx, await deps.settings.disabledSources(userId));
         const batch = dedupeBatch(jobs);
         const kept = new Map<JobSource, number>();
         for (const j of batch.values()) kept.set(j.source, (kept.get(j.source) ?? 0) + 1);
@@ -197,6 +252,36 @@ export function createJobsService(db: Db, deps: Deps) {
       } finally {
         await repo.releaseLock(lock, holder);
       }
+    },
+
+    /** Every job source with its on/off state, whether it can run, and its latest outcome (to spot broken ones). */
+    async sources(userId: string): Promise<JobSourceStatus[]> {
+      const [ctx, disabled, runs] = await Promise.all([
+        contextFor(userId, await profileOf(userId)),
+        deps.settings.disabledSources(userId),
+        repo.recentRuns(userId, RECENT_RUNS),
+      ]);
+      return JOB_SOURCE_ADAPTERS.flatMap(adapter => {
+        const source = adapter.name;
+        if (!isFetchSource(source)) return [];
+        const ready = adapter.enabled(ctx);
+        let last: JobSourceStatus['last'] = null;
+        for (const run of runs) {
+          const stat = run.result.stats.find(s => s.source === source);
+          if (stat) {
+            last = { ...stat, at: run.at.toISOString() };
+            break;
+          }
+        }
+        return [
+          { source, enabled: !disabled.includes(source), ready, needs: ready ? null : needsOf(source, ctx), last },
+        ];
+      });
+    },
+
+    async setDisabledSources(userId: string, input: JobSourcesInput): Promise<JobSourceStatus[]> {
+      await deps.settings.saveDisabledSources(userId, input);
+      return this.sources(userId);
     },
 
     /** Re-scores everything this user has matched (after a profile change), then scores newly relevant jobs. */
@@ -288,6 +373,8 @@ export function createJobsService(db: Db, deps: Deps) {
         http: deps.http,
         query: { designations: [], skills: [], country: '', cities: [], workModes: [] },
         boards: [board],
+        scraper: null,
+        careerPages: [],
         relevant: () => false,
         keys: {},
         log: msg => errors.push(msg),

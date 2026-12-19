@@ -19,6 +19,7 @@ import { Input } from '@web/components/ui/input';
 import { Textarea } from '@web/components/ui/textarea';
 import { useImportJob } from '@web/features/jobs/api';
 import { fieldErrors } from '@web/lib/api';
+import { tx } from '@web/i18n';
 
 /** Add one job: a link to the posting, or its text when the page can't be read. */
 export function ImportJobDialog() {
@@ -42,7 +43,7 @@ export function ImportJobDialog() {
       },
       {
         onSuccess: job => {
-          toast.success(`Added ${job.title} at ${job.company}, scored ${job.match.score}`);
+          toast.success(tx('jobs.import.added', { title: job.title, company: job.company, score: job.match.score }));
           setOpen(false);
           setUrl('');
           setText('');
@@ -63,45 +64,61 @@ export function ImportJobDialog() {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline">Add a job</Button>
+        <Button variant="outline">{tx('jobs.import.add')}</Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-xl">
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
-            <DialogTitle>Add a job</DialogTitle>
-            <DialogDescription>
-              Paste the posting’s link. If the page can’t be read, paste the job text as well.
-            </DialogDescription>
+            <DialogTitle>{tx('jobs.import.add')}</DialogTitle>
+            <DialogDescription>{tx('jobs.import.help')}</DialogDescription>
           </DialogHeader>
-          <Field label="Link to the posting" htmlFor="import-url" error={errors.url}>
+          <Field label={tx('jobs.import.link')} htmlFor="import-url" error={errors.url}>
             <Input
               id="import-url"
               type="url"
               inputMode="url"
-              placeholder="https://"
+              placeholder={tx('placeholders.jobUrl')}
               className="h-9"
               value={url}
               onChange={e => setUrl(e.target.value)}
               autoFocus
             />
           </Field>
-          <Field label="Job text" htmlFor="import-text" optional error={errors.text}>
-            <Textarea id="import-text" rows={6} value={text} onChange={e => setText(e.target.value)} />
+          <Field label={tx('jobs.import.text')} htmlFor="import-text" optional error={errors.text}>
+            <Textarea
+              placeholder={tx('placeholders.jobText')}
+              id="import-text"
+              rows={6}
+              value={text}
+              onChange={e => setText(e.target.value)}
+            />
           </Field>
           {text.trim() && !url.trim() ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Company" htmlFor="import-company" optional>
-                <Input id="import-company" className="h-9" value={company} onChange={e => setCompany(e.target.value)} />
+              <Field label={tx('jobs.import.company')} htmlFor="import-company" optional>
+                <Input
+                  placeholder={tx('placeholders.company')}
+                  id="import-company"
+                  className="h-9"
+                  value={company}
+                  onChange={e => setCompany(e.target.value)}
+                />
               </Field>
-              <Field label="Job title" htmlFor="import-title" optional>
-                <Input id="import-title" className="h-9" value={title} onChange={e => setTitle(e.target.value)} />
+              <Field label={tx('jobs.import.jobTitle')} htmlFor="import-title" optional>
+                <Input
+                  placeholder={tx('placeholders.jobTitle')}
+                  id="import-title"
+                  className="h-9"
+                  value={title}
+                  onChange={e => setTitle(e.target.value)}
+                />
               </Field>
             </div>
           ) : null}
           <ErrorNote error={Object.keys(errors).length ? null : importJob.error} />
           <DialogFooter>
             <Button type="submit" disabled={importJob.isPending || (!url.trim() && !text.trim())}>
-              {importJob.isPending ? 'Reading the posting…' : 'Add job'}
+              {importJob.isPending ? tx('jobs.import.reading') : tx('jobs.import.submit')}
             </Button>
           </DialogFooter>
         </form>

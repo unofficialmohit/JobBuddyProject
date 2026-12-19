@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Search, UserPlus } from 'lucide-react-native';
 import { toast } from 'sonner-native';
-import { contactInputSchema } from '@jobbuddy/shared';
+import { type ContactView, contactInputSchema, splitCompanyInboxes } from '@jobbuddy/shared';
 import { Button, ErrorNote, Row, Section, Skeleton, Text, TextField } from '@mobile/components/ui';
 import { useAddContact } from '@mobile/features/contacts/api';
 import { useDiscoverContacts, useJobContacts } from '@mobile/features/jobs/api';
@@ -39,6 +39,7 @@ function AddContact({ company, onDone }: { company: string; onDone: () => void }
       <Text variant="subheading">{tx('jobDetail.contacts.addTitle')}</Text>
       <TextField
         label={tx('jobDetail.contacts.email')}
+        placeholder={tx('placeholders.email')}
         value={email}
         onChangeText={setEmail}
         keyboardType="email-address"
@@ -46,8 +47,22 @@ function AddContact({ company, onDone }: { company: string; onDone: () => void }
         autoCorrect={false}
         error={e.email}
       />
-      <TextField label={tx('jobDetail.contacts.name')} optional value={name} onChangeText={setName} error={e.name} />
-      <TextField label={tx('jobDetail.contacts.role')} optional value={role} onChangeText={setRole} error={e.role} />
+      <TextField
+        label={tx('jobDetail.contacts.name')}
+        placeholder={tx('placeholders.personName')}
+        optional
+        value={name}
+        onChangeText={setName}
+        error={e.name}
+      />
+      <TextField
+        label={tx('jobDetail.contacts.role')}
+        placeholder={tx('placeholders.personRole')}
+        optional
+        value={role}
+        onChangeText={setRole}
+        error={e.role}
+      />
       <ErrorNote error={Object.keys(e).length ? null : add.error} />
       <View style={styles.buttons}>
         <Button
@@ -61,19 +76,35 @@ function AddContact({ company, onDone }: { company: string; onDone: () => void }
   );
 }
 
+/** Shared mailboxes (hr@, careers@ … sales@, support@) the mail server confirmed or the company published. */
+function CompanyInboxes({ inboxes }: { inboxes: ContactView[] }) {
+  return (
+    <View style={styles.contact}>
+      <Text variant="small" color="textDim">
+        {tx('jobDetail.contacts.companyInboxes')}
+      </Text>
+      {inboxes.map(c => (
+        <Row key={c.id}>
+          <View style={styles.contact}>
+            <Text variant="bodyMedium" numberOfLines={1}>
+              {c.email}
+            </Text>
+            <Text variant="small" color="textDim">
+              {c.verified ? tx('jobDetail.contacts.verifiedInbox') : tx('jobDetail.contacts.seenOnSite')}
+            </Text>
+          </View>
+        </Row>
+      ))}
+    </View>
+  );
+}
+
 /** The company's hiring contacts, best first, with a button to look for more. */
-export function JobContacts({
-  jobId,
-  company,
-  onDraftTo,
-}: {
-  jobId: string;
-  company: string;
-  onDraftTo: (contactId: string) => void;
-}) {
+export function JobContacts({ jobId, company }: { jobId: string; company: string }) {
   const { data: contacts, isPending, error } = useJobContacts(jobId);
   const discover = useDiscoverContacts();
   const [adding, setAdding] = useState(false);
+  const { others, inboxes } = splitCompanyInboxes(contacts ?? []);
   const steps = discover.data?.steps.filter(s => s.status !== 'skipped') ?? [];
 
   return (
@@ -102,7 +133,7 @@ export function JobContacts({
         <ErrorNote error={error} />
       ) : contacts?.length ? (
         <View style={styles.list}>
-          {contacts.map(c => (
+          {others.map(c => (
             <Row key={c.id}>
               <View style={styles.contact}>
                 <Text variant="bodyMedium" numberOfLines={1}>
@@ -114,19 +145,10 @@ export function JobContacts({
                   {tx(`jobDetail.contacts.confidence.${c.confidence}`)}
                   {c.verified ? tx('jobDetail.contacts.verified') : ''} · {tx(`jobDetail.contacts.source.${c.source}`)}
                 </Text>
-                <View style={styles.draftBtn}>
-                  <Button
-                    label={tx('jobDetail.contacts.draftTo', {
-                      name: c.name?.split(' ')[0] ?? tx('jobDetail.contacts.draftToThis'),
-                    })}
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => onDraftTo(c.id)}
-                  />
-                </View>
               </View>
             </Row>
           ))}
+          {inboxes.length ? <CompanyInboxes inboxes={inboxes} /> : null}
         </View>
       ) : (
         <Text variant="small" color="textDim">
@@ -155,7 +177,7 @@ export function JobContacts({
           <Button
             label={tx('jobDetail.contacts.add')}
             icon={UserPlus}
-            variant="ghost"
+            variant={contacts?.length ? 'ghost' : 'outline'}
             size="sm"
             onPress={() => setAdding(true)}
           />
@@ -168,7 +190,6 @@ export function JobContacts({
 const styles = StyleSheet.create({
   list: { gap: spacing.xs },
   contact: { gap: 2 },
-  draftBtn: { alignItems: 'flex-start', marginTop: spacing.xxs },
   addRow: { alignItems: 'flex-start' },
   form: { gap: spacing.sm },
   buttons: { flexDirection: 'row', gap: spacing.xs },

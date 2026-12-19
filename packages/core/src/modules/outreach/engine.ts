@@ -1,5 +1,5 @@
 import type { Db } from '@jobbuddy/db';
-import { inSendingWindow, localTime, OPT_OUT_LINE } from '@jobbuddy/shared';
+import { inSendingWindow, localTime } from '@jobbuddy/shared';
 import type { InboxReader } from '@core/modules/outreach/inbox';
 import {
   classifySendError,
@@ -9,7 +9,7 @@ import {
   type OutgoingMail,
 } from '@core/modules/outreach/mailer';
 import { createOutreachRepository } from '@core/modules/outreach/repository';
-import { followUpAt, gapAfter } from '@core/modules/outreach/schedule';
+import { dailyCap, followUpAt, gapAfter } from '@core/modules/outreach/schedule';
 import { indexSent, isBounce, isOptOut, isRelevant, matchBounce, matchReply } from '@core/modules/outreach/tracking';
 import type { ResumeService } from '@core/modules/profile/resume';
 import type { createSettingsService } from '@core/modules/settings/service';
@@ -52,7 +52,8 @@ export function createOutreachEngine(db: Db, deps: Deps) {
     const at = now();
     const rules = await deps.settings.sendingRules(userId);
     if (!inSendingWindow(rules, at)) return 'idle';
-    if ((await repo.sentSince(userId, localTime(at, rules.timezone).midnightUtc)) >= rules.dailyLimit) return 'idle';
+    const cap = dailyCap(rules, await repo.firstSent(userId), at);
+    if ((await repo.sentSince(userId, localTime(at, rules.timezone).midnightUtc)) >= cap) return 'idle';
     const last = await repo.lastSent(userId);
     if (last && at.getTime() < last.sentAt.getTime() + gapAfter(last.id, rules)) return 'idle';
 
@@ -79,13 +80,15 @@ export function createOutreachEngine(db: Db, deps: Deps) {
     const attempts = email.attempts + 1;
 
     const campaign = await repo.campaign(userId, email.campaignId);
-    const resume = email.step === 0 && campaign?.attachResume ? await deps.resume.file(userId) : null;
+    const resume =
+      email.step === 0 && campaign?.attachResume ? await deps.resume.file(userId, campaign.resumeId) : null;
     const references = earlier.map(s => s.messageId!);
     const messageId = messageIdFor(email.id, creds.user);
     const mail: OutgoingMail = {
       to: email.toEmail,
       subject: email.subject,
-      text: `${email.body}\n\n${OPT_OUT_LINE}\n`,
+      // sent exactly as written: no automated footer, so it reads like a personal email
+      text: `${email.body}\n`,
       messageId,
       ...(references.length ? { inReplyTo: references[references.length - 1], references } : {}),
       ...(resume

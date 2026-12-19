@@ -81,7 +81,13 @@ function refreshSession(): Promise<Refresh> {
 /* ---------- requests ---------- */
 
 type Query = Record<string, string | number | boolean | string[] | null | undefined>;
-type Options = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; query?: Query };
+type Options = {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  query?: Query;
+  /** Overrides the default 30 s timeout (long jobs such as a full refresh). */
+  timeoutMs?: number;
+};
 
 function params(query?: Query) {
   if (!query) return undefined;
@@ -100,6 +106,7 @@ async function send<T>(path: string, options: Options, retried = false): Promise
     method: options.method ?? 'GET',
     data: options.body,
     params: params(options.query),
+    timeout: options.timeoutMs,
     headers: token ? { authorization: `Bearer ${token}` } : undefined,
   };
   try {

@@ -1,4 +1,5 @@
 import type { ApiErrorBody, ErrorCode } from '@jobbuddy/shared';
+import { tx } from '@web/i18n';
 
 /** An error from the API, with the stable code from @jobbuddy/shared and a message ready to show. */
 export class ApiError extends Error {
@@ -62,19 +63,14 @@ async function send(url: string, options: Options): Promise<Response> {
       body: hasBody ? JSON.stringify(options.body) : undefined,
     });
   } catch {
-    throw new ApiError(0, 'NETWORK', 'Could not reach JobBuddy. Check your connection and try again.');
+    throw new ApiError(0, 'NETWORK', tx('errors.offline'));
   }
 }
 
 async function toError(res: Response): Promise<ApiError> {
   const body = (await res.json().catch(() => null)) as Partial<ApiErrorBody> | null;
   const err = body?.error;
-  return new ApiError(
-    res.status,
-    err?.code ?? 'INTERNAL',
-    err?.message ?? 'Something went wrong. Try again.',
-    err?.details,
-  );
+  return new ApiError(res.status, err?.code ?? 'INTERNAL', err?.message ?? tx('errors.generic'), err?.details);
 }
 
 /** Call the API through this app's same-origin proxy. `path` is relative to /api/v1. */
@@ -84,7 +80,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   if (res.status === 401) {
     if (!(await refreshSession())) {
       toLogin();
-      throw new ApiError(401, 'UNAUTHORIZED', 'Please log in again.');
+      throw new ApiError(401, 'UNAUTHORIZED', tx('errors.loginAgain'));
     }
     res = await send(url, options);
   }

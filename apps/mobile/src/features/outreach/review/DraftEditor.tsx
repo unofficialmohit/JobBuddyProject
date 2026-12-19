@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Sparkles } from 'lucide-react-native';
 import { toast } from 'sonner-native';
-import { OPT_OUT_LINE, type EmailView } from '@jobbuddy/shared';
+import type { EmailView } from '@jobbuddy/shared';
 import { Button, ErrorNote, Text, TextField } from '@mobile/components/ui';
 import { useEditEmail, useRewriteEmail } from '@mobile/features/outreach/api';
 import { tx } from '@mobile/i18n';
@@ -43,6 +43,7 @@ export function DraftEditor({
     <View style={styles.col}>
       <TextField
         label={tx('emailEdit.subject')}
+        placeholder={tx('placeholders.subject')}
         value={subject}
         onChangeText={setSubject}
         editable={!isFollowUp}
@@ -50,10 +51,11 @@ export function DraftEditor({
       />
       <TextField
         label={tx('emailEdit.message')}
+        placeholder={tx('placeholders.message')}
         value={body}
         onChangeText={setBody}
         multiline
-        hint={tx('emailEdit.optOut', { line: OPT_OUT_LINE })}
+        hint={tx('emailEdit.optOut')}
         style={styles.body}
       />
       <View style={styles.actions}>

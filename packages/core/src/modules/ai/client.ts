@@ -101,6 +101,25 @@ async function call(http: Http, creds: AiCredentials, req: CompletionRequest): P
   return res.choices?.[0]?.message?.content ?? '';
 }
 
+/** Maps a failed AI call to an AI_FAILED error with a readable message. */
+export function aiError(err: unknown, creds: AiCredentials): AppError {
+  if (err instanceof AppError) return err;
+  if (err instanceof HttpError) {
+    const hint =
+      err.status === 401 || err.status === 403
+        ? 'The AI provider rejected the API key.'
+        : err.status === 404
+          ? `The AI provider does not know the model "${creds.model}".`
+          : err.status === 429
+            ? 'The AI provider is rate limiting this key. Try again later.'
+            : `The AI provider answered HTTP ${err.status}.`;
+    return new AppError('AI_FAILED', hint, undefined, { status: err.status });
+  }
+  return new AppError('AI_FAILED', 'Could not reach the AI provider.', undefined, {
+    reason: err instanceof Error ? err.message.slice(0, 200) : String(err),
+  });
+}
+
 /** Sends one prompt and returns the reply text. Errors come back as AI_FAILED with a readable message. */
 export async function complete(http: Http, creds: AiCredentials, req: CompletionRequest): Promise<string> {
   try {
@@ -108,20 +127,6 @@ export async function complete(http: Http, creds: AiCredentials, req: Completion
     if (!text) throw new AppError('AI_FAILED', 'The AI returned an empty answer.');
     return text;
   } catch (err) {
-    if (err instanceof AppError) throw err;
-    if (err instanceof HttpError) {
-      const hint =
-        err.status === 401 || err.status === 403
-          ? 'The AI provider rejected the API key.'
-          : err.status === 404
-            ? `The AI provider does not know the model "${creds.model}".`
-            : err.status === 429
-              ? 'The AI provider is rate limiting this key. Try again later.'
-              : `The AI provider answered HTTP ${err.status}.`;
-      throw new AppError('AI_FAILED', hint, undefined, { status: err.status });
-    }
-    throw new AppError('AI_FAILED', 'Could not reach the AI provider.', undefined, {
-      reason: err instanceof Error ? err.message.slice(0, 200) : String(err),
-    });
+    throw aiError(err, creds);
   }
 }

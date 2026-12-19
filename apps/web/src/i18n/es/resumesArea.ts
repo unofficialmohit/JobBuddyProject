@@ -1,0 +1,33 @@
+/** Several resumes: the list, the picker for a campaign. */
+export const resumesArea = {
+  resumes: {
+    title: 'Tus currículums',
+    intro:
+      'Añade un currículum para cada tipo de puesto. Cada campaña envía el que elijas; si no tiene uno, se usa el predeterminado.',
+    empty: 'Aún no hay currículums. Añade el primero abajo.',
+    addTitle: 'Añadir un currículum',
+    nameLabel: 'Nombre',
+    nameHint: 'Solo para ti, por ejemplo «Currículum frontend».',
+    namePlaceholder: 'Currículum frontend',
+    add: 'Añadir currículum',
+    adding: 'Añadiendo…',
+    added: 'Currículum añadido',
+    renamed: 'Currículum renombrado',
+    defaultSet: '{{name}} es ahora tu predeterminado',
+    deleted: 'Currículum eliminado',
+    defaultBadge: 'Predeterminado',
+    makeDefault: 'Hacer predeterminado',
+    rename: 'Renombrar',
+    preview: 'Vista previa',
+    delete: 'Eliminar',
+    deleteTitle: '¿Eliminar {{name}}?',
+    deleteBody: 'Las campañas que lo usan enviarán tu currículum predeterminado. No se puede deshacer.',
+    pickerLabel: 'Currículum',
+    pickerHint: 'Se adjunta al primer correo de esta campaña.',
+    pickerDefault: '{{name}} (predeterminado)',
+    pickerNone: 'Aún no has añadido ningún currículum.',
+    pickerManage: 'Añadir o gestionar currículums',
+    onCampaign: 'Currículum: {{name}}',
+    previewBody: '{{file}}\n{{size}} KB · añadido el {{date}}',
+  },
+};

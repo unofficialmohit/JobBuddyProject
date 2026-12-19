@@ -6,6 +6,14 @@ It runs as a **web app**, an **Android app**, and an **API**. The Android app ca
 
 > **Status:** early development. The backend (accounts, profile, settings, encrypted secrets, job discovery with matching, HR contact discovery, the email engine) the web app and the Android app (debug build, talking to the API on a laptop) are done. Next: the release app with the backend running on the phone. See [PLAN.md](PLAN.md) for the full roadmap.
 
+## Download
+
+<!-- android-download:start -->
+The Android app is published on the [releases page](https://github.com/unofficialmohit/JobBuddyProject/releases) once the first version is tagged.
+<!-- android-download:end -->
+
+The download is the app with its own built-in server: it works with the laptop off.
+
 ## Features
 
 **Available now (API and web app)**
@@ -13,7 +21,7 @@ It runs as a **web app**, an **Android app**, and an **API**. The Android app ca
 - Profile: designations, skills, cities, work mode (remote / hybrid / office), salary range, experience
 - Settings for an optional AI provider, SMTP / IMAP with an App Password, sending rules (daily limit, delay, time window, follow-ups), and API keys for email-finder and job-source services
 - Every secret (App Password, AI key, provider keys) is encrypted at rest with AES-256-GCM and never returned to clients
-- Job sources: company job boards (Greenhouse, Lever, Ashby, Workday), remote job boards and feeds, Hacker News "Who is hiring", and the Adzuna and Careerjet APIs when keys are set. Duplicates across sources are stored once. A refresh runs every 6 hours and on demand.
+- Job sources: company job boards (Greenhouse, Lever, Ashby, Workday), remote job boards and feeds, Hacker News "Who is hiring", and the Adzuna, Jooble and FindWork APIs when keys are set (Settings → API keys; Jooble: jooble.org/api/about, FindWork: findwork.dev/developers). With the optional scraper worker running, LinkedIn, Naukri, Wellfound and company career pages are read too, and the worker also scrapes company websites for HR emails as an extra contact-discovery step (merged with the built-in website step). Without the worker these sources show "Needs the scraper worker" and everything else works as before. Duplicates across sources are stored once: company names ignore Inc/Ltd/Pvt/GmbH/LLC and punctuation, titles ignore case and punctuation (seniority stays), a remote or place-less copy matches the same role in a city, and a job already stored from one board is not stored again when another lists it (its missing salary, text and date are filled in). A refresh runs every 6 hours and on demand.
 - Add any company's careers page on a supported job board, or paste a job link or the job text
 - Matching: an explainable 0–100 score per job (skills, title, experience, location and remote eligibility, salary, freshness) with a reason for every point, sorted into Qualified, Review and Rejected
 - Shortlist, dismiss and undo
@@ -110,6 +118,15 @@ Open http://localhost:3000, create an account and follow the setup steps.
 
 The web app finds the API through `API_URL` (default `http://localhost:4000`). To change it, copy `apps/web/.env.example` to `apps/web/.env.local`. The browser never talks to the API directly: the web app's own server routes keep the tokens in httpOnly cookies and forward each call.
 
+### Running the scraper (optional)
+
+The scraper is a small Python worker in `apps/scraper` that reads LinkedIn, Naukri, Wellfound and company career pages, and scrapes company sites for HR emails. The TypeScript API stays the only backend: it calls the worker, merges the results with its own, and works unchanged when the worker is off.
+
+- Prerequisites: Python 3.10+ and `pip install -r apps/scraper/requirements.txt`.
+- Development: set `SCRAPER_URL=http://127.0.0.1:4100` in `apps/api/.env` (see `.env.example`) and run `yarn dev`; it starts the API, the web app and the worker. If Python is not installed the worker prints a notice and the rest keeps running.
+- Worker tests (offline): `yarn workspace @jobbuddy/scraper test:py`. They are not part of `yarn test`, so machines without Python are not affected.
+- Hosted API: run the worker on the same host (it listens on `127.0.0.1`, port `SCRAPER_PORT`, default 4100), then set `SCRAPER_URL` and the same `SCRAPER_TOKEN` for both the API and the worker. Do not expose the worker publicly.
+
 ### Use a hosted database (Supabase)
 
 1. Create `apps/api/.env.production` from the example and set `DATABASE_URL` to the **Session pooler** connection string from Supabase (Project → Connect). URL-encode special characters in the password (`@` → `%40`).
@@ -132,7 +149,11 @@ yarn db:migrate:prod
 | `JOBS_SCHEDULER` | no | `on` (default) refreshes jobs every 6 hours for every user with a profile; `off` disables it |
 | `OUTREACH_SCHEDULER` | no | `on` (default) sends approved emails every 30 seconds and checks inboxes every 10 minutes; `off` disables both |
 | `HUNTER_API_KEY`, `TOMBA_API_KEY`, `TOMBA_SECRET`, `APOLLO_API_KEY`, `GETPROSPECT_API_KEY`, `SNOV_CLIENT_ID`, `SNOV_CLIENT_SECRET` | no | Email-finder services. A key a user saves in Settings overrides the server's key. |
-| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `CAREERJET_API_KEY`, `CAREERJET_REFERER` | no | Job-source APIs. `CAREERJET_REFERER` is the trusted origin registered with Careerjet; its key only works from there. |
+| `SEARXNG_URL` | no | Optional SearXNG instance (with the `json` format enabled) the scraper worker uses for web email search and company website lookup. Unset: DuckDuckGo's HTML search. |
+| `GITHUB_TOKEN` | no | Optional GitHub token (no scopes). The scraper worker uses it for public commit-email and org-member lookups that teach it a company's address format; without it the lower anonymous limit applies. |
+| `SCRAPER_URL`, `SCRAPER_TOKEN` | no | Optional Python scraper worker, e.g. `http://127.0.0.1:4100`. The token, if set, must match the worker's `SCRAPER_TOKEN`. Unset: the scraper sources and the contact step are skipped. |
+| `SYSTEM_LOGS` | no | `on` (default) or `off`. Settings → System shows the server's and the worker's logs since start (secrets removed). Logs are not per user: set `off` on a shared hosted server; the logs endpoint then answers 403. |
+| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `JOOBLE_API_KEY`, `FINDWORK_API_KEY` | no | Job-source APIs. |
 
 The web app has one variable, in `apps/web/.env.local`:
 
@@ -208,7 +229,7 @@ To run the API tests against a real Postgres database, set `TEST_DATABASE_URL`. 
 - Request and response types come from `packages/shared`; don't hand-copy types.
 - A pre-commit hook lints and formats staged files.
 
-## Android app modes (planned)
+## Android app modes
 
 The mobile app is built in one of two modes, chosen at build time from `LOCAL_API_URL` and `LIVE_API_URL`:
 
@@ -216,6 +237,16 @@ The mobile app is built in one of two modes, chosen at build time from `LOCAL_AP
 |---|---|---|
 | **local** | Runs inside the app (embedded Node.js) at `127.0.0.1` | Supabase in release builds, on-device PGlite in debug builds |
 | **live** | A hosted API at `LIVE_API_URL`; no Node.js in the app | Whatever the hosted API uses |
+
+### Releasing the Android app
+
+Push a version tag and GitHub Actions builds the app with the built-in server, publishes it on the releases page and updates the download link above:
+
+```sh
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+The build reads the app's settings from the `MOBILE_ENV` repository secret (the contents of `apps/mobile/.env`).
 
 ## License
 

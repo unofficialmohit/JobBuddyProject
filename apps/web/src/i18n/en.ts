@@ -1,0 +1,26 @@
+import { accountArea } from '@web/i18n/en/accountArea';
+import { base } from '@web/i18n/en/base';
+import { contactsArea } from '@web/i18n/en/contactsArea';
+import { findersArea } from '@web/i18n/en/finders';
+import { jobsArea } from '@web/i18n/en/jobsArea';
+import { manageArea } from '@web/i18n/en/manageArea';
+import { outreachArea } from '@web/i18n/en/outreachArea';
+import { placeholdersArea } from '@web/i18n/en/placeholders';
+import { setupArea } from '@web/i18n/en/setupArea';
+import { resumesArea } from '@web/i18n/en/resumesArea';
+import { systemArea } from '@web/i18n/en/systemArea';
+
+/** English strings. Each screen area keeps its own namespace in i18n/en/. */
+export const en = {
+  ...base,
+  ...jobsArea,
+  ...contactsArea,
+  ...outreachArea,
+  ...manageArea,
+  ...systemArea,
+  ...accountArea,
+  ...placeholdersArea,
+  ...findersArea,
+  ...resumesArea,
+  ...setupArea,
+};

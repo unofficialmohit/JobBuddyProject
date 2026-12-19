@@ -57,6 +57,7 @@ function Inner({
           />
           <TextField
             label={tx('ai.model')}
+            placeholder={tx('placeholders.aiModel')}
             value={model}
             onChangeText={setModel}
             autoCapitalize="none"
@@ -66,6 +67,7 @@ function Inner({
           />
           <TextField
             label={tx('ai.apiKey')}
+            placeholder={tx('placeholders.apiKey')}
             value={apiKey}
             onChangeText={setApiKey}
             secret

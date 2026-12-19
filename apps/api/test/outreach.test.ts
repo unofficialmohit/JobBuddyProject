@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CoreDeps } from '@jobbuddy/core';
 import {
-  OPT_OUT_LINE,
   type CampaignView,
   type DraftResult,
   type EmailDetail,
@@ -186,6 +185,27 @@ describe.skipIf(onRealDb)('cold email: draft, review, send, track', () => {
       .set(auth(u.access))
       .send({ items: [{ jobId: jobs.beta }] });
     expect((again.body.result as DraftResult).created).toHaveLength(0);
+
+    // a job belongs to one campaign: the job page can show which, and another campaign refuses it
+    const member = await t.http.get(`/api/v1/jobs/${jobs.beta}/campaign`).set(auth(u.access));
+    expect(member.body.campaign).toMatchObject({
+      campaignId: campaign.id,
+      toEmail: 'raj@betalabs.io',
+      status: 'draft',
+    });
+    const none = await t.http.get(`/api/v1/jobs/${jobs.delta}/campaign`).set(auth(u.access));
+    expect(none.body.campaign).toBeNull();
+    const other = await t.http
+      .post('/api/v1/campaigns')
+      .set(auth(u.access))
+      .send({ name: 'Second', templateId: campaign.templateId });
+    const moved = await t.http
+      .post(`/api/v1/campaigns/${other.body.campaign.id}/drafts`)
+      .set(auth(u.access))
+      .send({ items: [{ jobId: jobs.beta }] });
+    expect((moved.body.result as DraftResult).skipped).toEqual([
+      { jobId: jobs.beta, reason: `This job is already in the campaign "${campaign.name}".` },
+    ]);
   });
 
   it('edits a draft; approval needs an email account', async () => {
@@ -195,7 +215,6 @@ describe.skipIf(onRealDb)('cold email: draft, review, send, track', () => {
       .set(auth(u.access))
       .send({ subject: 'React Native role at Acme' });
     expect((edited.body.email as EmailDetail).subject).toBe('React Native role at Acme');
-    expect((edited.body.email as EmailDetail).footer).toBe(OPT_OUT_LINE);
 
     const noSmtp = await t.http.post('/api/v1/emails/approve').set(auth(u.access)).send({ campaignId: campaign.id });
     expect(noSmtp.status).toBe(409);
@@ -217,7 +236,7 @@ describe.skipIf(onRealDb)('cold email: draft, review, send, track', () => {
     expect(await emails('status=queued')).toHaveLength(9);
   });
 
-  it('sends one email at a time, spaced out, with the resume and the opt-out line', async () => {
+  it('sends one email at a time, spaced out, with the resume and no automated footer', async () => {
     await t.core.engine.sendTick();
     expect(sent).toHaveLength(1);
     await t.core.engine.sendTick();
@@ -231,7 +250,8 @@ describe.skipIf(onRealDb)('cold email: draft, review, send, track', () => {
 
     const first = sent.find(m => m.to === 'nina@acme.dev')!;
     expect(first.subject).toBe('React Native role at Acme');
-    expect(first.text.trimEnd().endsWith(OPT_OUT_LINE)).toBe(true);
+    // no automated footer: the email ends with what the user wrote
+    expect(first.text).not.toMatch(/reply "no"|not relevant/i);
     expect(first.messageId).toMatch(/^<[0-9a-f-]+@gmail\.com>$/);
     expect(first.attachment?.fileName).toBe('Asha Rao CV.pdf');
     expect(first.inReplyTo).toBeUndefined();
@@ -241,8 +261,13 @@ describe.skipIf(onRealDb)('cold email: draft, review, send, track', () => {
     expect(new Date(ninaFollow!.scheduledAt!).getTime() - new Date(ninaFirst!.sentAt!).getTime()).toBe(3 * 86_400_000);
 
     const summary = await t.http.get('/api/v1/dashboard/summary').set(auth(u.access));
-    expect(summary.body.summary.today).toMatchObject({ sent: 3, limit: 20, remaining: 17 });
-    expect(summary.body.summary.campaigns[0]).toMatchObject({ drafted: 3, sent: 3, replied: 0 });
+    // today's limit follows the warm-up ramp: 5 on the first sending day, not the full dailyLimit of 20
+    expect(summary.body.summary.today).toMatchObject({ sent: 3, limit: 5, remaining: 2 });
+    expect((summary.body.summary.campaigns as { id: string }[]).find(c => c.id === campaign.id)).toMatchObject({
+      drafted: 3,
+      sent: 3,
+      replied: 0,
+    });
 
     // nothing goes out after the window closes, even when due
     clock = new Date('2026-12-21T12:00:00Z'); // 17:30 in India
@@ -321,7 +346,12 @@ describe.skipIf(onRealDb)('cold email: draft, review, send, track', () => {
 
     const summary = await t.http.get('/api/v1/dashboard/summary').set(auth(u.access));
     expect(summary.body.summary.today).toMatchObject({ sent: 1, replies: 1 });
-    expect(summary.body.summary.campaigns[0]).toMatchObject({ drafted: 3, sent: 3, replied: 2, bounced: 1 });
+    expect((summary.body.summary.campaigns as { id: string }[]).find(c => c.id === campaign.id)).toMatchObject({
+      drafted: 3,
+      sent: 3,
+      replied: 2,
+      bounced: 1,
+    });
   });
 
   it('AI: fit score, an AI opener on a draft, and retries then a bounce from the mail server', async () => {

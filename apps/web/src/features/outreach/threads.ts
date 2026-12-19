@@ -1,4 +1,5 @@
 import type { EmailStatus, EmailView } from '@jobbuddy/shared';
+import { tx } from '@web/i18n';
 
 export type Thread = { id: string; first: EmailView; steps: EmailView[] };
 
@@ -32,4 +33,5 @@ export function threadStatus(t: Thread): EmailStatus {
 /** The next step waiting to go out, if any. */
 export const nextDue = (t: Thread) => t.steps.find(s => s.status === 'queued' && s.scheduledAt);
 
-export const stepName = (step: number) => (step === 0 ? 'First email' : `Follow-up ${step}`);
+export const stepName = (step: number) =>
+  step === 0 ? tx('outreach.firstEmail') : tx('outreach.followUpN', { n: step });

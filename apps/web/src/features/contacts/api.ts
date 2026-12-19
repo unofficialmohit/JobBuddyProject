@@ -1,7 +1,14 @@
 'use client';
 
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { ContactImportResult, ContactInput, ContactListResponse, ContactView } from '@jobbuddy/shared';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  ContactImportResult,
+  ContactInput,
+  ContactListResponse,
+  ContactView,
+  EmailFinderStatus,
+  EmailFindersInput,
+} from '@jobbuddy/shared';
 import { api } from '@web/lib/api';
 import { qk } from '@web/lib/query-keys';
 
@@ -39,3 +46,29 @@ export const useImportContacts = () =>
 
 export const useDeleteContact = () =>
   useContactMutation((id: string) => api<void>(`/contacts/${id}`, { method: 'DELETE' }));
+
+/** Each email finder: on/off and whether it can run. */
+export const useEmailFinders = () =>
+  useQuery({
+    queryKey: qk.emailFinders,
+    queryFn: async () => (await api<{ finders: EmailFinderStatus[] }>('/contacts/finders')).finders,
+  });
+
+/** Saves the finders that are off; the screen updates at once and rolls back if the save fails. */
+export function useSetDisabledFinders() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: EmailFindersInput) =>
+      (await api<{ finders: EmailFinderStatus[] }>('/contacts/finders', { method: 'PUT', body: input })).finders,
+    onMutate: async input => {
+      await client.cancelQueries({ queryKey: qk.emailFinders });
+      const previous = client.getQueryData<EmailFinderStatus[]>(qk.emailFinders);
+      client.setQueryData<EmailFinderStatus[]>(qk.emailFinders, list =>
+        list?.map(f => ({ ...f, enabled: !input.disabled.includes(f.finder) })),
+      );
+      return { previous };
+    },
+    onError: (_e, _input, ctx) => client.setQueryData(qk.emailFinders, ctx?.previous),
+    onSuccess: finders => client.setQueryData(qk.emailFinders, finders),
+  });
+}

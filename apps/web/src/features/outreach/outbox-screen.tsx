@@ -16,16 +16,17 @@ import { useEmails } from '@web/features/outreach/api';
 import { ThreadSheet } from '@web/features/outreach/thread-sheet';
 import { groupThreads, nextDue, threadStatus, type Thread } from '@web/features/outreach/threads';
 import { dayTime, num, plural } from '@web/lib/format';
+import { tx } from '@web/i18n';
 
 const SENT_STATUSES: EmailStatus[] = ['queued', 'sending', 'sent', 'replied', 'bounced', 'failed', 'cancelled'];
 
-const VIEWS: { key: string; label: string; match: (s: EmailStatus) => boolean }[] = [
-  { key: 'all', label: 'All', match: () => true },
-  { key: 'waiting', label: 'Waiting to send', match: s => s === 'queued' || s === 'sending' },
-  { key: 'sent', label: 'Sent', match: s => s === 'sent' },
-  { key: 'replied', label: 'Replied', match: s => s === 'replied' },
-  { key: 'problems', label: 'Bounced or failed', match: s => s === 'bounced' || s === 'failed' },
-  { key: 'cancelled', label: 'Cancelled', match: s => s === 'cancelled' },
+const VIEWS: { key: string; labelKey: string; match: (s: EmailStatus) => boolean }[] = [
+  { key: 'all', labelKey: 'outreach.outbox.views.all', match: () => true },
+  { key: 'waiting', labelKey: 'outreach.outbox.views.waiting', match: s => s === 'queued' || s === 'sending' },
+  { key: 'sent', labelKey: 'outreach.outbox.views.sent', match: s => s === 'sent' },
+  { key: 'replied', labelKey: 'outreach.outbox.views.replied', match: s => s === 'replied' },
+  { key: 'problems', labelKey: 'outreach.outbox.views.problems', match: s => s === 'bounced' || s === 'failed' },
+  { key: 'cancelled', labelKey: 'outreach.outbox.views.cancelled', match: s => s === 'cancelled' },
 ];
 
 /** When the next email goes out: its due time moved into the sending window (the cap and gaps can add more). */
@@ -34,12 +35,14 @@ function when(t: Thread, rules: SendingRules | undefined, now: number): string {
   if (due?.scheduledAt) {
     const from = new Date(Math.max(new Date(due.scheduledAt).getTime(), now));
     const at = rules ? nextSendingTime(rules, from) : from;
-    const what = due.step === 0 ? 'Sends' : 'Follow-up';
-    if (!at) return `${what} when your sending days allow`;
-    return at.getTime() <= now ? `${what} now` : `${what} ${dayTime(at.toISOString())}`;
+    const first = due.step === 0;
+    if (!at) return first ? tx('outreach.outbox.sendsWhenAllowed') : tx('outreach.outbox.followUpWhenAllowed');
+    if (at.getTime() <= now) return first ? tx('outreach.outbox.sendsNow') : tx('outreach.outbox.followUpNow');
+    const time = dayTime(at.toISOString());
+    return first ? tx('outreach.outbox.sendsAt', { when: time }) : tx('outreach.outbox.followUpAt', { when: time });
   }
   const lastSent = [...t.steps].reverse().find(s => s.sentAt);
-  return lastSent ? `Sent ${dayTime(lastSent.sentAt)}` : '';
+  return lastSent ? tx('outreach.outbox.sentAt', { when: dayTime(lastSent.sentAt) }) : '';
 }
 
 export function OutboxScreen() {
@@ -71,21 +74,21 @@ export function OutboxScreen() {
 
   return (
     <Workspace
-      title="Outbox"
-      description="Every approved email and its follow-ups. Replies and bounces are read from your inbox every 10 minutes."
+      title={tx('outreach.outbox.title')}
+      description={tx('outreach.outbox.description')}
       scope={
         emails.data ? (
           <>
             <span>
               {plural(shown.length, 'thread')}
-              {view.key !== 'all' ? ` of ${num(all.length)}` : ''}
+              {view.key !== 'all' ? ` ${tx('outreach.outbox.ofAll', { n: num(all.length) })}` : ''}
             </span>
-            {emails.hasNextPage ? <span>Older threads not loaded yet</span> : null}
+            {emails.hasNextPage ? <span>{tx('outreach.outbox.older')}</span> : null}
           </>
         ) : null
       }
     >
-      <div role="group" aria-label="Show" className="mb-4 flex flex-wrap gap-1.5">
+      <div role="group" aria-label={tx('outreach.outbox.show')} className="mb-4 flex flex-wrap gap-1.5">
         {VIEWS.map(v => (
           <button
             key={v.key}
@@ -94,7 +97,7 @@ export function OutboxScreen() {
             onClick={() => go({ view: v.key === 'all' ? null : v.key, thread: null })}
             className="tabular rounded-md border px-3 py-1 text-sm text-muted-foreground aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
           >
-            {v.label} <span className="opacity-80">{counts[v.key] ?? 0}</span>
+            {tx(v.labelKey)} <span className="opacity-80">{counts[v.key] ?? 0}</span>
           </button>
         ))}
       </div>
@@ -105,17 +108,17 @@ export function OutboxScreen() {
         <ErrorNote error={emails.error} />
       ) : !all.length ? (
         <EmptyState
-          title="Nothing approved yet"
+          title={tx('outreach.outbox.none')}
           action={
             <Button asChild>
-              <Link href="/review">Go to Review</Link>
+              <Link href="/review">{tx('outreach.outbox.goReview')}</Link>
             </Button>
           }
         >
-          Approved emails appear here, with each follow-up on the same line.
+          {tx('outreach.outbox.noneHelp')}
         </EmptyState>
       ) : !shown.length ? (
-        <EmptyState title={`No threads are ${view.label.toLowerCase()}`} />
+        <EmptyState title={tx('outreach.outbox.noneInView', { view: tx(view.labelKey).toLowerCase() })} />
       ) : (
         <>
           {/* phones: one stacked row per thread, so status and timing stay in view */}
@@ -145,23 +148,23 @@ export function OutboxScreen() {
           </ul>
           <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
             <table className="w-full min-w-[48rem] text-sm">
-              <caption className="sr-only">Email threads</caption>
+              <caption className="sr-only">{tx('outreach.outbox.caption')}</caption>
               <thead className="text-left text-muted-foreground">
                 <tr className="border-b">
                   <th scope="col" className="sticky left-0 bg-card px-4 py-2.5 font-medium">
-                    Company
+                    {tx('outreach.outbox.colCompany')}
                   </th>
                   <th scope="col" className="px-4 py-2.5 font-medium">
-                    To
+                    {tx('outreach.outbox.colTo')}
                   </th>
                   <th scope="col" className="px-4 py-2.5 font-medium">
-                    Thread
+                    {tx('outreach.outbox.colThread')}
                   </th>
                   <th scope="col" className="px-4 py-2.5 font-medium">
-                    Status
+                    {tx('outreach.outbox.colStatus')}
                   </th>
                   <th scope="col" className="px-4 py-2.5 font-medium">
-                    When
+                    {tx('outreach.outbox.colWhen')}
                   </th>
                 </tr>
               </thead>
@@ -200,7 +203,7 @@ export function OutboxScreen() {
           onClick={() => void emails.fetchNextPage()}
           disabled={emails.isFetchingNextPage}
         >
-          {emails.isFetchingNextPage ? 'Loading…' : 'Load older threads'}
+          {emails.isFetchingNextPage ? tx('outreach.outbox.loading') : tx('outreach.outbox.loadOlder')}
         </Button>
       ) : null}
 

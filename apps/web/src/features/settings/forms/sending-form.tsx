@@ -20,8 +20,9 @@ import { Switch } from '@web/components/ui/switch';
 import { useSaveSending, useSettings } from '@web/features/account/api';
 import { FormActions, FormSkeleton, type FormProps } from '@web/features/settings/forms/form-actions';
 import { fieldErrors } from '@web/lib/api';
+import { tx } from '@web/i18n';
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
 /** The form edits follow-up gaps as rows ({ days }), which useFieldArray needs; the API takes plain numbers. */
 type FormValues = Omit<SendingRules, 'followUps'> & { followUps: { days: number }[] };
@@ -39,7 +40,11 @@ function timezones(): string[] {
   }
 }
 
-function SendingFormInner({ onDone, submitLabel = 'Save', settings }: FormProps & { settings: SettingsView }) {
+function SendingFormInner({
+  onDone,
+  submitLabel = tx('common.save'),
+  settings,
+}: FormProps & { settings: SettingsView }) {
   const save = useSaveSending();
   const rules: SendingRules = settings.sending;
   // browsers name some zones differently (Asia/Kolkata vs Asia/Calcutta): keep the saved one selectable
@@ -71,7 +76,7 @@ function SendingFormInner({ onDone, submitLabel = 'Save', settings }: FormProps 
     }
     save.mutate(checked.data, {
       onSuccess: () => {
-        toast.success('Sending rules saved');
+        toast.success(tx('settings.sending.saved'));
         onDone?.();
       },
     });
@@ -81,12 +86,13 @@ function SendingFormInner({ onDone, submitLabel = 'Save', settings }: FormProps 
     <form onSubmit={e => void onSubmit(e)} className="flex flex-col gap-6" noValidate>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field
-          label="Emails a day"
+          label={tx('settings.sending.daily')}
           htmlFor="daily"
           error={errors.dailyLimit?.message}
-          hint="20 or fewer keeps a personal mailbox clear of spam filters."
+          hint={tx('settings.sending.dailyHint')}
         >
           <Input
+            placeholder={tx('placeholders.dailyLimit')}
             id="daily"
             type="number"
             min={1}
@@ -96,41 +102,53 @@ function SendingFormInner({ onDone, submitLabel = 'Save', settings }: FormProps 
           />
         </Field>
         <Field
-          label="Gap between emails"
+          label={tx('settings.sending.gap')}
           error={errors.maxDelayMinutes?.message ?? errors.minDelayMinutes?.message}
-          hint="A random wait in this range, in minutes."
+          hint={tx('settings.sending.gapHint')}
           className="sm:col-span-2"
         >
           <div className="flex items-center gap-2">
             <Input
-              aria-label="Shortest gap in minutes"
+              placeholder={tx('placeholders.gapMin')}
+              aria-label={tx('settings.sending.shortest')}
               type="number"
               min={1}
               className="h-9 w-24"
               {...form.register('minDelayMinutes', num)}
             />
-            <span className="text-muted-foreground">to</span>
+            <span className="text-muted-foreground">{tx('settings.profile.to')}</span>
             <Input
-              aria-label="Longest gap in minutes"
+              placeholder={tx('placeholders.gapMax')}
+              aria-label={tx('settings.sending.longest')}
               type="number"
               min={1}
               className="h-9 w-24"
               {...form.register('maxDelayMinutes', num)}
             />
-            <span className="text-sm text-muted-foreground">minutes</span>
+            <span className="text-sm text-muted-foreground">{tx('settings.sending.minutes')}</span>
           </div>
         </Field>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
-        <Field label="Send between" error={errors.windowEnd?.message ?? errors.windowStart?.message}>
+        <Field label={tx('settings.sending.between')} error={errors.windowEnd?.message ?? errors.windowStart?.message}>
           <div className="flex items-center gap-2">
-            <Input aria-label="Window start" type="time" className="h-9 w-36" {...form.register('windowStart')} />
-            <span className="text-muted-foreground">and</span>
-            <Input aria-label="Window end" type="time" className="h-9 w-36" {...form.register('windowEnd')} />
+            <Input
+              aria-label={tx('settings.sending.windowStart')}
+              type="time"
+              className="h-9 w-36"
+              {...form.register('windowStart')}
+            />
+            <span className="text-muted-foreground">{tx('settings.sending.and')}</span>
+            <Input
+              aria-label={tx('settings.sending.windowEnd')}
+              type="time"
+              className="h-9 w-36"
+              {...form.register('windowEnd')}
+            />
           </div>
         </Field>
-        <Field label="Time zone" htmlFor="tz">
+        <Field label={tx('settings.sending.timeZone')} htmlFor="tz">
           <NativeSelect id="tz" className="max-w-sm" {...form.register('timezone')}>
             {zones.map(z => (
               <option key={z} value={z}>
@@ -139,12 +157,12 @@ function SendingFormInner({ onDone, submitLabel = 'Save', settings }: FormProps 
             ))}
           </NativeSelect>
         </Field>
-        <Field label="On these days" error={errors.weekdays?.message} className="sm:col-span-3">
+        <Field label={tx('settings.sending.days')} error={errors.weekdays?.message} className="sm:col-span-3">
           <Controller
             control={form.control}
             name="weekdays"
             render={({ field }) => (
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Sending days">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={tx('settings.sending.daysLabel')}>
                 {WEEKDAYS.map((d, i) => {
                   const on = field.value.includes(i);
                   return (
@@ -159,7 +177,7 @@ function SendingFormInner({ onDone, submitLabel = 'Save', settings }: FormProps 
                       }
                       className="h-8 w-12 rounded-md border text-sm aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
                     >
-                      {d}
+                      {tx(`settings.sending.weekday.${d}`)}
                     </button>
                   );
                 })}
@@ -170,28 +188,31 @@ function SendingFormInner({ onDone, submitLabel = 'Save', settings }: FormProps 
       </div>
 
       <Field
-        label="Follow-ups"
-        hint="Sent in the same thread if there is no reply. Each one waits this many days after the email before it."
+        label={tx('settings.sending.followUps')}
+        hint={tx('settings.sending.followUpsHint')}
         error={errors.followUps?.message}
       >
         <ol className="flex flex-col gap-2">
           {followUps.fields.map((f, i) => (
             <li key={f.id} className="flex items-center gap-2 text-sm">
-              <span className="w-24">Follow-up {i + 1}</span>
+              <span className="w-24">{tx('outreach.followUpN', { n: i + 1 })}</span>
               <Input
-                aria-label={`Days before follow-up ${i + 1}`}
+                placeholder={tx('placeholders.followUpDays')}
+                aria-label={tx('settings.sending.daysBefore', { n: i + 1 })}
                 type="number"
                 min={1}
                 max={60}
                 className="h-9 w-20"
                 {...form.register(`followUps.${i}.days`, num)}
               />
-              <span className="text-muted-foreground">days after {i === 0 ? 'the first email' : `follow-up ${i}`}</span>
+              <span className="text-muted-foreground">
+                {i === 0 ? tx('settings.sending.afterFirst') : tx('settings.sending.afterFollowUp', { n: i })}
+              </span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Remove follow-up ${i + 1}`}
+                aria-label={tx('outreach.form.removeFollowUp', { n: i + 1 })}
                 onClick={() => followUps.remove(i)}
               >
                 <X />
@@ -210,7 +231,7 @@ function SendingFormInner({ onDone, submitLabel = 'Save', settings }: FormProps 
             className="mt-1 self-start"
             onClick={() => followUps.append({ days: followUps.fields.length ? 7 : 3 })}
           >
-            <Plus /> Add a follow-up
+            <Plus /> {tx('outreach.form.addFollowUp')}
           </Button>
         ) : null}
       </Field>
@@ -223,29 +244,44 @@ function SendingFormInner({ onDone, submitLabel = 'Save', settings }: FormProps 
             <label className="flex items-start gap-3">
               <Switch checked={field.value} onCheckedChange={field.onChange} className="mt-0.5" />
               <span>
-                <span className="block text-sm font-medium">Stop follow-ups after a reply</span>
-                <span className="block text-sm text-muted-foreground">Recommended. Any reply ends the thread.</span>
+                <span className="block text-sm font-medium">{tx('settings.sending.stopOnReply')}</span>
+                <span className="block text-sm text-muted-foreground">{tx('settings.sending.stopHint')}</span>
               </span>
             </label>
           )}
         />
         <Field
-          label="Wait before emailing the same company again"
+          label={tx('settings.sending.cooldown')}
           error={errors.companyCooldownDays?.message}
-          hint="Another person at a company you emailed is skipped for this many days."
+          hint={tx('settings.sending.cooldownHint')}
         >
           <div className="flex items-center gap-2">
             <Input
+              placeholder={tx('placeholders.cooldownDays')}
               type="number"
               min={0}
               max={365}
               className="h-9 w-24"
               {...form.register('companyCooldownDays', num)}
             />
-            <span className="text-sm text-muted-foreground">days</span>
+            <span className="text-sm text-muted-foreground">{tx('settings.profile.days')}</span>
           </div>
         </Field>
       </div>
+
+      <Controller
+        control={form.control}
+        name="warmUp"
+        render={({ field }) => (
+          <label className="flex items-start gap-3">
+            <Switch checked={field.value} onCheckedChange={field.onChange} className="mt-0.5" />
+            <span>
+              <span className="block text-sm font-medium">{tx('settings.sending.warmUp')}</span>
+              <span className="block text-sm text-muted-foreground">{tx('settings.sending.warmUpHint')}</span>
+            </span>
+          </label>
+        )}
+      />
 
       <ErrorNote error={Object.keys(fieldErrors(save.error)).length ? null : save.error} />
       <FormActions busy={save.isPending} label={submitLabel} />

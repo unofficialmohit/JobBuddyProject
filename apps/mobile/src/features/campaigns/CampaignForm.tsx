@@ -15,6 +15,7 @@ import {
 } from '@mobile/components/ui';
 import { fieldErrors } from '@mobile/api/client';
 import { useSettings } from '@mobile/features/account/api';
+import { useResumes } from '@mobile/features/resumes/api';
 import { useSaveCampaign, useTemplates } from '@mobile/features/outreach/api';
 import { tx } from '@mobile/i18n';
 import { spacing } from '@mobile/theme';
@@ -29,6 +30,7 @@ type Props = {
 export function CampaignForm({ campaign, onSaved, onOpenTemplates, onOpenSendingRules }: Props) {
   const { data: templates } = useTemplates();
   const { data: settings } = useSettings();
+  const { data: resumes } = useResumes();
   const save = useSaveCampaign();
   const initials = templates?.filter(t => t.kind === 'initial') ?? [];
   const followUps = templates?.filter(t => t.kind === 'follow_up') ?? [];
@@ -48,6 +50,8 @@ export function CampaignForm({ campaign, onSaved, onOpenTemplates, onOpenSending
         )
       : []);
   const [attachResume, setAttachResume] = useState(campaign?.attachResume ?? true);
+  // '' means no pick of its own: the campaign follows the default resume
+  const [resumeId, setResumeId] = useState(campaign?.resumeId ?? '');
   const [useAi, setUseAi] = useState(campaign?.useAi ?? aiOn);
   const errors = fieldErrors(save.error);
   const firstTemplate = templateId || initials[0]?.id || '';
@@ -58,6 +62,7 @@ export function CampaignForm({ campaign, onSaved, onOpenTemplates, onOpenSending
       templateId: firstTemplate,
       followUpTemplateIds: followUpIds,
       attachResume,
+      resumeId: attachResume && resumeId && resumes?.some(r => r.id === resumeId) ? resumeId : null,
       useAi: useAi && aiOn,
     };
     save.mutate(campaign ? { id: campaign.id, input } : { input }, { onSuccess: onSaved });
@@ -78,6 +83,7 @@ export function CampaignForm({ campaign, onSaved, onOpenTemplates, onOpenSending
     <View style={styles.form}>
       <TextField
         label={tx('campaign.name')}
+        placeholder={tx('placeholders.campaignName')}
         hint={tx('campaign.nameHint')}
         error={errors.name}
         value={name}
@@ -148,6 +154,24 @@ export function CampaignForm({ campaign, onSaved, onOpenTemplates, onOpenSending
         value={attachResume}
         onChange={setAttachResume}
       />
+      {attachResume && resumes?.length ? (
+        <Select
+          label={tx('resumes.pickerLabel')}
+          hint={tx('resumes.pickerHint')}
+          value={resumeId || resumes.find(r => r.isDefault)?.id}
+          options={resumes.map(r => ({
+            value: r.id,
+            label: r.isDefault ? tx('resumes.pickerDefault', { name: r.name }) : r.name,
+          }))}
+          onChange={setResumeId}
+          error={errors.resumeId}
+        />
+      ) : null}
+      {attachResume && resumes && !resumes.length ? (
+        <Text variant="caption" color="textDim">
+          {tx('resumes.pickerNone')}
+        </Text>
+      ) : null}
       <SwitchRow
         label={tx('campaign.useAi')}
         hint={aiOn ? tx('campaign.useAiOn') : tx('campaign.useAiOff')}

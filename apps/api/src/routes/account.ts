@@ -1,7 +1,9 @@
 import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import type { Core } from '@jobbuddy/core';
 import {
   aiSettingsSchema,
+  changePasswordSchema,
   profileSchema,
   providerKeysSchema,
   sendingRulesSchema,
@@ -10,7 +12,11 @@ import {
 import { bodyOf, requireAuth, userIdOf } from '@api/http/middleware';
 
 /** Everything that belongs to the logged-in user: /me, /profile, /settings/* */
-export function accountRoutes(core: Core, log: (msg: string, err?: unknown) => void = () => {}) {
+export function accountRoutes(
+  core: Core,
+  log: (msg: string, err?: unknown) => void = () => {},
+  opts: { rateLimit?: boolean } = {},
+) {
   const r = Router();
   r.use(requireAuth(core));
 
@@ -19,6 +25,25 @@ export function accountRoutes(core: Core, log: (msg: string, err?: unknown) => v
     const [user, onboarding] = await Promise.all([core.auth.getUser(userId), core.settings.onboarding(userId)]);
     res.json({ user, onboarding });
   });
+
+  r.post(
+    '/account/password',
+    ...(opts.rateLimit
+      ? [
+          rateLimit({
+            windowMs: 15 * 60_000,
+            limit: 10,
+            standardHeaders: 'draft-8',
+            legacyHeaders: false,
+            message: { error: { code: 'RATE_LIMITED', message: 'Too many attempts. Try again in a few minutes.' } },
+          }),
+        ]
+      : []),
+    async (req, res) => {
+      const tokens = await core.auth.changePassword(userIdOf(req), bodyOf(req, changePasswordSchema));
+      res.json({ tokens });
+    },
+  );
 
   r.get('/profile', async (req, res) => {
     res.json({ profile: await core.profile.get(userIdOf(req)) });

@@ -3,6 +3,7 @@ import { companies, jobMatches, jobs, profiles, refreshRuns, type Db } from '@jo
 import type { JobListQuery, MatchStatus, RefreshResult } from '@jobbuddy/shared';
 import type { AtsType, Board, NormalizedJob } from '@core/modules/jobs/types';
 import { companyKey } from '@core/modules/jobs/text';
+import { findSameOpening, gapsToFill } from '@core/modules/jobs/dedupe';
 import { createLocks } from '@core/modules/scheduler/locks';
 import type { MatchResult } from '@core/modules/matching/score';
 
@@ -125,6 +126,20 @@ export function createJobsRepository(db: Db) {
       return rows.map(r => ({ type: r.type as AtsType, slug: r.slug!, company: r.company, domain: r.domain }));
     },
 
+    /** Keys of every company the app already knows (from jobs and contacts). */
+    async companyKeys(): Promise<Set<string>> {
+      return new Set((await db.select({ key: companies.key }).from(companies)).map(r => r.key));
+    },
+
+    /** Career pages saved for companies that are not on a known ATS (read by the scraper worker). */
+    async careerPages(): Promise<string[]> {
+      const rows = await db
+        .select({ url: companies.careersUrl })
+        .from(companies)
+        .where(and(isNull(companies.atsType), isNotNull(companies.careersUrl)));
+      return rows.flatMap(r => (r.url ? [r.url] : []));
+    },
+
     /* ---------- jobs ---------- */
 
     /**
@@ -144,7 +159,7 @@ export function createJobsRepository(db: Db) {
         const hashes = part.map(([h]) => h);
         // existing rows by fingerprint, or by (source, external id) when the title or place was edited since
         const existing = await db
-          .select({ id: jobs.id, hash: jobs.hash, source: jobs.source, externalId: jobs.externalId })
+          .select()
           .from(jobs)
           .where(
             or(
@@ -155,19 +170,32 @@ export function createJobsRepository(db: Db) {
               ),
             ),
           );
-        const byHash = new Map(existing.map(r => [r.hash, r.id]));
-        const bySourceId = new Map(existing.map(r => [`${r.source}:${r.externalId}`, r.id]));
+        const byHash = new Map(existing.map(r => [r.hash, r]));
+        const bySourceId = new Map(existing.map(r => [`${r.source}:${r.externalId}`, r]));
+        // the same opening stored from another board, with a different place wording (or remote vs a city)
+        const companyIdsOfPart = [...new Set(part.flatMap(([, j]) => companyIds.get(companyKey(j.company)) ?? []))];
+        const sameCompany = companyIdsOfPart.length
+          ? await db.select().from(jobs).where(inArray(jobs.companyId, companyIdsOfPart))
+          : [];
+        const byCompany = new Map<string, (typeof sameCompany)[number][]>();
+        for (const r of sameCompany) byCompany.set(r.companyId, [...(byCompany.get(r.companyId) ?? []), r]);
 
         const fresh: (typeof jobs.$inferInsert)[] = [];
         const seenIds: string[] = [];
         for (const [hash, j] of part) {
-          const id = byHash.get(hash) ?? bySourceId.get(`${j.source}:${j.externalId}`);
-          if (id) {
-            ids.set(hash, id);
-            seenIds.push(id);
+          const companyId = companyIds.get(companyKey(j.company));
+          const stored =
+            byHash.get(hash) ??
+            bySourceId.get(`${j.source}:${j.externalId}`) ??
+            (companyId ? findSameOpening(j, byCompany.get(companyId) ?? []) : null);
+          if (stored) {
+            ids.set(hash, stored.id);
+            seenIds.push(stored.id);
+            // another board's copy may know what this one does not: salary, full text, date
+            const gaps = stored.source === j.source ? null : gapsToFill(stored, j);
+            if (gaps) await db.update(jobs).set(gaps).where(eq(jobs.id, stored.id));
             continue;
           }
-          const companyId = companyIds.get(companyKey(j.company));
           if (!companyId) continue;
           fresh.push({
             source: j.source,
@@ -401,6 +429,16 @@ export function createJobsRepository(db: Db) {
 
     async recordRun(userId: string, trigger: 'manual' | 'schedule', result: RefreshResult): Promise<void> {
       await db.insert(refreshRuns).values({ userId, trigger, result });
+    },
+
+    /** The latest refresh runs, newest first (each source's latest outcome is found in these). */
+    async recentRuns(userId: string, limit: number): Promise<{ at: Date; result: RefreshResult }[]> {
+      return db
+        .select({ at: refreshRuns.createdAt, result: refreshRuns.result })
+        .from(refreshRuns)
+        .where(eq(refreshRuns.userId, userId))
+        .orderBy(desc(refreshRuns.createdAt))
+        .limit(limit);
     },
 
     async lastRun(userId: string): Promise<{ at: Date; trigger: string; result: RefreshResult } | null> {

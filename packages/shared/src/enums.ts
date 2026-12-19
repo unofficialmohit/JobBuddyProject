@@ -16,11 +16,14 @@ export const PROVIDER_KEYS = {
   tomba: ['apiKey', 'secret'],
   apollo: ['apiKey'],
   getprospect: ['apiKey'],
+  skrap: ['apiKey'],
+  leadmagic: ['apiKey'],
+  prospeo: ['apiKey'],
   snov: ['clientId', 'clientSecret'],
   // job sources
   adzuna: ['appId', 'appKey'],
-  // referer: the trusted origin registered with Careerjet, e.g. https://example.netlify.app
-  careerjet: ['apiKey', 'referer'],
+  jooble: ['apiKey'],
+  findwork: ['apiKey'],
 } as const;
 export type ProviderName = keyof typeof PROVIDER_KEYS;
 export const PROVIDER_NAMES = Object.keys(PROVIDER_KEYS) as ProviderName[];

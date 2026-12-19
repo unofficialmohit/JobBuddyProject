@@ -6,6 +6,7 @@ import { Dialog as SheetPrimitive } from 'radix-ui';
 
 import { Button } from '@web/components/ui/button';
 import { XIcon } from 'lucide-react';
+import { tx } from '@web/i18n';
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
@@ -63,7 +64,7 @@ function SheetContent({
           <SheetPrimitive.Close data-slot="sheet-close" asChild>
             <Button variant="ghost" className="absolute top-3 right-3" size="icon-sm">
               <XIcon />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{tx('common.close')}</span>
             </Button>
           </SheetPrimitive.Close>
         )}

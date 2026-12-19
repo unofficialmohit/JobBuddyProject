@@ -1,12 +1,13 @@
 import { Skeleton } from '@web/components/ui/skeleton';
 import { Button } from '@web/components/ui/button';
+import { tx } from '@web/i18n';
 
 /** Primary action on the right of the form's last row; skip and test actions sit beside it. */
 export function FormActions({
   busy,
   disabled,
-  label = 'Save',
-  busyLabel = 'Saving…',
+  label = tx('common.save'),
+  busyLabel = tx('common.saving'),
   children,
 }: {
   busy?: boolean;

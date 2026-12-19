@@ -3,6 +3,7 @@
 import { X } from 'lucide-react';
 import { useId, useState } from 'react';
 import { cn } from 'cn';
+import { tx } from '@web/i18n';
 
 /** A list of short values: type and press Enter or comma to add; Backspace on empty removes the last. */
 export function ChipsInput({
@@ -59,7 +60,7 @@ export function ChipsInput({
             <button
               type="button"
               className="rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
-              aria-label={`Remove ${item}`}
+              aria-label={tx('common.remove', { name: item })}
               onClick={() => onChange(value.filter(v => v !== item))}
             >
               <X className="size-3.5" />

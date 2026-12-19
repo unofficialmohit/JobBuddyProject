@@ -1,0 +1,27 @@
+import { accountArea } from '@web/i18n/es/accountArea';
+import { base } from '@web/i18n/es/base';
+import { contactsArea } from '@web/i18n/es/contactsArea';
+import { findersArea } from '@web/i18n/es/finders';
+import { jobsArea } from '@web/i18n/es/jobsArea';
+import { manageArea } from '@web/i18n/es/manageArea';
+import { outreachArea } from '@web/i18n/es/outreachArea';
+import { placeholdersArea } from '@web/i18n/es/placeholders';
+import { setupArea } from '@web/i18n/es/setupArea';
+import { resumesArea } from '@web/i18n/es/resumesArea';
+import { systemArea } from '@web/i18n/es/systemArea';
+import type { Strings } from '@web/i18n/types';
+
+/** Spanish strings. */
+export const es = {
+  ...base,
+  ...jobsArea,
+  ...contactsArea,
+  ...outreachArea,
+  ...manageArea,
+  ...systemArea,
+  ...accountArea,
+  ...placeholdersArea,
+  ...findersArea,
+  ...resumesArea,
+  ...setupArea,
+} satisfies Strings;

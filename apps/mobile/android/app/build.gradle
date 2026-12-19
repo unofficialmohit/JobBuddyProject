@@ -1,6 +1,7 @@
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
+if (rootProject.ext.jobbuddyScraper) apply plugin: "com.chaquo.python"
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -82,8 +83,19 @@ android {
         applicationId "com.unofficialmohit.jobbuddy"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // CI passes these from the release tag (v1.2.3) and run number; local builds stay 1 / 1.0
+        versionCode((project.findProperty("appVersionCode") ?: "1") as Integer)
+        versionName(project.findProperty("appVersionName") ?: "1.0")
+        if (rootProject.ext.jobbuddyScraper) {
+            // Python has native code per ABI. Release: arm64 phones only. Debug adds x86_64 for emulators.
+            ndk {
+                abiFilters.addAll(gradle.startParameter.taskNames.any { it.toLowerCase().contains("debug") }
+                    ? ["arm64-v8a", "x86_64"] : ["arm64-v8a"])
+            }
+        }
+    }
+    if (rootProject.ext.jobbuddyScraper) {
+        sourceSets.main.java.srcDir("src/scraper/java")
     }
     signingConfigs {
         debug {
@@ -115,5 +127,27 @@ dependencies {
         implementation("com.facebook.react:hermes-android")
     } else {
         implementation jscFlavor
+    }
+}
+
+if (rootProject.ext.jobbuddyScraper) {
+    // Embedded Python worker (apps/scraper). Only the jobbuddy_scraper package is bundled, not tests or docs.
+    def scraperDir = file("../../../scraper")
+    def requirements = new File(scraperDir, "requirements.txt")
+    chaquopy {
+        defaultConfig {
+            // The build machine needs the same Python minor version on PATH (python3.14) to run pip.
+            // Override with -PscraperPython=3.13 if that is what is installed.
+            version = (project.findProperty("scraperPython") ?: "3.14").toString()
+            pip {
+                if (requirements.exists()) install("-r", requirements.absolutePath) else install("beautifulsoup4")
+            }
+        }
+        sourceSets {
+            main {
+                srcDir(scraperDir)
+                exclude("**/tests/**", "**/test_*.py", "**/*.md", "**/__pycache__/**", "**/.venv/**", "requirements*.txt")
+            }
+        }
     }
 }

@@ -4,6 +4,7 @@ import type { OnboardingStatus } from '@jobbuddy/shared';
 import { Button, ListSkeleton, Screen, Text } from '@mobile/components/ui';
 import { logout, useMe } from '@mobile/features/account/api';
 import { AiForm } from '@mobile/features/settings/forms/AiForm';
+import { FormBackContext } from '@mobile/features/settings/forms/FormFooter';
 import { ProfileForm } from '@mobile/features/settings/forms/ProfileForm';
 import { ProvidersForm } from '@mobile/features/settings/forms/ProvidersForm';
 import { ResumeForm } from '@mobile/features/settings/forms/ResumeForm';
@@ -39,6 +40,9 @@ export function SetupScreen() {
   const index = STEPS.indexOf(step);
   const next = () => setChosen(STEPS[index + 1] ?? 'keys');
   const formProps = { onDone: next, submitLabel: tx('setup.next') };
+  // Back sits on the same row as the form's submit button
+  const previous = STEPS[index - 1];
+  const back = previous ? { label: tx('setup.back'), onPress: () => setChosen(previous) } : null;
 
   return (
     <Screen preset="form">
@@ -68,21 +72,14 @@ export function SetupScreen() {
       <Text color="textDim" style={styles.intro}>
         {tx(`setup.steps.${step}.intro`)}
       </Text>
-      {step === 'ai' ? <AiForm {...formProps} skippable /> : null}
-      {step === 'resume' ? <ResumeForm {...formProps} /> : null}
-      {step === 'profile' ? <ProfileForm {...formProps} /> : null}
-      {step === 'smtp' ? <SmtpForm {...formProps} /> : null}
-      {step === 'sending' ? <SendingForm {...formProps} /> : null}
-      {step === 'keys' ? <ProvidersForm submitLabel={tx('setup.finish')} skippable /> : null}
-      {index > 0 ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          label={tx('setup.back')}
-          onPress={() => setChosen(STEPS[index - 1] ?? 'ai')}
-          style={styles.back}
-        />
-      ) : null}
+      <FormBackContext.Provider value={back}>
+        {step === 'ai' ? <AiForm {...formProps} skippable /> : null}
+        {step === 'resume' ? <ResumeForm {...formProps} /> : null}
+        {step === 'profile' ? <ProfileForm {...formProps} /> : null}
+        {step === 'smtp' ? <SmtpForm {...formProps} /> : null}
+        {step === 'sending' ? <SendingForm {...formProps} /> : null}
+        {step === 'keys' ? <ProvidersForm submitLabel={tx('setup.finish')} skippable /> : null}
+      </FormBackContext.Provider>
     </Screen>
   );
 }
@@ -93,5 +90,4 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', gap: 4, marginTop: spacing.md },
   seg: { flex: 1, height: 4, borderRadius: radius.pill },
   intro: { marginTop: spacing.md, marginBottom: spacing.lg },
-  back: { alignSelf: 'flex-start', marginTop: spacing.md },
 });

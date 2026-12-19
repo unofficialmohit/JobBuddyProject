@@ -1,0 +1,6 @@
+ALTER TABLE "contact_lookups" DROP CONSTRAINT "contact_lookups_step_check";--> statement-breakpoint
+ALTER TABLE "contacts" DROP CONSTRAINT "contacts_source_check";--> statement-breakpoint
+ALTER TABLE "jobs" DROP CONSTRAINT "jobs_source_check";--> statement-breakpoint
+ALTER TABLE "contact_lookups" ADD CONSTRAINT "contact_lookups_step_check" CHECK ("contact_lookups"."step" in ('job_post', 'website', 'scraper', 'hunter', 'tomba', 'snov', 'apollo', 'getprospect', 'pattern'));--> statement-breakpoint
+ALTER TABLE "contacts" ADD CONSTRAINT "contacts_source_check" CHECK ("contacts"."source" in ('job_post', 'website', 'scraper', 'hunter', 'tomba', 'snov', 'apollo', 'getprospect', 'pattern', 'manual', 'csv'));--> statement-breakpoint
+ALTER TABLE "jobs" ADD CONSTRAINT "jobs_source_check" CHECK ("jobs"."source" in ('greenhouse', 'lever', 'ashby', 'workday', 'remotive', 'remoteok', 'jobicy', 'himalayas', 'arbeitnow', 'weworkremotely', 'hackernews', 'adzuna', 'careerjet', 'linkedin', 'naukri', 'wellfound', 'careers', 'manual'));

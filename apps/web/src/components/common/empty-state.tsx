@@ -1,4 +1,5 @@
 import { cn } from 'cn';
+import { tx } from '@web/i18n';
 
 /** What is missing, why, and the one action that fixes it. */
 export function EmptyState({
@@ -23,7 +24,7 @@ export function EmptyState({
 
 export function ErrorNote({ error, className }: { error: unknown; className?: string }) {
   if (!error) return null;
-  const message = error instanceof Error ? error.message : 'Something went wrong. Try again.';
+  const message = error instanceof Error ? error.message : tx('errors.generic');
   return (
     <p role="alert" className={cn('text-sm text-destructive', className)}>
       {message}

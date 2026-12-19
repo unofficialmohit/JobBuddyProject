@@ -39,3 +39,17 @@ src/
 - Lists use `FlatList` with `keyExtractor`; long screens are split into parts inside the feature folder.
 - Interactive elements: `Pressable` with `android_ripple`, at least 48dp (`TOUCH`) or `hitSlop`, an `accessibilityLabel` and role. Icon-only buttons use `IconButton`.
 - Destructive actions ask first (`Alert.alert`). Successes show a toast (`sonner-native`).
+
+## Embedded scraper (Python worker)
+
+Local-mode builds also run the Python scraper worker (`apps/scraper`, contract in `apps/scraper/CONTRACT.md`) inside the app, next to the embedded Node API. It is optional: the API calls it over `http://127.0.0.1:4100` (`SCRAPER_URL`, `SCRAPER_TOKEN`) and works without it.
+
+- **JS:** `src/backend/scraper.ts` runs before the API starts (from `BackendGate`). It makes a random per-launch token, calls the native `JobBuddyScraper.start(4100, token)` (waits up to 10 s for `/v1/health`) and hands `SCRAPER_URL`/`SCRAPER_TOKEN` to `startEmbedded`, which merges them into the server env. No native module, an error or a timeout means no scraper env, and the API skips those sources.
+- **Android:** Chaquopy (`com.chaquo.python`, Python 3.14; the build machine needs a `python3.14` on PATH for pip, or pass `-PscraperPython=3.13` to match what is installed). `android/build.gradle` reads `.api-mode.json` (written by `scripts/api-mode.js`) and applies the plugin only in local mode, so live builds carry no Python. Force it either way with `-PjobbuddyScraper=true|false`. Packages come from `apps/scraper/requirements.txt`; the Python source dir is `apps/scraper` minus tests and docs. ABI: arm64-v8a (debug adds x86_64). The Kotlin module lives in `android/app/src/scraper/java` and is compiled only when enabled; `MainApplication` loads it by name if present.
+- **iOS:** Python 3.13+ XCFramework, vendored by `scripts/ios-python.sh` into `ios/Python` (git-ignored). `ios/JobBuddy/JobBuddyScraper.m` is the bridge: it initialises the interpreter with its home in the app bundle and calls `jobbuddy_scraper.server.start`. `scripts/ios-python-xcode.rb` wires the Xcode project once. Not built or run in CI; to finish on a Mac:
+  1. `PYTHON_APPLE_SUPPORT_URL=<zip url from THIRD_PARTY_NOTICES.md> apps/mobile/scripts/ios-python.sh`
+  2. `ruby apps/mobile/scripts/ios-python-xcode.rb` (needs the `xcodeproj` gem that CocoaPods installs; with Homebrew CocoaPods run it as `GEM_HOME=$(brew --prefix cocoapods)/libexec ruby …`)
+  3. `node apps/mobile/scripts/api-mode.js local`, then `cd apps/mobile/ios && pod install`
+  4. Open `JobBuddy.xcworkspace`, select a team under Signing & Capabilities, build to a device or simulator. The "Process Python libraries" phase copies the standard library, `app` and `app_packages` into the bundle and signs the native modules.
+  
+  Live builds can skip all of this: without `ios/Python` the bridge rejects `start` and the app runs without the scraper.

@@ -19,6 +19,7 @@ export type AppStackParams = {
   Tabs: NavigatorScreenParams<TabParams>;
   JobDetail: { id: string };
   ImportJob: undefined;
+  AddToCampaign: { jobId: string };
   Draft: { jobId: string; contactId?: string };
   EmailEdit: { id: string };
   Thread: { threadId: string };
@@ -29,6 +30,10 @@ export type AppStackParams = {
   Contacts: undefined;
   SettingsForm: { form: SettingsFormKey };
   Suppressions: undefined;
+  JobSources: undefined;
+  EmailFinders: undefined;
+  RuntimeLogs: { runtime: 'node' | 'python' };
+  ChangePassword: undefined;
 };
 
 export type AppScreen<K extends keyof AppStackParams> = NativeStackScreenProps<AppStackParams, K>;

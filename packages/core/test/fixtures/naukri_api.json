@@ -1,0 +1,46 @@
+{
+  "noOfJobs": 2,
+  "jobDetails": [
+    {
+      "title": "React Native Developer",
+      "jobId": "271220001234",
+      "companyName": "Acme Technologies",
+      "jdURL": "/job-listings-react-native-developer-acme-bengaluru-2-to-5-years-271220001234",
+      "createdDate": 1766102400000,
+      "jobDescription": "<p>Build apps with React Native and TypeScript.</p>",
+      "footerPlaceholderLabel": "3 Days Ago",
+      "placeholders": [
+        {
+          "type": "experience",
+          "label": "2-5 Yrs"
+        },
+        {
+          "type": "salary",
+          "label": "12-18 Lacs PA"
+        },
+        {
+          "type": "location",
+          "label": "Bengaluru"
+        }
+      ]
+    },
+    {
+      "title": "Mobile Engineer",
+      "jobId": "271220009999",
+      "companyName": "Initech",
+      "jdURL": "/job-listings-mobile-engineer-initech-pune-271220009999",
+      "jobDescription": "Ship mobile features.",
+      "footerPlaceholderLabel": "2 Days Ago",
+      "placeholders": [
+        {
+          "type": "salary",
+          "label": "Not disclosed"
+        },
+        {
+          "type": "location",
+          "label": "Pune"
+        }
+      ]
+    }
+  ]
+}

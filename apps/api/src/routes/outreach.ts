@@ -7,6 +7,8 @@ import {
   draftRequestSchema,
   emailListQuerySchema,
   emailUpdateSchema,
+  resumeCreateSchema,
+  resumeRenameSchema,
   resumeUploadSchema,
   suppressionInputSchema,
   templateInputSchema,
@@ -16,7 +18,10 @@ import { bodyOf, idParam, requireAuth, userIdOf } from '@api/http/middleware';
 /** Cold email: resume, templates, campaigns, drafts and review, the do-not-email list and the dashboard. */
 export function outreachRoutes(core: Core) {
   const r = Router();
-  r.use(['/resume', '/templates', '/campaigns', '/emails', '/suppressions', '/dashboard'], requireAuth(core));
+  r.use(
+    ['/resume', '/resumes', '/templates', '/campaigns', '/emails', '/suppressions', '/dashboard'],
+    requireAuth(core),
+  );
 
   /* ---------- resume ---------- */
 
@@ -26,6 +31,38 @@ export function outreachRoutes(core: Core) {
 
   r.put('/resume', async (req, res) => {
     res.json({ resume: await core.resume.save(userIdOf(req), bodyOf(req, resumeUploadSchema)) });
+  });
+
+  /* several resumes: one is the default, each campaign may pick its own */
+
+  r.get('/resumes', async (req, res) => {
+    res.json({ resumes: await core.resume.list(userIdOf(req)) });
+  });
+
+  r.post('/resumes', async (req, res) => {
+    res.status(201).json({ resume: await core.resume.add(userIdOf(req), bodyOf(req, resumeCreateSchema)) });
+  });
+
+  r.patch('/resumes/:id', async (req, res) => {
+    const id = idParam(req, 'Resume');
+    res.json({ resume: await core.resume.rename(userIdOf(req), id, bodyOf(req, resumeRenameSchema).name) });
+  });
+
+  r.post('/resumes/:id/default', async (req, res) => {
+    res.json({ resume: await core.resume.setDefault(userIdOf(req), idParam(req, 'Resume')) });
+  });
+
+  r.get('/resumes/:id/file', async (req, res) => {
+    const file = await core.resume.fileById(userIdOf(req), idParam(req, 'Resume'));
+    res
+      .type('application/pdf')
+      .set('Content-Disposition', `inline; filename="${file.fileName.replace(/[^\w.-]+/g, '_')}"`)
+      .send(file.content);
+  });
+
+  r.delete('/resumes/:id', async (req, res) => {
+    await core.resume.remove(userIdOf(req), idParam(req, 'Resume'));
+    res.status(204).end();
   });
 
   r.post('/resume/parse', async (req, res) => {
@@ -74,6 +111,10 @@ export function outreachRoutes(core: Core) {
   r.post('/campaigns/:id/drafts', async (req, res) => {
     const id = idParam(req, 'Campaign');
     res.json({ result: await core.outreach.draft(userIdOf(req), id, bodyOf(req, draftRequestSchema)) });
+  });
+
+  r.get('/jobs/:id/campaign', async (req, res) => {
+    res.json({ campaign: await core.outreach.jobCampaign(userIdOf(req), idParam(req, 'Job')) });
   });
 
   /* ---------- emails ---------- */

@@ -137,6 +137,59 @@ describe.skipIf(onRealDb)('contact discovery', () => {
     }
   });
 
+  it('email finders: status per step, and turned-off steps are skipped with a note', async () => {
+    const t2 = await createTestApp(
+      {},
+      { fetch, hasMx: d => Promise.resolve(d === 'gamma.dev'), sleep: () => Promise.resolve() },
+    );
+    try {
+      const v = await signup(t2, 'finders');
+      await t2.http.put('/api/v1/profile').set(auth(v.access)).send(profile);
+      const list = (await t2.http.get('/api/v1/contacts/finders').set(auth(v.access))).body.finders as {
+        finder: string;
+        enabled: boolean;
+        ready: boolean;
+        needs: string | null;
+      }[];
+      const by = (f: string) => list.find(x => x.finder === f)!;
+      expect(list.map(x => x.finder)).not.toContain('job_post');
+      expect(by('hunter')).toMatchObject({ enabled: true, ready: false, needs: 'key' });
+      expect(by('ai')).toMatchObject({ ready: false, needs: 'ai' });
+      expect(by('scraper')).toMatchObject({ ready: false, needs: 'scraper' });
+      expect(by('pattern')).toMatchObject({ ready: true, needs: null });
+
+      const put = await t2.http
+        .put('/api/v1/contacts/finders')
+        .set(auth(v.access))
+        .send({ disabled: ['pattern', 'website'] });
+      expect(put.status).toBe(200);
+      expect((put.body.finders as typeof list).filter(x => !x.enabled).map(x => x.finder)).toEqual([
+        'website',
+        'pattern',
+      ]);
+      expect(
+        (
+          await t2.http
+            .put('/api/v1/contacts/finders')
+            .set(auth(v.access))
+            .send({ disabled: ['job_post'] })
+        ).status,
+      ).toBe(400);
+
+      const job = await t2.http.post('/api/v1/jobs/import').set(auth(v.access)).send({
+        company: 'Gamma',
+        text: 'Frontend Developer\nSee https://gamma.dev for more about us and our React work.',
+      });
+      const res = await t2.http.post(`/api/v1/jobs/${job.body.job.id}/contacts/discover`).set(auth(v.access)).send({});
+      const r = res.body.result as DiscoveryResult;
+      expect(stepOf(r, 'pattern')).toMatchObject({ status: 'skipped', note: 'turned off' });
+      expect(stepOf(r, 'website')).toMatchObject({ status: 'skipped', note: 'turned off' });
+      expect(r.contacts).toEqual([]);
+    } finally {
+      await t2.cleanup();
+    }
+  });
+
   it('manual add, CSV import, list with cursor, delete; other users see nothing', async () => {
     const add = await t.http
       .post('/api/v1/contacts')

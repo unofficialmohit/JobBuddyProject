@@ -14,6 +14,7 @@ import type {
   EmailStatus,
   EmailUpdate,
   EmailView,
+  JobCampaign,
   SuppressionView,
   TemplateInput,
   TemplateView,
@@ -74,7 +75,7 @@ export function useSaveCampaign() {
 }
 
 /** Everything that shows email counts or lists. */
-const OUTREACH_KEYS = [qk.campaigns, qk.emails(), qk.summary, ['email']] as const;
+const OUTREACH_KEYS = [qk.campaigns, qk.emails(), qk.summary, ['email'], ['job-campaign']] as const;
 function useOutreachMutation<I, O>(fn: (input: I) => Promise<O>) {
   const client = useQueryClient();
   return useMutation({
@@ -88,6 +89,13 @@ export const useDraft = () =>
     async ({ campaignId, request }: { campaignId: string; request: DraftRequest }) =>
       (await api<{ result: DraftResult }>(`/campaigns/${campaignId}/drafts`, { method: 'POST', body: request })).result,
   );
+
+/** The campaign a job is in, if any. */
+export const useJobCampaign = (jobId: string) =>
+  useQuery({
+    queryKey: qk.jobCampaign(jobId),
+    queryFn: async () => (await api<{ campaign: JobCampaign | null }>(`/jobs/${jobId}/campaign`)).campaign,
+  });
 
 /* ---------- emails ---------- */
 

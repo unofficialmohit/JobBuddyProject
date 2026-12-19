@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { JobDetailView } from '@web/features/jobs/job-detail';
+import { tx } from '@web/i18n';
 
-export const metadata: Metadata = { title: 'Job' };
+export const generateMetadata = (): Metadata => ({ title: tx('meta.job') });
 
 export default async function Page(props: PageProps<'/jobs/[id]'>) {
   const { id } = await props.params;
@@ -13,7 +14,7 @@ export default async function Page(props: PageProps<'/jobs/[id]'>) {
         href="/jobs"
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> All jobs
+        <ArrowLeft className="size-4" /> {tx('jobs.detail.allJobs')}
       </Link>
       <JobDetailView id={id} />
     </div>

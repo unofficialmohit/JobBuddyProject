@@ -12,13 +12,15 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import { useCampaigns, useSummary } from '@web/features/outreach/api';
 import { CampaignForm } from '@web/features/outreach/campaign-form';
 import { num } from '@web/lib/format';
+import { tx } from '@web/i18n';
 
 /** "25%" with its denominator beside it; a dash when nothing has been sent. */
 export function Rate({ part, whole }: { part: number; whole: number }) {
   if (!whole) return <span className="text-muted-foreground">–</span>;
   return (
     <span>
-      {Math.round((part / whole) * 100)}%<span className="text-muted-foreground"> of {num(whole)}</span>
+      {Math.round((part / whole) * 100)}%
+      <span className="text-muted-foreground"> {tx('outreach.campaigns.ofWhole', { n: num(whole) })}</span>
     </span>
   );
 }
@@ -35,46 +37,49 @@ export function CampaignsScreen() {
 
   return (
     <Workspace
-      title="Campaigns"
-      description="A campaign picks the templates, the follow-ups and whether your resume is attached."
+      title={tx('outreach.campaigns.title')}
+      description={tx('outreach.campaigns.description')}
       tools={
         <Button onClick={() => setCreating(true)}>
-          <Plus /> New campaign
+          <Plus /> {tx('outreach.campaigns.new')}
         </Button>
       }
-      scope={<span>Counts are first emails; follow-ups are part of their thread.</span>}
+      scope={<span>{tx('outreach.campaigns.scope')}</span>}
     >
       {isPending ? (
         <Skeleton className="h-48" />
       ) : error ? (
         <ErrorNote error={error} />
       ) : !campaigns?.length ? (
-        <EmptyState title="No campaigns yet" action={<Button onClick={() => setCreating(true)}>New campaign</Button>}>
-          Start with one campaign for the roles you want most. You can draft emails into it from the Jobs page.
+        <EmptyState
+          title={tx('outreach.campaigns.none')}
+          action={<Button onClick={() => setCreating(true)}>{tx('outreach.campaigns.new')}</Button>}
+        >
+          {tx('outreach.campaigns.noneHelp')}
         </EmptyState>
       ) : (
         <div className="overflow-x-auto rounded-lg border bg-card">
           <table className="tabular w-full min-w-[44rem] text-sm">
-            <caption className="sr-only">Campaigns and their results</caption>
+            <caption className="sr-only">{tx('outreach.campaigns.caption')}</caption>
             <thead className="text-left text-muted-foreground">
               <tr className="border-b">
                 <th scope="col" className="px-4 py-2.5 font-medium">
-                  Campaign
+                  {tx('outreach.campaigns.colCampaign')}
                 </th>
                 <th scope="col" className="px-4 py-2.5 text-right font-medium">
-                  To review
+                  {tx('outreach.campaigns.colReview')}
                 </th>
                 <th scope="col" className="px-4 py-2.5 text-right font-medium">
-                  Queued
+                  {tx('outreach.campaigns.colQueued')}
                 </th>
                 <th scope="col" className="px-4 py-2.5 text-right font-medium">
-                  Sent
+                  {tx('outreach.campaigns.colSent')}
                 </th>
                 <th scope="col" className="px-4 py-2.5 text-right font-medium">
-                  Replied
+                  {tx('outreach.campaigns.colReplied')}
                 </th>
                 <th scope="col" className="px-4 py-2.5 text-right font-medium">
-                  Bounced
+                  {tx('outreach.campaigns.colBounced')}
                 </th>
               </tr>
             </thead>
@@ -89,7 +94,9 @@ export function CampaignsScreen() {
                         {c.name}
                       </Link>
                       {c.status === 'paused' ? (
-                        <span className="ml-2 font-normal text-muted-foreground">paused</span>
+                        <span className="ml-2 font-normal text-muted-foreground">
+                          {tx('outreach.campaigns.paused')}
+                        </span>
                       ) : null}
                     </th>
                     <td className="px-4 py-3 text-right">
@@ -120,14 +127,12 @@ export function CampaignsScreen() {
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>New campaign</DialogTitle>
-            <DialogDescription>
-              You can change all of this later. Drafts already written keep their text.
-            </DialogDescription>
+            <DialogTitle>{tx('outreach.campaigns.new')}</DialogTitle>
+            <DialogDescription>{tx('outreach.campaigns.newHelp')}</DialogDescription>
           </DialogHeader>
           <CampaignForm
             onSaved={c => {
-              toast.success(`Created ${c.name}`);
+              toast.success(tx('outreach.campaigns.created', { name: c.name }));
               router.push(`/campaigns/${c.id}`);
             }}
           />

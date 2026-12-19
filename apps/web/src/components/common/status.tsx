@@ -1,16 +1,8 @@
 import type { EmailStatus, MatchBucket } from '@jobbuddy/shared';
 import { cn } from 'cn';
+import { tx } from '@web/i18n';
 
-export const EMAIL_STATUS_LABEL: Record<EmailStatus, string> = {
-  draft: 'Draft',
-  queued: 'Queued',
-  sending: 'Sending',
-  sent: 'Sent',
-  replied: 'Replied',
-  bounced: 'Bounced',
-  failed: 'Failed',
-  cancelled: 'Cancelled',
-};
+export const emailStatusLabel = (status: EmailStatus) => tx(`status.${status}`);
 
 /** Background and text colour classes per status; the colour carries the meaning, the label says it. */
 export const EMAIL_STATUS_TONE: Record<EmailStatus, { dot: string; text: string }> = {
@@ -29,16 +21,12 @@ export function StatusText({ status, className }: { status: EmailStatus; classNa
   return (
     <span className={cn('inline-flex items-center gap-1.5 text-sm whitespace-nowrap', tone.text, className)}>
       <span aria-hidden className={cn('size-2 rounded-full', tone.dot)} />
-      {EMAIL_STATUS_LABEL[status]}
+      {emailStatusLabel(status)}
     </span>
   );
 }
 
-export const BUCKET_LABEL: Record<MatchBucket, string> = {
-  qualified: 'Qualified',
-  review: 'Review',
-  rejected: 'Rejected',
-};
+export const bucketLabel = (bucket: MatchBucket) => tx(`bucket.${bucket}`);
 
 const BUCKET_TEXT: Record<MatchBucket, string> = {
   qualified: 'text-fit-qualified',
@@ -61,7 +49,7 @@ export function FitScore({
   return (
     <span className={cn('tabular inline-flex items-baseline gap-1.5 font-semibold', BUCKET_TEXT[bucket], className)}>
       {score}
-      <span className={showLabel ? 'text-xs font-medium' : 'sr-only'}>{BUCKET_LABEL[bucket]}</span>
+      <span className={showLabel ? 'text-xs font-medium' : 'sr-only'}>{bucketLabel(bucket)}</span>
     </span>
   );
 }

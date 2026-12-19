@@ -7,12 +7,14 @@ import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { tx } from '@mobile/i18n';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing, useTheme } from '@mobile/theme';
+import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 
 type Item = { type: 'head'; key: string; title: string } | { type: 'tpl'; key: string; t: TemplateView };
 
 export function TemplatesScreen({ navigation }: AppScreen<'Templates'>) {
   const { colors } = useTheme();
-  const { data, isPending, error, refetch, isRefetching } = useTemplates();
+  const { data, isPending, error, refetch } = useTemplates();
+  const pull = usePullRefresh(refetch);
   const items: Item[] = [];
   for (const [kind, title] of [
     ['initial', tx('templates.initialHead')],
@@ -33,8 +35,8 @@ export function TemplatesScreen({ navigation }: AppScreen<'Templates'>) {
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={() => void refetch()}
+            refreshing={pull.isRefreshing}
+            onRefresh={pull.onRefresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />

@@ -21,6 +21,7 @@ import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { tx } from '@mobile/i18n';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing, useTheme } from '@mobile/theme';
+import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 
 export function ContactsScreen({ navigation }: AppScreen<'Contacts'>) {
   const { colors } = useTheme();
@@ -28,6 +29,7 @@ export function ContactsScreen({ navigation }: AppScreen<'Contacts'>) {
   const [q, setQ] = useState('');
   const [sheet, setSheet] = useState<'add' | 'import' | null>(null);
   const contacts = useContacts(q);
+  const pull = usePullRefresh(contacts.refetch);
   const remove = useDeleteContact();
   const list = useMemo(() => contacts.data?.pages.flatMap(p => p.contacts) ?? [], [contacts.data]);
 
@@ -92,8 +94,8 @@ export function ContactsScreen({ navigation }: AppScreen<'Contacts'>) {
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
-            refreshing={contacts.isRefetching && !contacts.isFetchingNextPage}
-            onRefresh={() => void contacts.refetch()}
+            refreshing={pull.isRefreshing}
+            onRefresh={pull.onRefresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />

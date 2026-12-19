@@ -17,6 +17,14 @@ export const JOB_SOURCES = [
   'hackernews',
   'adzuna',
   'careerjet',
+  'themuse',
+  'jooble',
+  'devitjobs',
+  'findwork',
+  'linkedin',
+  'naukri',
+  'wellfound',
+  'careers',
   'manual',
 ] as const;
 export type JobSource = (typeof JOB_SOURCES)[number];
@@ -84,6 +92,33 @@ export type BoardView = {
 
 export type SourceRunStat = { source: JobSource; fetched: number; kept: number; ms: number; error?: string };
 
+/** Sources read by the optional scraper worker (they need SCRAPER_URL). */
+export const SCRAPER_SOURCES = ['linkedin', 'naukri', 'wellfound', 'careers'] as const;
+export type ScraperSource = (typeof SCRAPER_SOURCES)[number];
+
+/** Sources that are no longer fetched; kept in JOB_SOURCES only so jobs stored from them still load. */
+const RETIRED_SOURCES = ['careerjet', 'themuse', 'devitjobs'] as const;
+type NotFetched = 'manual' | (typeof RETIRED_SOURCES)[number];
+
+/** Sources a refresh fetches from ('manual' is pasted jobs, not a source to fetch). */
+export const FETCH_SOURCES = JOB_SOURCES.filter(
+  (s): s is Exclude<JobSource, NotFetched> => s !== 'manual' && !(RETIRED_SOURCES as readonly string[]).includes(s),
+) as [Exclude<JobSource, NotFetched>, ...Exclude<JobSource, NotFetched>[]];
+export type FetchSource = (typeof FETCH_SOURCES)[number];
+
+/** One job source on the sources screen: whether it is on, whether it can run, and how its last run went. */
+export type JobSourceStatus = {
+  source: FetchSource;
+  /** the user has not turned it off */
+  enabled: boolean;
+  /** it can run: its API key is set, its country is supported, or (company boards) there are boards to read */
+  ready: boolean;
+  /** what it needs to be ready, when it is not */
+  needs: 'key' | 'boards' | 'country' | 'scraper' | null;
+  /** the most recent refresh that ran it; null if no refresh has run it yet */
+  last: (SourceRunStat & { at: string }) | null;
+};
+
 export type RefreshResult = {
   startedAt: string;
   finishedAt: string;
@@ -135,3 +170,7 @@ export const addBoardSchema = z.object({
   company: z.string().trim().min(1).max(200).optional(),
 });
 export type AddBoardInput = z.output<typeof addBoardSchema>;
+
+/** Turn job sources off (or back on). The full list of sources that are off. */
+export const jobSourcesSchema = z.object({ disabled: z.array(z.enum(FETCH_SOURCES)).max(FETCH_SOURCES.length) });
+export type JobSourcesInput = z.infer<typeof jobSourcesSchema>;

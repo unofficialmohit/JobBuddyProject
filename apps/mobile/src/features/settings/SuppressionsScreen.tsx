@@ -10,11 +10,13 @@ import { day } from '@mobile/lib/format';
 import { zodErrors } from '@mobile/lib/form';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing, useTheme } from '@mobile/theme';
+import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 
 /** Addresses that never get an email, whatever campaign or draft asks for them. */
 export function SuppressionsScreen({ navigation }: AppScreen<'Suppressions'>) {
   const { colors } = useTheme();
-  const { data, isPending, error, refetch, isRefetching } = useSuppressions();
+  const { data, isPending, error, refetch } = useSuppressions();
+  const pull = usePullRefresh(refetch);
   const suppress = useSuppress();
   const [email, setEmail] = useState('');
   const [problem, setProblem] = useState<string | undefined>();
@@ -66,8 +68,8 @@ export function SuppressionsScreen({ navigation }: AppScreen<'Suppressions'>) {
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={() => void refetch()}
+            refreshing={pull.isRefreshing}
+            onRefresh={pull.onRefresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />

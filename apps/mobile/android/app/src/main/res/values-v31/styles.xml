@@ -1,0 +1,15 @@
+<resources>
+
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+    </style>
+
+    <!-- Android 12+ system splash: same pine ground and J; the app's own splash continues from it. -->
+    <style name="LaunchTheme" parent="AppTheme">
+        <item name="android:windowSplashScreenBackground">@color/brand_pine</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_mark</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/brand_pine</item>
+        <item name="android:windowBackground">@color/brand_pine</item>
+    </style>
+
+</resources>

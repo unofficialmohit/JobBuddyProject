@@ -44,8 +44,17 @@ describe('provider keys from .env', () => {
       HUNTER_API_KEY: 'h1',
       TOMBA_API_KEY: ' ',
       GETPROSPECT_API_KEY: 'g1',
+      SKRAP_API_KEY: 's1',
+      LEADMAGIC_API_KEY: 'l1',
+      PROSPEO_API_KEY: 'p1',
       UNRELATED: 'x',
     });
-    expect(keys).toEqual({ hunter: { apiKey: 'h1' }, getprospect: { apiKey: 'g1' } });
+    expect(keys).toEqual({
+      hunter: { apiKey: 'h1' },
+      getprospect: { apiKey: 'g1' },
+      skrap: { apiKey: 's1' },
+      leadmagic: { apiKey: 'l1' },
+      prospeo: { apiKey: 'p1' },
+    });
   });
 });

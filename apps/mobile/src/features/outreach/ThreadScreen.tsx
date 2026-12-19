@@ -22,6 +22,7 @@ import { tx } from '@mobile/i18n';
 import { dayTime } from '@mobile/lib/format';
 import type { AppScreen } from '@mobile/navigation/types';
 import { radius, spacing, useTheme } from '@mobile/theme';
+import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 
 function eventNote(detail: Record<string, unknown>): string {
   return [detail.error, detail.reason, detail.subject].filter((v): v is string => typeof v === 'string').join(' · ');
@@ -45,11 +46,6 @@ function StepDetail({ id }: { id: string }) {
         <Text selectable style={styles.gapTop}>
           {email.body}
         </Text>
-        {email.footer ? (
-          <Text variant="small" color="textDim" selectable style={styles.gapTop}>
-            {email.footer}
-          </Text>
-        ) : null}
       </View>
       {email.error ? (
         <Text variant="small" color="danger">
@@ -74,6 +70,7 @@ function StepDetail({ id }: { id: string }) {
 export function ThreadScreen({ route }: AppScreen<'Thread'>) {
   const { threadId } = route.params;
   const emails = useEmails({ status: SENT_STATUSES });
+  const pull = usePullRefresh(emails.refetch);
   const cancel = useCancelEmail();
   const thread = useMemo(
     () => groupThreads(emails.data?.pages.flatMap(p => p.emails) ?? []).find(t => t.id === threadId),
@@ -102,8 +99,8 @@ export function ThreadScreen({ route }: AppScreen<'Thread'>) {
   return (
     <Screen
       edges={['top', 'bottom']}
-      refreshing={emails.isRefetching}
-      onRefresh={() => void emails.refetch()}
+      refreshing={pull.isRefreshing}
+      onRefresh={pull.onRefresh}
       footer={
         target ? (
           <View style={styles.footer}>

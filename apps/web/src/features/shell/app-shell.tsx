@@ -23,29 +23,31 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@web/components/u
 import { Skeleton } from '@web/components/ui/skeleton';
 import { logout, useMe } from '@web/features/account/api';
 import { useSummary } from '@web/features/outreach/api';
+import { tx } from '@web/i18n';
+import { Brand as BrandWordmark } from '@web/components/common/brand';
 
-type NavItem = { href: Route; label: string; icon: LucideIcon; count?: 'drafts' };
+type NavItem = { href: Route; labelKey: string; icon: LucideIcon; count?: 'drafts' };
 
 const NAV: NavItem[][] = [
   [
-    { href: '/dashboard', label: 'Today', icon: Gauge },
-    { href: '/jobs', label: 'Jobs', icon: Briefcase },
-    { href: '/contacts', label: 'Contacts', icon: Users },
+    { href: '/dashboard', labelKey: 'nav.today', icon: Gauge },
+    { href: '/jobs', labelKey: 'nav.jobs', icon: Briefcase },
+    { href: '/contacts', labelKey: 'nav.contacts', icon: Users },
   ],
   [
-    { href: '/review', label: 'Review', icon: Inbox, count: 'drafts' },
-    { href: '/outbox', label: 'Outbox', icon: Send },
-    { href: '/campaigns', label: 'Campaigns', icon: Megaphone },
-    { href: '/templates', label: 'Templates', icon: FileText },
+    { href: '/review', labelKey: 'nav.review', icon: Inbox, count: 'drafts' },
+    { href: '/outbox', labelKey: 'nav.outbox', icon: Send },
+    { href: '/campaigns', labelKey: 'nav.campaigns', icon: Megaphone },
+    { href: '/templates', labelKey: 'nav.templates', icon: FileText },
   ],
-  [{ href: '/settings', label: 'Settings', icon: Settings }],
+  [{ href: '/settings', labelKey: 'nav.settings', icon: Settings }],
 ];
 
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { data: summary } = useSummary();
   return (
-    <nav aria-label="Main" className="flex flex-col gap-4">
+    <nav aria-label={tx('nav.main')} className="flex flex-col gap-4">
       {NAV.map((group, i) => (
         <ul key={i} className="flex flex-col gap-0.5">
           {group.map(item => {
@@ -63,9 +65,12 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                   )}
                 >
                   <item.icon className="size-4" aria-hidden />
-                  <span className="flex-1">{item.label}</span>
+                  <span className="flex-1">{tx(item.labelKey)}</span>
                   {count ? (
-                    <span className="tabular text-sm text-rail-foreground" aria-label={`${count} to review`}>
+                    <span
+                      className="tabular text-sm text-rail-foreground"
+                      aria-label={tx('nav.toReview', { n: count })}
+                    >
                       {count}
                     </span>
                   ) : null}
@@ -90,7 +95,7 @@ function Account() {
         variant="ghost"
         size="icon-sm"
         className="text-rail-muted hover:bg-rail-active hover:text-rail-foreground"
-        aria-label="Log out"
+        aria-label={tx('nav.logOut')}
         onClick={() => void logout()}
       >
         <LogOut />
@@ -101,8 +106,8 @@ function Account() {
 
 function Brand() {
   return (
-    <Link href="/dashboard" className="px-3 text-lg font-semibold tracking-[-0.01em] text-rail-foreground">
-      JobBuddy
+    <Link href="/dashboard" className="px-3 text-rail-foreground">
+      <BrandWordmark />
     </Link>
   );
 }
@@ -135,13 +140,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               variant="ghost"
               size="icon"
               className="text-rail-foreground hover:bg-rail-active hover:text-rail-foreground"
-              aria-label="Open menu"
+              aria-label={tx('nav.openMenu')}
             >
               <Menu />
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="w-72 border-none bg-rail p-4 text-rail-foreground">
-            <SheetTitle className="sr-only">Menu</SheetTitle>
+            <SheetTitle className="sr-only">{tx('nav.menu')}</SheetTitle>
             <div className="flex h-full flex-col justify-between pt-8">
               <Nav onNavigate={() => setMenuOpen(false)} />
               <Account />

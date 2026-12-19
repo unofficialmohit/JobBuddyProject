@@ -22,6 +22,7 @@ import {
   jobMatches,
   jobs,
   outboundEmails,
+  resumes,
   suppressions,
   templates,
   type Db,
@@ -34,6 +35,7 @@ import type {
   EmailListQuery,
   EmailStatus,
   EmailView,
+  JobCampaign,
   SuppressionReason,
   SuppressionView,
   TemplateView,
@@ -208,7 +210,7 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
     /* ---------- campaigns ---------- */
 
     async campaigns(userId: string): Promise<CampaignView[]> {
-      const [rows, counts] = await Promise.all([
+      const [rows, counts, mine] = await Promise.all([
         db.select().from(campaigns).where(eq(campaigns.userId, userId)).orderBy(desc(campaigns.createdAt)),
         db
           .select({
@@ -220,7 +222,13 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
           .from(outboundEmails)
           .where(eq(outboundEmails.userId, userId))
           .groupBy(outboundEmails.campaignId, outboundEmails.status),
+        db
+          .select({ id: resumes.id, name: resumes.name, fileName: resumes.fileName, isPrimary: resumes.isPrimary })
+          .from(resumes)
+          .where(eq(resumes.userId, userId)),
       ]);
+      const label = (r: { name: string; fileName: string } | undefined) => (r ? r.name || r.fileName : null);
+      const fallback = mine.find(r => r.isPrimary);
       const of = (id: string, key: 'n' | 'first') =>
         Object.fromEntries(counts.filter(x => x.campaignId === id && x[key]).map(x => [x.status, x[key]]));
       return rows.map(c => ({
@@ -230,6 +238,8 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
         templateId: c.templateId,
         followUpTemplateIds: c.followUpTemplateIds,
         attachResume: c.attachResume,
+        resumeId: c.resumeId,
+        resumeName: label(mine.find(r => r.id === c.resumeId) ?? fallback),
         useAi: c.useAi,
         createdAt: c.createdAt.toISOString(),
         counts: of(c.id, 'n'),
@@ -525,6 +535,42 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
         .from(outboundEmails)
         .where(and(eq(outboundEmails.userId, userId), gte(outboundEmails.sentAt, since)));
       return row?.n ?? 0;
+    },
+
+    /** When this account sent its first email, for the warm-up cap. */
+    async firstSent(userId: string): Promise<Date | null> {
+      const [row] = await db
+        .select({ sentAt: outboundEmails.sentAt })
+        .from(outboundEmails)
+        .where(and(eq(outboundEmails.userId, userId), isNotNull(outboundEmails.sentAt)))
+        .orderBy(asc(outboundEmails.sentAt))
+        .limit(1);
+      return row?.sentAt ?? null;
+    },
+
+    /** The campaign each job is in: its live first email (not cancelled or failed). */
+    async jobCampaigns(userId: string, jobIds: string[]): Promise<Map<string, JobCampaign>> {
+      if (!jobIds.length) return new Map();
+      const rows = await db
+        .select({
+          jobId: outboundEmails.jobId,
+          campaignId: campaigns.id,
+          campaignName: campaigns.name,
+          emailId: outboundEmails.id,
+          toEmail: outboundEmails.toEmail,
+          status: outboundEmails.status,
+        })
+        .from(outboundEmails)
+        .innerJoin(campaigns, eq(campaigns.id, outboundEmails.campaignId))
+        .where(
+          and(
+            eq(outboundEmails.userId, userId),
+            eq(outboundEmails.step, 0),
+            inArray(outboundEmails.jobId, jobIds),
+            notInArray(outboundEmails.status, DEAD),
+          ),
+        );
+      return new Map(rows.flatMap(({ jobId, ...r }) => (jobId ? [[jobId, r] as const] : [])));
     },
 
     async lastSent(userId: string): Promise<{ id: string; sentAt: Date } | null> {

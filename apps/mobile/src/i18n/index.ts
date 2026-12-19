@@ -1,14 +1,30 @@
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import { en } from '@mobile/i18n/en';
+import { resources } from '@mobile/i18n/resources';
+import { LANGUAGES, type Language } from '@mobile/i18n/languages';
+import { usePreferences } from '@mobile/store/preferences';
+
+/** The phone's language when the app speaks it, else English. */
+function deviceLanguage(): Language {
+  const tag = Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase();
+  return LANGUAGES.find(l => tag === l.code || tag.startsWith(`${l.code}-`))?.code ?? 'en';
+}
+
+const currentLanguage = (): Language => usePreferences.getState().language ?? deviceLanguage();
 
 void i18next.use(initReactI18next).init({
-  lng: 'en',
+  lng: currentLanguage(),
   fallbackLng: 'en',
-  resources: { en: { translation: en } },
+  resources,
+  initAsync: false,
   interpolation: { escapeValue: false },
   returnNull: false,
 });
 
-/** Every visible string goes through here (English only for now). */
+usePreferences.subscribe(s => {
+  const next = s.language ?? deviceLanguage();
+  if (next !== i18next.language) void i18next.changeLanguage(next);
+});
+
+/** Every visible string goes through here. */
 export const tx = (key: string, vars?: Record<string, unknown>) => i18next.t(key, vars ?? {});

@@ -17,7 +17,7 @@ import {
 } from '@jobbuddy/shared';
 import { EmptyState, ErrorNote } from '@web/components/common/empty-state';
 import { NativeSelect } from '@web/components/common/native-select';
-import { BUCKET_LABEL, FitScore } from '@web/components/common/status';
+import { FitScore, bucketLabel } from '@web/components/common/status';
 import { Workspace } from '@web/components/common/workspace';
 import { Button } from '@web/components/ui/button';
 import { Checkbox } from '@web/components/ui/checkbox';
@@ -27,14 +27,15 @@ import { useJobs, useLastRefresh, useRefreshJobs, type JobFilters } from '@web/f
 import { ImportJobDialog } from '@web/features/jobs/import-dialog';
 import { JobDetailView } from '@web/features/jobs/job-detail';
 import { DraftDialog } from '@web/features/outreach/draft-dialog';
-import { WORK_MODE_LABEL, ago, num, plural } from '@web/lib/format';
+import { ago, num, plural, workModeLabel } from '@web/lib/format';
 import { useMedia } from '@web/lib/use-media';
 import { useJobSelection } from '@web/store/selection';
+import { tx } from '@web/i18n';
 
-const STATUS_VIEWS: Record<string, { label: string; status: MatchStatus[] }> = {
-  open: { label: 'New and shortlisted', status: ['new', 'shortlisted'] },
-  shortlisted: { label: 'Shortlisted', status: ['shortlisted'] },
-  dismissed: { label: 'Dismissed', status: ['dismissed'] },
+const STATUS_VIEWS: Record<string, { labelKey: string; status: MatchStatus[] }> = {
+  open: { labelKey: 'jobs.views.open', status: ['new', 'shortlisted'] },
+  shortlisted: { labelKey: 'jobs.views.shortlisted', status: ['shortlisted'] },
+  dismissed: { labelKey: 'jobs.views.dismissed', status: ['dismissed'] },
 };
 
 /** Filters live in the URL, so a reload or a shared link shows the same list. */
@@ -78,7 +79,7 @@ function JobRow({
 }) {
   const facts = [
     job.location,
-    job.workMode ? WORK_MODE_LABEL[job.workMode] : null,
+    job.workMode ? workModeLabel(job.workMode) : null,
     job.postedAt ? ago(job.postedAt) : null,
   ]
     .filter(Boolean)
@@ -94,7 +95,7 @@ function JobRow({
       <Checkbox
         checked={picked}
         onCheckedChange={onPick}
-        aria-label={`Pick ${job.title} at ${job.company} for drafting`}
+        aria-label={tx('jobs.list.pick', { title: job.title, company: job.company })}
         className="mt-1"
       />
       <Link
@@ -106,7 +107,10 @@ function JobRow({
         <p className="flex items-center gap-1.5 font-medium">
           <span className="truncate">{job.title}</span>
           {job.match.status === 'shortlisted' ? (
-            <Bookmark className="size-3.5 flex-none fill-current text-primary" aria-label="Shortlisted" />
+            <Bookmark
+              className="size-3.5 flex-none fill-current text-primary"
+              aria-label={tx('jobs.list.shortlisted')}
+            />
           ) : null}
         </p>
         <p className="truncate text-sm text-muted-foreground">
@@ -118,6 +122,9 @@ function JobRow({
     </li>
   );
 }
+
+/** Wait this long after the last keystroke before searching, so each letter doesn't start a new search. */
+const SEARCH_DEBOUNCE_MS = 2000;
 
 export function JobsScreen() {
   const { filters, bucketParam, view, mode, selected, set } = useFilters();
@@ -134,10 +141,10 @@ export function JobsScreen() {
   const total = jobs.data?.pages[0]?.total ?? 0;
   const pickedList = Object.values(picked);
 
-  // typing searches after a short pause; Enter searches at once
+  // typing searches 2 s after the last keystroke; Enter searches at once
   useEffect(() => {
     if (search === filters.q) return;
-    const t = setTimeout(() => set({ q: search, job: null }), 350);
+    const t = setTimeout(() => set({ q: search, job: null }), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `set` changes with every URL change
   }, [search]);
@@ -154,13 +161,14 @@ export function JobsScreen() {
 
   const runRefresh = () =>
     refresh.mutate(undefined, {
-      onSuccess: r => toast.success(`${plural(r.added, 'new job')}, ${num(r.scored)} scored`),
+      onSuccess: r =>
+        toast.success(tx('jobs.list.refreshed', { added: plural(r.added, 'newJob'), scored: num(r.scored) })),
       onError: err => toast.error(err.message),
     });
 
   return (
     <Workspace
-      title="Jobs"
+      title={tx('jobs.list.title')}
       tools={
         <>
           <form
@@ -174,8 +182,8 @@ export function JobsScreen() {
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
-              aria-label="Search jobs"
-              placeholder="Title, company or skill"
+              aria-label={tx('jobs.list.search')}
+              placeholder={tx('jobs.list.searchHint')}
               className="h-9 w-64 pl-8"
               value={search}
               onChange={e => setSearch(e.target.value)}
@@ -184,26 +192,37 @@ export function JobsScreen() {
           <ImportJobDialog />
           <Button onClick={runRefresh} disabled={refresh.isPending}>
             <RefreshCw className={cn(refresh.isPending && 'animate-spin')} />
-            {refresh.isPending ? 'Fetching jobs…' : 'Refresh'}
+            {refresh.isPending ? tx('jobs.list.fetching') : tx('jobs.list.refresh')}
           </Button>
         </>
       }
       scope={
         <>
-          <span>{jobs.isPending ? 'Loading…' : `Showing ${num(list.length)} of ${plural(total, 'job')}`}</span>
+          <span>
+            {jobs.isPending
+              ? tx('jobs.list.loading')
+              : tx('jobs.list.showing', { shown: num(list.length), total: plural(total, 'job') })}
+          </span>
           {last.data ? (
             <span>
-              Updated {ago(last.data.finishedAt)}: {plural(last.data.added, 'new job')}
-              {last.data.stats.some(s => s.error)
-                ? `, ${plural(last.data.stats.filter(s => s.error).length, 'source')} failed`
-                : ''}
+              {tx('jobs.list.updated', { when: ago(last.data.finishedAt), added: plural(last.data.added, 'newJob') })}
+              {last.data.stats.some(s => s.error) ? (
+                <>
+                  ,{' '}
+                  <Link className="underline" href={'/settings?section=sources'}>
+                    {tx('jobs.list.sourcesFailed', {
+                      count: plural(last.data.stats.filter(s => s.error).length, 'source'),
+                    })}
+                  </Link>
+                </>
+              ) : null}
             </span>
           ) : null}
         </>
       }
     >
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div role="group" aria-label="Match" className="flex rounded-lg border bg-card p-0.5">
+        <div role="group" aria-label={tx('jobs.list.match')} className="flex rounded-lg border bg-card p-0.5">
           {[...MATCH_BUCKETS, 'all' as const].map(b => (
             <button
               key={b}
@@ -212,43 +231,43 @@ export function JobsScreen() {
               onClick={() => set({ bucket: b === 'qualified' ? null : b, job: null })}
               className="rounded-md px-3 py-1 text-sm text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground"
             >
-              {b === 'all' ? 'All' : BUCKET_LABEL[b]}
+              {b === 'all' ? tx('jobs.list.all') : bucketLabel(b)}
             </button>
           ))}
         </div>
         <NativeSelect
-          aria-label="Status"
+          aria-label={tx('jobs.list.status')}
           className="w-48"
           value={view}
           onChange={e => set({ view: e.target.value === 'open' ? null : e.target.value, job: null })}
         >
           {Object.entries(STATUS_VIEWS).map(([k, v]) => (
             <option key={k} value={k}>
-              {v.label}
+              {tx(v.labelKey)}
             </option>
           ))}
         </NativeSelect>
         <NativeSelect
-          aria-label="Work mode"
+          aria-label={tx('jobs.list.workMode')}
           className="w-36"
           value={mode ?? ''}
           onChange={e => set({ mode: e.target.value || null, job: null })}
         >
-          <option value="">Any work mode</option>
+          <option value="">{tx('jobs.list.anyMode')}</option>
           {WORK_MODES.map(m => (
             <option key={m} value={m}>
-              {WORK_MODE_LABEL[m]}
+              {workModeLabel(m)}
             </option>
           ))}
         </NativeSelect>
         <NativeSelect
-          aria-label="Sort"
+          aria-label={tx('jobs.list.sort')}
           className="w-36"
           value={filters.sort}
           onChange={e => set({ sort: e.target.value === 'recent' ? 'recent' : null })}
         >
-          <option value="score">Best match</option>
-          <option value="recent">Newest</option>
+          <option value="score">{tx('jobs.list.bestMatch')}</option>
+          <option value="recent">{tx('jobs.list.newest')}</option>
         </NativeSelect>
       </div>
 
@@ -263,23 +282,23 @@ export function JobsScreen() {
       ) : !list.length ? (
         total === 0 && !filters.q && bucketParam === 'qualified' && view === 'open' && !mode ? (
           <EmptyState
-            title="No qualified jobs yet"
+            title={tx('jobs.list.noQualified')}
             action={
               <div className="flex gap-2">
                 <Button onClick={runRefresh} disabled={refresh.isPending}>
-                  Refresh now
+                  {tx('jobs.list.refreshNow')}
                 </Button>
                 <Button variant="outline" onClick={() => set({ bucket: 'review' })}>
-                  See jobs to review
+                  {tx('jobs.list.seeReview')}
                 </Button>
               </div>
             }
           >
-            Jobs refresh every 6 hours from company job boards, remote boards and any job APIs you added keys for.
+            {tx('jobs.list.refreshNote')}
           </EmptyState>
         ) : (
           <EmptyState
-            title="Nothing matches these filters"
+            title={tx('jobs.list.noMatch')}
             action={
               <Button
                 variant="outline"
@@ -288,7 +307,7 @@ export function JobsScreen() {
                   set({ bucket: null, view: null, mode: null, q: null, sort: null, job: null });
                 }}
               >
-                Clear filters
+                {tx('jobs.list.clearFilters')}
               </Button>
             }
           />
@@ -296,7 +315,7 @@ export function JobsScreen() {
       ) : (
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)]">
           <div>
-            <ul className="overflow-hidden rounded-lg border bg-card" aria-label="Jobs">
+            <ul className="overflow-hidden rounded-lg border bg-card" aria-label={tx('jobs.list.jobsLabel')}>
               {list.map(job => (
                 <JobRow
                   key={job.id}
@@ -315,7 +334,9 @@ export function JobsScreen() {
                 onClick={() => void jobs.fetchNextPage()}
                 disabled={jobs.isFetchingNextPage}
               >
-                {jobs.isFetchingNextPage ? 'Loading…' : `Show more (${num(total - list.length)} left)`}
+                {jobs.isFetchingNextPage
+                  ? tx('jobs.list.loading')
+                  : tx('jobs.list.showMore', { n: num(total - list.length) })}
               </Button>
             ) : null}
           </div>
@@ -330,14 +351,14 @@ export function JobsScreen() {
       {pickedList.length ? (
         <div className="sticky bottom-4 z-20 mt-4 flex flex-wrap items-center gap-3 rounded-lg border bg-popover px-4 py-3 shadow-[0_8px_24px_-12px_rgb(0_0_0/0.35)]">
           <p className="flex-1 text-sm">
-            <span className="font-medium">{plural(pickedList.length, 'job')} picked</span>
-            <span className="text-muted-foreground"> · drafts wait in Review for your approval</span>
+            <span className="font-medium">{tx('jobs.list.picked', { count: plural(pickedList.length, 'job') })}</span>
+            <span className="text-muted-foreground"> · {tx('jobs.list.draftsWait')}</span>
           </p>
           <Button variant="ghost" size="sm" onClick={clear}>
-            Clear
+            {tx('jobs.list.clear')}
           </Button>
           <Button size="sm" onClick={() => setDraftOpen(true)}>
-            Draft emails
+            {tx('jobs.list.draftEmails')}
           </Button>
         </div>
       ) : null}

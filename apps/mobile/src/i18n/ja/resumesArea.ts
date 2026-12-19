@@ -1,0 +1,33 @@
+/** Several resumes: the list, the picker for a campaign. */
+export const resumesArea = {
+  resumes: {
+    title: '履歴書',
+    intro:
+      '職種ごとに履歴書を追加できます。キャンペーンは選んだ履歴書を送ります。選んでいない場合は既定の履歴書を使います。',
+    empty: '履歴書はまだありません。下から最初の1通を追加してください。',
+    addTitle: '履歴書を追加',
+    nameLabel: '名前',
+    nameHint: '自分用の名前です。例：「フロントエンド用履歴書」',
+    namePlaceholder: 'フロントエンド用履歴書',
+    add: '履歴書を追加',
+    adding: '追加中…',
+    added: '履歴書を追加しました',
+    renamed: '履歴書の名前を変更しました',
+    defaultSet: '{{name}} を既定にしました',
+    deleted: '履歴書を削除しました',
+    defaultBadge: '既定',
+    makeDefault: '既定にする',
+    rename: '名前を変更',
+    preview: 'プレビュー',
+    delete: '削除',
+    deleteTitle: '{{name}} を削除しますか？',
+    deleteBody: 'これを使っているキャンペーンは、代わりに既定の履歴書を送ります。元に戻せません。',
+    pickerLabel: '履歴書',
+    pickerHint: 'このキャンペーンの最初のメールに添付されます。',
+    pickerDefault: '{{name}}（既定）',
+    pickerNone: '履歴書がまだ追加されていません。',
+    pickerManage: '履歴書を追加・管理',
+    onCampaign: '履歴書：{{name}}',
+    previewBody: '{{file}}\n{{size}} KB · {{date}} に追加',
+  },
+};

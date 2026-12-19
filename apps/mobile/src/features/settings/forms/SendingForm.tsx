@@ -62,6 +62,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), settings }: FormProps 
   const [weekdays, setWeekdays] = useState<number[]>(r.weekdays);
   const [followUps, setFollowUps] = useState(r.followUps.map(String));
   const [stopOnReply, setStopOnReply] = useState(r.stopOnReply);
+  const [warmUp, setWarmUp] = useState(r.warmUp);
   const [cooldown, setCooldown] = useState(String(r.companyCooldownDays));
   const [local, setLocal] = useState<Record<string, string>>({});
 
@@ -76,6 +77,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), settings }: FormProps 
       timezone,
       followUps: followUps.map(Number),
       stopOnReply,
+      warmUp,
       companyCooldownDays: Number(cooldown),
     });
     setLocal(zodErrors(checked.error));
@@ -95,6 +97,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), settings }: FormProps 
     <View style={gap.form}>
       <TextField
         label={tx('sending.daily')}
+        placeholder={tx('placeholders.dailyLimit')}
         value={daily}
         onChangeText={setDaily}
         {...num}
@@ -104,12 +107,19 @@ function Inner({ onDone, submitLabel = tx('common.save'), settings }: FormProps 
       <Field label={tx('sending.gap')} hint={tx('sending.gapHint')} error={e.maxDelayMinutes ?? e.minDelayMinutes}>
         <View style={[gap.row, { alignItems: 'center' }]}>
           <View style={gap.cell}>
-            <TextField accessibilityLabel={tx('sending.gapMin')} value={minDelay} onChangeText={setMinDelay} {...num} />
+            <TextField
+              accessibilityLabel={tx('sending.gapMin')}
+              placeholder={tx('placeholders.gapMin')}
+              value={minDelay}
+              onChangeText={setMinDelay}
+              {...num}
+            />
           </View>
           <Text color="textDim">{tx('common.to')}</Text>
           <View style={gap.cell}>
             <TextField
               accessibilityLabel={tx('sending.gapMax')}
+              placeholder={tx('placeholders.gapMax')}
               value={maxDelay}
               onChangeText={setMaxDelay}
               {...num}
@@ -165,6 +175,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), settings }: FormProps 
               <View style={{ width: 88 }}>
                 <TextField
                   accessibilityLabel={tx('sending.followUpDays', { n: i + 1 })}
+                  placeholder={tx('placeholders.followUpDays')}
                   value={days}
                   onChangeText={v => setFollowUps(list => list.map((d, j) => (j === i ? v : d)))}
                   {...num}
@@ -199,8 +210,15 @@ function Inner({ onDone, submitLabel = tx('common.save'), settings }: FormProps 
         value={stopOnReply}
         onChange={setStopOnReply}
       />
+      <SwitchRow
+        label={tx('addCampaign.warmUp')}
+        hint={tx('addCampaign.warmUpHint')}
+        value={warmUp}
+        onChange={setWarmUp}
+      />
       <TextField
         label={tx('sending.cooldown')}
+        placeholder={tx('placeholders.cooldownDays')}
         value={cooldown}
         onChangeText={setCooldown}
         {...num}

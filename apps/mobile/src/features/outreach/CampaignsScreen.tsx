@@ -8,10 +8,12 @@ import { tx } from '@mobile/i18n';
 import { num } from '@mobile/lib/format';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing, useTheme } from '@mobile/theme';
+import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 
 export function CampaignsScreen({ navigation }: AppScreen<'Campaigns'>) {
   const { colors } = useTheme();
-  const { data: campaigns, isPending, error, refetch, isRefetching } = useCampaigns();
+  const { data: campaigns, isPending, error, refetch } = useCampaigns();
+  const pull = usePullRefresh(refetch);
   const { data: summary } = useSummary();
   const funnel = new Map(summary?.campaigns.map(c => [c.id, c]));
   const create = () => navigation.navigate('Campaign', {});
@@ -24,8 +26,8 @@ export function CampaignsScreen({ navigation }: AppScreen<'Campaigns'>) {
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={() => void refetch()}
+            refreshing={pull.isRefreshing}
+            onRefresh={pull.onRefresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />

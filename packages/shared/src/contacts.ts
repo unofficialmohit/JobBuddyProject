@@ -6,11 +6,16 @@ import { z } from 'zod';
 export const CONTACT_SOURCES = [
   'job_post',
   'website',
+  'scraper',
   'hunter',
   'tomba',
   'snov',
   'apollo',
   'getprospect',
+  'skrap',
+  'leadmagic',
+  'prospeo',
+  'ai',
   'pattern',
   'manual',
   'csv',
@@ -20,11 +25,16 @@ export type ContactSource = (typeof CONTACT_SOURCES)[number];
 export const DISCOVERY_STEPS = [
   'job_post',
   'website',
+  'scraper',
   'hunter',
   'tomba',
   'snov',
   'apollo',
   'getprospect',
+  'skrap',
+  'leadmagic',
+  'prospeo',
+  'ai',
   'pattern',
 ] as const;
 export type DiscoveryStepName = (typeof DISCOVERY_STEPS)[number];
@@ -104,3 +114,69 @@ export const contactListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 export type ContactListQuery = z.output<typeof contactListQuerySchema>;
+
+/* ---------- email finders (discovery steps the user can turn off) ---------- */
+
+/** Every step except reading the posting itself, which is free and always on. */
+export const EMAIL_FINDERS = DISCOVERY_STEPS.filter(
+  (s): s is Exclude<DiscoveryStepName, 'job_post'> => s !== 'job_post',
+);
+export type EmailFinder = (typeof EMAIL_FINDERS)[number];
+
+export const emailFindersSchema = z.object({
+  disabled: z.array(z.enum(EMAIL_FINDERS as [EmailFinder, ...EmailFinder[]])).max(EMAIL_FINDERS.length),
+});
+export type EmailFindersInput = z.infer<typeof emailFindersSchema>;
+
+/** One finder with its on/off state and whether it can run now (`needs`: what is missing). */
+export type EmailFinderStatus = {
+  finder: EmailFinder;
+  enabled: boolean;
+  ready: boolean;
+  needs: 'key' | 'ai' | 'scraper' | null;
+};
+
+/* ---------- company inboxes ---------- */
+
+/** Shared mailboxes worth checking at a company, best first: hiring ones, then general ones. */
+export const COMPANY_INBOXES = [
+  'hr',
+  'careers',
+  'jobs',
+  'recruitment',
+  'recruiting',
+  'talent',
+  'hiring',
+  'people',
+  'hello',
+  'info',
+  'contact',
+  'sales',
+  'support',
+  'admin',
+  'team',
+  'office',
+] as const;
+
+/** Sources that show the address really exists on the web (not a guess). */
+const SEEN_SOURCES: ReadonlySet<ContactSource> = new Set(['job_post', 'website', 'scraper']);
+
+/**
+ * Position of a contact among the company inboxes (0 = best), or -1 when it is not one. A shared mailbox counts
+ * only when the mail server confirmed it or it was seen on the posting or the company's site: never a pure guess.
+ */
+export function companyInboxRank(c: { email: string; verified: boolean; source: ContactSource }): number {
+  if (!c.verified && !SEEN_SOURCES.has(c.source)) return -1;
+  return (COMPANY_INBOXES as readonly string[]).indexOf((c.email.split('@')[0] ?? '').toLowerCase());
+}
+
+/** Splits contacts into people and other contacts, and the company inboxes (hr@, careers@ first). */
+export function splitCompanyInboxes<T extends { email: string; verified: boolean; source: ContactSource }>(
+  contacts: T[],
+): { others: T[]; inboxes: T[] } {
+  const inboxes = contacts
+    .filter(c => companyInboxRank(c) >= 0)
+    .sort((a, b) => companyInboxRank(a) - companyInboxRank(b));
+  const set = new Set(inboxes);
+  return { others: contacts.filter(c => !set.has(c)), inboxes };
+}

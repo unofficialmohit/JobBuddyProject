@@ -5,14 +5,17 @@ import { PASTED_JOB_URL, skillLabel, type JobDetail, type MatchReason } from '@j
 import { Button, ErrorNote, FitScore, Section, Skeleton, Text } from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
 import { BackBar } from '@mobile/features/jobs/BackBar';
+import { JobCampaignAction } from '@mobile/features/jobs/JobCampaignAction';
 import { JobContacts } from '@mobile/features/jobs/JobContacts';
 import { useAiScore, useJob, useJobAction } from '@mobile/features/jobs/api';
 import { sourceName } from '@mobile/features/jobs/labels';
 import { tx } from '@mobile/i18n';
-import { ago, salary, WORK_MODE_LABEL } from '@mobile/lib/format';
+import { ago, postedOn, salary, WORK_MODE_LABEL } from '@mobile/lib/format';
 import type { AppScreen } from '@mobile/navigation/types';
 import { Screen } from '@mobile/components/ui';
 import { radius, spacing, useTheme } from '@mobile/theme';
+import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
+import { leave } from '@mobile/navigation/actions';
 
 function Reasons({ reasons }: { reasons: MatchReason[] }) {
   const { colors } = useTheme();
@@ -114,10 +117,11 @@ function AiFit({ job }: { job: JobDetail }) {
 
 export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
   const { id } = route.params;
-  const { data: job, isPending, error, refetch, isRefetching } = useJob(id);
+  const { data: job, isPending, error, refetch } = useJob(id);
+  const pull = usePullRefresh(refetch);
   const act = useJobAction();
   const [showFull, setShowFull] = useState(false);
-  const back = () => navigation.goBack();
+  const back = () => leave(navigation);
 
   if (!job) {
     return (
@@ -141,19 +145,17 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
     job.location,
     job.workMode ? WORK_MODE_LABEL[job.workMode] : null,
     salary(job.salary),
-    job.postedAt ? tx('jobDetail.posted', { when: ago(job.postedAt) }) : null,
+    job.postedAt ? tx('jobDetail.posted', { when: `${postedOn(job.postedAt)} · ${ago(job.postedAt)}` }) : null,
   ].filter(Boolean);
   const description = job.description.trim();
   const long = description.length > 1800;
-  const draft = (contactId?: string) =>
-    navigation.navigate('Draft', { jobId: job.id, ...(contactId ? { contactId } : {}) });
 
   return (
     <Screen
       edges={['top', 'bottom']}
-      refreshing={isRefetching}
-      onRefresh={() => void refetch()}
-      footer={<Button label={tx('jobDetail.draft')} onPress={() => draft()} block />}
+      refreshing={pull.isRefreshing}
+      onRefresh={pull.onRefresh}
+      footer={<JobCampaignAction jobId={job.id} />}
     >
       <BackBar title={job.company} onBack={back} />
       <View style={styles.head}>
@@ -220,7 +222,7 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
 
       <AiFit job={job} />
 
-      <JobContacts jobId={job.id} company={job.company} onDraftTo={draft} />
+      <JobContacts jobId={job.id} company={job.company} />
 
       {description ? (
         <Section title={tx('jobDetail.thePosting')}>

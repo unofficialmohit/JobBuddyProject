@@ -6,20 +6,28 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
 import { queryClient } from '@mobile/api/queryClient';
+import { BackendGate } from '@mobile/app/BackendGate';
+import { SendingNotice } from '@mobile/backend/SendingNotice';
 import { ErrorBoundary } from '@mobile/app/ErrorBoundary';
 import { RootNavigator } from '@mobile/navigation/RootNavigator';
+import { usePreferences } from '@mobile/store/preferences';
 import { fonts, useTheme } from '@mobile/theme';
 
 export default function App() {
   const { colors, dark } = useTheme();
+  // Screens read their words when they render, so a new language redraws the whole tree.
+  const language = usePreferences(s => s.language);
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <KeyboardProvider>
           <QueryClientProvider client={queryClient}>
             <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
-            <ErrorBoundary>
-              <RootNavigator />
+            <ErrorBoundary key={language ?? 'device'}>
+              <BackendGate>
+                <RootNavigator />
+                <SendingNotice />
+              </BackendGate>
             </ErrorBoundary>
             <Toaster
               position="top-center"

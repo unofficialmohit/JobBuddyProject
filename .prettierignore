@@ -7,7 +7,6 @@ next-env.d.ts
 .yarn
 yarn.lock
 packages/db/migrations
-spikes
 # Hand-written docs: Prettier would re-pad every markdown table
 *.md
 # Local tool folders at the root (git-ignored, not project code)
@@ -15,3 +14,7 @@ spikes
 # Native projects of the phone app
 apps/mobile/android
 apps/mobile/ios
+apps/mobile/nodejs-assets
+
+# saved web pages used as scraper test fixtures
+apps/scraper/tests/fixtures/

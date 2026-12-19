@@ -1,0 +1,33 @@
+/** Several resumes: the list, the picker for a campaign. */
+export const resumesArea = {
+  resumes: {
+    title: 'Your resumes',
+    intro:
+      'Add a resume for each kind of role. A campaign sends the one you pick; the default is used when a campaign has none.',
+    empty: 'No resumes yet. Add your first one below.',
+    addTitle: 'Add a resume',
+    nameLabel: 'Name',
+    nameHint: 'For you only, e.g. “Frontend resume”.',
+    namePlaceholder: 'Frontend resume',
+    add: 'Add resume',
+    adding: 'Adding…',
+    added: 'Resume added',
+    renamed: 'Resume renamed',
+    defaultSet: '{{name}} is now your default',
+    deleted: 'Resume deleted',
+    defaultBadge: 'Default',
+    makeDefault: 'Make default',
+    rename: 'Rename',
+    preview: 'Preview',
+    delete: 'Delete',
+    deleteTitle: 'Delete {{name}}?',
+    deleteBody: 'Campaigns that use it will send your default resume instead. This cannot be undone.',
+    pickerLabel: 'Resume',
+    pickerHint: 'Attached to the first email of this campaign.',
+    pickerDefault: '{{name}} (default)',
+    pickerNone: 'No resume added yet.',
+    pickerManage: 'Add or manage resumes',
+    onCampaign: 'Resume: {{name}}',
+    previewBody: '{{file}}\n{{size}} KB · added {{date}}',
+  },
+};

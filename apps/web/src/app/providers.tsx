@@ -2,9 +2,11 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
-import { useState } from 'react';
+import { createContext, use, useState } from 'react';
 import { Toaster } from '@web/components/ui/sonner';
 import { TooltipProvider } from '@web/components/ui/tooltip';
+import { applyLanguage, LANGUAGE_COOKIE } from '@web/i18n';
+import type { Language } from '@web/i18n/languages';
 import { ApiError } from '@web/lib/api';
 
 function makeClient() {
@@ -20,15 +22,37 @@ function makeClient() {
   });
 }
 
-export function Providers({ children }: { children: React.ReactNode }) {
+const LanguageContext = createContext<{ language: Language; setLanguage: (l: Language) => void } | null>(null);
+
+/** The current language and a way to change it at once, without a reload. */
+export function useLanguage() {
+  const value = use(LanguageContext);
+  if (!value) throw new Error('useLanguage outside Providers');
+  return value;
+}
+
+export function Providers({ language: initial, children }: { language: Language; children: React.ReactNode }) {
   const [client] = useState(makeClient);
+  const [language, setState] = useState(initial);
+  // strings are bundled, so switching is synchronous and this render already reads the new language
+  applyLanguage(language);
+  const setLanguage = (next: Language) => {
+    document.cookie = `${LANGUAGE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
+    document.documentElement.lang = next;
+    setState(next);
+  };
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={client}>
-        <TooltipProvider delayDuration={300}>
-          {children}
-          <Toaster position="bottom-right" />
-        </TooltipProvider>
+        <LanguageContext value={{ language, setLanguage }}>
+          <TooltipProvider delayDuration={300}>
+            {/* keyed so every screen redraws in the new language */}
+            <div key={language} className="contents">
+              {children}
+            </div>
+            <Toaster position="bottom-right" />
+          </TooltipProvider>
+        </LanguageContext>
       </QueryClientProvider>
     </ThemeProvider>
   );

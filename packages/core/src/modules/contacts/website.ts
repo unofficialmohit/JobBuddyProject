@@ -13,7 +13,7 @@ import {
 
 /** Hosts that are never the company's own site: job boards, ATSs, social networks, link shorteners, free mail. */
 const NOT_COMPANY =
-  /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|myworkdayjobs\.com|myworkdaysite\.com|workday\.com|smartrecruiters\.com|bamboohr\.com|workable\.com|recruitee\.com|breezy\.hr|jobvite\.com|icims\.com|linkedin\.com|twitter\.com|x\.com|facebook\.com|instagram\.com|youtube\.com|youtu\.be|github\.com|gitlab\.com|medium\.com|glassdoor\.[a-z.]+|indeed\.[a-z.]+|naukri\.com|wellfound\.com|angel\.co|ycombinator\.com|google\.com|goo\.gl|bit\.ly|t\.co|lnkd\.in|notion\.site|notion\.so|calendly\.com|typeform\.com|forms\.gle|remotive\.com|remoteok\.com|weworkremotely\.com|himalayas\.app|jobicy\.com|arbeitnow\.com|adzuna\.[a-z.]+|careerjet\.[a-z.]+|jobviewtrack\.com|gmail\.com|googlemail\.com|yahoo\.[a-z.]+|outlook\.com|hotmail\.com|live\.com|icloud\.com|proton\.me|protonmail\.com|zoho\.com|rediffmail\.com)$/;
+  /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|myworkdayjobs\.com|myworkdaysite\.com|workday\.com|smartrecruiters\.com|bamboohr\.com|workable\.com|recruitee\.com|breezy\.hr|jobvite\.com|icims\.com|linkedin\.com|twitter\.com|x\.com|facebook\.com|instagram\.com|youtube\.com|youtu\.be|github\.com|gitlab\.com|medium\.com|glassdoor\.[a-z.]+|indeed\.[a-z.]+|naukri\.com|wellfound\.com|angel\.co|ycombinator\.com|google\.com|goo\.gl|bit\.ly|t\.co|lnkd\.in|notion\.site|notion\.so|calendly\.com|typeform\.com|forms\.gle|remotive\.com|remoteok\.com|weworkremotely\.com|himalayas\.app|jobicy\.com|arbeitnow\.com|adzuna\.[a-z.]+|careerjet\.[a-z.]+|themuse\.com|jooble\.org|devitjobs\.uk|findwork\.dev|jobviewtrack\.com|gmail\.com|googlemail\.com|yahoo\.[a-z.]+|outlook\.com|hotmail\.com|live\.com|icloud\.com|proton\.me|protonmail\.com|zoho\.com|rediffmail\.com)$/;
 
 /** Second-level suffixes where the registrable domain has three labels: acme.co.in, acme.com.au. */
 const TWO_PART_SUFFIX = /\.(co|com|net|org|ac|gov|edu)\.[a-z]{2}$/;
@@ -101,6 +101,8 @@ export async function crawlSite(
   http: Http,
   domain: string,
   sleep: (ms: number) => Promise<void>,
+  /** receives each page's raw text, for steps that read the site more closely */
+  onPage?: (url: string, html: string) => void,
 ): Promise<FoundEmail[]> {
   const base = `https://${domain}`;
   const rules = parseRobots(await http.text(`${base}/robots.txt`).catch(() => ''));
@@ -109,6 +111,7 @@ export async function crawlSite(
     if (!robotsAllows(rules, path)) continue;
     await sleep(PAGE_GAP_MS);
     const html = await http.text(`${base}${path}`).catch(() => '');
+    if (html) onPage?.(`${base}${path}`, html);
     for (const email of extractEmails(html)) {
       if (!sameDomain(emailDomain(email), domain) || found.has(email)) continue;
       const confidence = inboxConfidence(email, false);

@@ -60,6 +60,8 @@ export const sendingRulesSchema = z
     stopOnReply: z.boolean().default(true),
     /** do not email a second person at the same company within this many days */
     companyCooldownDays: z.number().int().min(0).max(365).default(30),
+    /** a new account starts at 5 emails a day and adds 3 a day up to the daily limit, which mail providers trust more */
+    warmUp: z.boolean().default(true),
   })
   .refine(r => r.minDelayMinutes <= r.maxDelayMinutes, {
     message: 'Minimum delay must be less than maximum delay',

@@ -1,5 +1,6 @@
 import { cn } from 'cn';
 import { Label } from '@web/components/ui/label';
+import { tx } from '@web/i18n';
 
 /** A form row: label, the control, then a hint or the error that replaces it. */
 export function Field({
@@ -23,7 +24,7 @@ export function Field({
     <div className={cn('flex flex-col gap-1.5', className)}>
       <Label htmlFor={htmlFor} className="text-sm font-medium">
         {label}
-        {optional ? <span className="font-normal text-muted-foreground">optional</span> : null}
+        {optional ? <span className="font-normal text-muted-foreground">{tx('common.optional')}</span> : null}
       </Label>
       {children}
       {error ? (

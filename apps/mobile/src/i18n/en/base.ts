@@ -1,5 +1,13 @@
 /** Shared words, enum labels, auth, setup and the settings forms. Screen areas add their own namespace files. */
 export const base = {
+  /** Counted nouns: plural() picks one or many. */
+  nouns: {
+    job: { one: 'job', many: 'jobs' },
+    newJob: { one: 'new job', many: 'new jobs' },
+    source: { one: 'source', many: 'sources' },
+    draft: { one: 'draft', many: 'drafts' },
+    opener: { one: 'opener', many: 'openers' },
+  },
   common: {
     optional: 'Optional',
     save: 'Save',
@@ -42,6 +50,16 @@ export const base = {
   weekday: { 0: 'Sun', 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat' },
   outbox: { firstEmail: 'First email', followUp: 'Follow-up {{n}}' },
   jobs: { scoreLabel: 'Fit {{score}} of 100, {{bucket}}' },
+
+  backend: {
+    starting: 'Starting JobBuddy…',
+    failed: 'JobBuddy could not start',
+    serviceTitle: 'JobBuddy is running',
+    serviceText: 'Sends your approved emails on schedule and checks for replies.',
+    notifyTitle: '{{sent}} of {{limit}} emails sent today',
+    notifyQueued: '{{count}} waiting to send · {{replies}} replies today',
+    notifyIdle: 'Nothing waiting to send · {{replies}} replies today',
+  },
 
   nav: {
     jobs: 'Jobs',
@@ -118,9 +136,9 @@ export const base = {
     current: 'Current resume',
     pick: 'Choose PDF',
     replace: 'Replace PDF',
-    pickHint: 'A PDF up to 5 MB.',
+    pickHint: 'A PDF up to 2 MB.',
     choose: 'Choose your resume PDF',
-    tooBig: 'That file is over 5 MB. Export a smaller PDF.',
+    tooBig: 'That file is over 2 MB. Export a smaller PDF.',
     readFailed: 'Could not read that file. Try another PDF.',
     link: 'Public link',
     linkHint: 'A shareable link to the same resume, for emails that link instead of attach.',
@@ -236,6 +254,7 @@ export const base = {
     notSet: 'Not set',
     server: 'Set on the server',
     saved: 'Saved, ending {{hint}}',
+    getKey: 'Get a key',
     willRemove: 'Will be removed',
     keep: 'Keep',
     savedAll: 'API keys saved',

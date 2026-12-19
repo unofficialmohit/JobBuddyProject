@@ -12,7 +12,8 @@ import { useJobs } from '@web/features/jobs/api';
 import { useEmails, useSummary } from '@web/features/outreach/api';
 import { Rate } from '@web/features/outreach/campaigns-screen';
 import { groupThreads } from '@web/features/outreach/threads';
-import { WORK_MODE_LABEL, day, num, plural } from '@web/lib/format';
+import { day, num, plural, workModeLabel } from '@web/lib/format';
+import { tx } from '@web/i18n';
 
 const NEW_MATCHES = {
   bucket: ['qualified' as const],
@@ -31,22 +32,24 @@ function Waiting() {
     <div className="flex flex-col gap-4 rounded-lg border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <p className="text-lg font-semibold">
-          {summary.drafts ? `${plural(summary.drafts, 'draft')} to review` : 'No drafts waiting'}
+          {summary.drafts
+            ? tx('today.draftsToReview', { count: plural(summary.drafts, 'draft') })
+            : tx('today.noDrafts')}
         </p>
         <p className="text-sm text-muted-foreground">
           {summary.queued
-            ? `${plural(summary.queued, 'approved email')} queued, follow-ups included.`
-            : 'Nothing queued to send.'}
-          {rules ? ` Sending runs ${rules.windowStart}–${rules.windowEnd} on your chosen days.` : ''}
+            ? tx('today.queued', { count: plural(summary.queued, 'approvedEmail') })
+            : tx('today.nothingQueued')}
+          {rules ? ` ${tx('today.sendingRuns', { start: rules.windowStart, end: rules.windowEnd })}` : ''}
         </p>
       </div>
       {summary.drafts ? (
         <Button asChild size="lg">
-          <Link href="/review">Review drafts</Link>
+          <Link href="/review">{tx('today.reviewDrafts')}</Link>
         </Button>
       ) : (
         <Button asChild variant="outline" size="lg">
-          <Link href="/jobs">Find jobs to email</Link>
+          <Link href="/jobs">{tx('today.findJobs')}</Link>
         </Button>
       )}
     </div>
@@ -58,10 +61,10 @@ function TodayLine() {
   if (!summary) return null;
   const { today } = summary;
   const facts: [string, string][] = [
-    ['Sent today', `${num(today.sent)} of ${num(today.limit)}`],
-    ['Left today', num(today.remaining)],
-    ['Replies today', num(today.replies)],
-    ['Bounces today', num(today.bounces)],
+    [tx('today.sentToday'), tx('today.sentOf', { sent: num(today.sent), limit: num(today.limit) })],
+    [tx('today.leftToday'), num(today.remaining)],
+    [tx('today.repliesToday'), num(today.replies)],
+    [tx('today.bouncesToday'), num(today.bounces)],
   ];
   return (
     <dl className="tabular flex flex-wrap gap-x-8 gap-y-2 text-sm">
@@ -83,19 +86,17 @@ function Replies() {
   );
   return (
     <Block
-      title="Replies"
+      title={tx('today.replies')}
       action={
         <Button variant="link" size="sm" asChild>
-          <Link href="/outbox?view=replied">All replies</Link>
+          <Link href="/outbox?view=replied">{tx('today.allReplies')}</Link>
         </Button>
       }
     >
       {replied.isPending ? (
         <Skeleton className="h-24" />
       ) : !threads.length ? (
-        <p className="text-sm text-muted-foreground">
-          No replies yet. They show here as soon as the inbox check finds them.
-        </p>
+        <p className="text-sm text-muted-foreground">{tx('today.noReplies')}</p>
       ) : (
         <ul className="divide-y rounded-lg border bg-card">
           {threads.map(t => {
@@ -107,7 +108,9 @@ function Replies() {
                     <span className="font-medium">{t.first.contact?.name ?? t.first.to}</span>
                     <span className="text-muted-foreground"> · {t.first.company}</span>
                   </span>
-                  <span className="tabular flex-none text-sm text-muted-foreground">emailed {day(last.sentAt)}</span>
+                  <span className="tabular flex-none text-sm text-muted-foreground">
+                    {tx('today.emailed', { date: day(last.sentAt) })}
+                  </span>
                 </Link>
               </li>
             );
@@ -124,10 +127,10 @@ function NewMatches() {
   const total = jobs.data?.pages[0]?.total ?? 0;
   return (
     <Block
-      title="New qualified jobs"
+      title={tx('today.newQualified')}
       action={
         <Button variant="link" size="sm" asChild>
-          <Link href="/jobs">{total > 5 ? `All ${num(total)}` : 'All jobs'}</Link>
+          <Link href="/jobs">{total > 5 ? tx('today.allN', { n: num(total) }) : tx('today.allJobs')}</Link>
         </Button>
       }
     >
@@ -136,7 +139,7 @@ function NewMatches() {
       ) : jobs.error ? (
         <ErrorNote error={jobs.error} />
       ) : !list.length ? (
-        <p className="text-sm text-muted-foreground">No new qualified jobs. The next refresh runs within 6 hours.</p>
+        <p className="text-sm text-muted-foreground">{tx('today.noNewJobs')}</p>
       ) : (
         <ul className="divide-y rounded-lg border bg-card">
           {list.map(job => (
@@ -146,7 +149,7 @@ function NewMatches() {
                   <span className="block truncate font-medium">{job.title}</span>
                   <span className="block truncate text-sm text-muted-foreground">
                     {job.company}
-                    {job.workMode ? ` · ${WORK_MODE_LABEL[job.workMode]}` : ''}
+                    {job.workMode ? ` · ${workModeLabel(job.workMode)}` : ''}
                     {job.location ? ` · ${job.location}` : ''}
                   </span>
                 </span>
@@ -164,23 +167,23 @@ function CampaignFunnel() {
   const { data: summary } = useSummary();
   if (!summary?.campaigns.length) return null;
   return (
-    <Block title="Campaigns">
+    <Block title={tx('today.campaigns')}>
       <div className="overflow-x-auto rounded-lg border bg-card">
         <table className="tabular w-full min-w-[32rem] text-sm">
-          <caption className="sr-only">Results per campaign, first emails only</caption>
+          <caption className="sr-only">{tx('today.funnelCaption')}</caption>
           <thead className="text-left text-muted-foreground">
             <tr className="border-b">
               <th scope="col" className="px-4 py-2.5 font-medium">
-                Campaign
+                {tx('today.colCampaign')}
               </th>
               <th scope="col" className="px-4 py-2.5 text-right font-medium">
-                Drafted
+                {tx('today.colDrafted')}
               </th>
               <th scope="col" className="px-4 py-2.5 text-right font-medium">
-                Sent
+                {tx('today.colSent')}
               </th>
               <th scope="col" className="px-4 py-2.5 text-right font-medium">
-                Replied
+                {tx('today.colReplied')}
               </th>
             </tr>
           </thead>
@@ -209,9 +212,9 @@ function CampaignFunnel() {
 export function TodayScreen() {
   const { error } = useSummary();
   return (
-    <Workspace title="Today" tools={<TodayLine />}>
+    <Workspace title={tx('today.title')} tools={<TodayLine />}>
       {error ? (
-        <EmptyState title="Could not load today’s numbers">
+        <EmptyState title={tx('today.loadError')}>
           <ErrorNote error={error} />
         </EmptyState>
       ) : (

@@ -89,3 +89,26 @@ export function contactRank(c: Pick<FoundEmail, 'email' | 'role' | 'confidence'>
   const kind = HIRING_ROLE.test(role) ? 0 : HIRING_INBOX.test(local) ? 1 : LEADER_ROLE.test(role) ? 2 : 3;
   return conf + kind;
 }
+
+const CONFIDENCE_ORDER: Record<Confidence, number> = { high: 0, medium: 1, low: 2 };
+
+/** Merges two lists of found emails: one entry per address, the higher confidence wins, gaps (name, role, source) are filled. */
+export function mergeFoundEmails(...lists: FoundEmail[][]): FoundEmail[] {
+  const out = new Map<string, FoundEmail>();
+  for (const e of lists.flat()) {
+    const seen = out.get(e.email);
+    if (!seen) {
+      out.set(e.email, e);
+      continue;
+    }
+    const [best, other] = CONFIDENCE_ORDER[e.confidence] < CONFIDENCE_ORDER[seen.confidence] ? [e, seen] : [seen, e];
+    out.set(e.email, {
+      ...best,
+      name: best.name ?? other.name,
+      role: best.role ?? other.role,
+      verified: best.verified || other.verified,
+      sourceUrl: best.sourceUrl ?? other.sourceUrl,
+    });
+  }
+  return [...out.values()];
+}

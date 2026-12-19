@@ -9,6 +9,12 @@ import {
   type StoredSmtp,
 } from '@jobbuddy/db';
 import {
+  FETCH_SOURCES,
+  type FetchSource,
+  type EmailFinder,
+  type EmailFindersInput,
+  EMAIL_FINDERS,
+  type JobSourcesInput,
   PROVIDER_KEYS,
   sendingRulesSchema,
   type AiSettingsInput,
@@ -144,6 +150,26 @@ export function createSettingsService(db: Db, box: SecretBox, config: CoreConfig
 
     async sendingRules(userId: string): Promise<SendingRules> {
       return sendingOf(await load(userId));
+    },
+
+    /** Job sources this user turned off. */
+    async disabledSources(userId: string): Promise<FetchSource[]> {
+      const list = (await load(userId))?.disabledSources ?? [];
+      return list.filter((s): s is FetchSource => (FETCH_SOURCES as readonly string[]).includes(s));
+    },
+
+    async saveDisabledSources(userId: string, input: JobSourcesInput): Promise<void> {
+      await upsert(userId, { disabledSources: [...new Set(input.disabled)] });
+    },
+
+    /** Email finders (discovery steps) this user turned off. */
+    async disabledFinders(userId: string): Promise<EmailFinder[]> {
+      const list = (await load(userId))?.disabledFinders ?? [];
+      return list.filter((s): s is EmailFinder => (EMAIL_FINDERS as readonly string[]).includes(s));
+    },
+
+    async saveDisabledFinders(userId: string, input: EmailFindersInput): Promise<void> {
+      await upsert(userId, { disabledFinders: [...new Set(input.disabled)] });
     },
 
     async imapState(userId: string): Promise<StoredImapState | null> {

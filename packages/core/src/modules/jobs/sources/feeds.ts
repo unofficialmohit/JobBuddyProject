@@ -1,4 +1,3 @@
-import { canonicalJobHash } from '@core/modules/jobs/dedupe';
 import { salaryFrom } from '@core/modules/jobs/infer';
 import { compact, makeJob, parseRssItems } from '@core/modules/jobs/sources/common';
 import { htmlToText } from '@core/modules/jobs/text';
@@ -425,95 +424,6 @@ export const adzuna: JobSourceAdapter = {
           );
         }
         if (results.length < 50) break;
-      }
-    }
-    return compact(out);
-  },
-};
-
-/* ---------------- Careerjet (needs API key) ---------------- */
-
-const CAREERJET_LOCALES: Record<string, string> = {
-  in: 'en_IN',
-  gb: 'en_GB',
-  us: 'en_US',
-  au: 'en_AU',
-  ca: 'en_CA',
-  sg: 'en_SG',
-  ae: 'en_AE',
-  nz: 'en_NZ',
-  ie: 'en_IE',
-  za: 'en_ZA',
-  ph: 'en_PH',
-  pk: 'en_PK',
-  de: 'de_DE',
-  fr: 'fr_FR',
-  es: 'es_ES',
-  nl: 'nl_NL',
-  pl: 'pl_PL',
-};
-
-type CareerjetJob = {
-  title?: string;
-  company?: string;
-  locations?: string;
-  description?: string;
-  date?: string;
-  url?: string;
-  salary_min?: number;
-  salary_max?: number;
-  salary_currency_code?: string;
-  salary_type?: string;
-};
-
-export const careerjet: JobSourceAdapter = {
-  name: 'careerjet',
-  enabled: ctx =>
-    !!ctx.keys.careerjet?.apiKey && !!ctx.keys.careerjet.referer && ctx.query.country in CAREERJET_LOCALES,
-  async fetchJobs(ctx) {
-    const auth = Buffer.from(`${ctx.keys.careerjet?.apiKey ?? ''}:`).toString('base64');
-    // the key only works from the trusted origin registered with Careerjet, sent as Referer
-    const origin = ctx.keys.careerjet?.referer ?? '';
-    const referer = /^https?:\/\//.test(origin) ? origin : `https://${origin}/`;
-    const headers = { authorization: `Basic ${auth}`, referer };
-    const out = [];
-    for (const keywords of ctx.query.designations.slice(0, 3)) {
-      for (const page of [1, 2]) {
-        const params = new URLSearchParams({
-          keywords,
-          locale_code: CAREERJET_LOCALES[ctx.query.country]!,
-          page: String(page),
-          page_size: '50',
-          sort: 'date',
-          user_ip: '127.0.0.1',
-          user_agent:
-            'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36',
-        });
-        const data = await ctx.http.json<{ type?: string; jobs?: CareerjetJob[] }>(
-          `https://search.api.careerjet.net/v4/query?${params.toString()}`,
-          { headers },
-        );
-        if (data.type !== 'JOBS') break;
-        const jobs = data.jobs ?? [];
-        for (const j of jobs) {
-          const title = htmlToText(j.title);
-          if (!ctx.relevant(title)) continue;
-          out.push(
-            makeJob({
-              source: 'careerjet',
-              // its URLs change on every call, so the id is the company + title + place fingerprint
-              externalId: canonicalJobHash({ company: j.company ?? '', title, location: j.locations ?? null }),
-              company: j.company,
-              title,
-              location: j.locations,
-              description: htmlToText(j.description),
-              url: j.url,
-              postedAt: j.date,
-              salary: salaryFrom(j.salary_min, j.salary_max, j.salary_currency_code, j.salary_type),
-            }),
-          );
-        }
-        if (jobs.length < 50) break;
       }
     }
     return compact(out);

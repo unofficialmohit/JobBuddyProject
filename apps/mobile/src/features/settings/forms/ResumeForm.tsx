@@ -13,7 +13,7 @@ import { fieldErrors } from '@mobile/api/client';
 import type { FormProps } from '@mobile/lib/form';
 import { radius, spacing, useTheme } from '@mobile/theme';
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 2 * 1024 * 1024;
 type Picked = { name: string; size: number; uri: string };
 
 /**
@@ -102,7 +102,7 @@ export function ResumeForm({ onDone, submitLabel = tx('common.save') }: FormProp
         optional
         value={link}
         onChangeText={setLink}
-        placeholder="https://"
+        placeholder={tx('placeholders.resumeUrl')}
         keyboardType="url"
         autoCapitalize="none"
         error={errors.publicLink}

@@ -17,6 +17,7 @@ import {
 } from '@web/components/ui/dialog';
 import { useCampaigns, useDraft } from '@web/features/outreach/api';
 import { plural } from '@web/lib/format';
+import { tx } from '@web/i18n';
 
 type Job = { id: string; title: string; company: string };
 
@@ -46,7 +47,7 @@ export function DraftDialog({
   const result = draft.data;
   const titleOf = (id: string) => {
     const j = jobs.find(x => x.id === id);
-    return j ? `${j.title} at ${j.company}` : 'A job';
+    return j ? tx('outreach.draft.jobAt', { title: j.title, company: j.company }) : tx('outreach.draft.aJob');
   };
 
   const submit = () =>
@@ -67,26 +68,23 @@ export function DraftDialog({
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{result ? 'Drafts ready' : `Draft emails for ${plural(jobs.length, 'job')}`}</DialogTitle>
-          <DialogDescription>
-            {result
-              ? 'Nothing has been sent. Read and approve them in Review.'
-              : 'Each job gets a first email and its follow-ups, written from the campaign’s templates.'}
-          </DialogDescription>
+          <DialogTitle>
+            {result ? tx('outreach.draft.ready') : tx('outreach.draft.title', { count: plural(jobs.length, 'job') })}
+          </DialogTitle>
+          <DialogDescription>{result ? tx('outreach.draft.nothingSent') : tx('outreach.draft.help')}</DialogDescription>
         </DialogHeader>
 
         {result ? (
           <div className="flex flex-col gap-3 text-sm">
             <p>
-              {plural(result.created.length, 'draft')} written
+              {tx('outreach.draft.written', { count: plural(result.created.length, 'draft') })}
               {result.aiFallbacks
-                ? `; ${plural(result.aiFallbacks, 'opener')} used the template because the AI failed`
+                ? `; ${tx('outreach.draft.fallbacks', { count: plural(result.aiFallbacks, 'opener') })}`
                 : ''}
-              .
             </p>
             {result.skipped.length ? (
               <div>
-                <p className="font-medium">Skipped</p>
+                <p className="font-medium">{tx('outreach.draft.skipped')}</p>
                 <ul className="mt-1 flex flex-col gap-1 text-muted-foreground">
                   {result.skipped.map(s => (
                     <li key={s.jobId}>
@@ -98,7 +96,7 @@ export function DraftDialog({
             ) : null}
           </div>
         ) : isPending ? null : active.length ? (
-          <Field label="Campaign" htmlFor="draft-campaign">
+          <Field label={tx('outreach.campaignLabel')} htmlFor="draft-campaign">
             <NativeSelect id="draft-campaign" value={chosen} onChange={e => setCampaignId(e.target.value)}>
               {active.map(c => (
                 <option key={c.id} value={c.id}>
@@ -109,9 +107,9 @@ export function DraftDialog({
           </Field>
         ) : (
           <p className="text-sm">
-            You need a campaign first. It picks the templates and whether the resume is attached.{' '}
+            {tx('outreach.draft.needCampaign')}{' '}
             <Link href="/campaigns?new=1" className="font-medium underline">
-              Create a campaign
+              {tx('outreach.draft.createCampaign')}
             </Link>
           </p>
         )}
@@ -122,21 +120,21 @@ export function DraftDialog({
           {result ? (
             <>
               <Button variant="outline" onClick={() => close(false)}>
-                Close
+                {tx('common.close')}
               </Button>
               {result.created.length ? (
                 <Button asChild>
-                  <Link href="/review">Review drafts</Link>
+                  <Link href="/review">{tx('outreach.draft.reviewDrafts')}</Link>
                 </Button>
               ) : null}
             </>
           ) : (
             <>
               <Button variant="ghost" onClick={() => close(false)}>
-                Cancel
+                {tx('common.cancel')}
               </Button>
               <Button onClick={submit} disabled={!chosen || draft.isPending}>
-                {draft.isPending ? 'Writing drafts…' : 'Write drafts'}
+                {draft.isPending ? tx('outreach.draft.writingDrafts') : tx('outreach.draft.write')}
               </Button>
             </>
           )}

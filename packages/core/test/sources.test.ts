@@ -44,6 +44,8 @@ function ctxWith(routes: [RegExp, Handler][], over: Partial<SourceContext> = {})
       workModes: ['remote'],
     },
     boards: [],
+    scraper: null,
+    careerPages: [],
     relevant: t => RELEVANT.test(t),
     keys: {},
     log: m => logs.push(m),
@@ -502,42 +504,6 @@ describe('feeds', () => {
     });
     expect(calls[0]!.url).toContain('what=Frontend+Developer');
   });
-
-  it('careerjet: basic auth + referer, fingerprint id because its URLs change per call', async () => {
-    const { ctx, calls } = ctxWith(
-      [
-        [
-          /search\.api\.careerjet\.net\/v4\/query/,
-          () => ({
-            type: 'JOBS',
-            jobs: [
-              {
-                title: 'Frontend Developer',
-                company: 'Cee',
-                locations: 'Pune',
-                description: 'React <b>now</b>',
-                date: 'Thu, 18 Dec 2026 00:00:00 GMT',
-                url: 'https://jobviewtrack.com/abc?token=123',
-                salary_min: 50000,
-                salary_max: 70000,
-                salary_currency_code: 'INR',
-                salary_type: 'M',
-              },
-            ],
-          }),
-        ],
-      ],
-      { keys: { careerjet: { apiKey: 'k', referer: 'trusted.example.app' } } },
-    );
-    const [job] = await adapter('careerjet').fetchJobs(ctx);
-    const headers = calls[0]!.init!.headers as Record<string, string>;
-    expect(headers.authorization).toBe(`Basic ${Buffer.from('k:').toString('base64')}`);
-    expect(headers.referer).toBe('https://trusted.example.app/');
-    expect(adapter('careerjet').enabled({ ...ctx, keys: { careerjet: { apiKey: 'k' } } })).toBe(false);
-    expect(calls[0]!.url).toContain('locale_code=en_IN');
-    expect(job).toMatchObject({ salaryMin: 50000, salaryPeriod: 'month' });
-    expect(job!.externalId).toMatch(/^[0-9a-f]{32}$/);
-  });
 });
 
 describe('links and import', () => {
@@ -647,5 +613,98 @@ describe('links and import', () => {
     await expect(importJob(http, { url: 'https://nothing.example/job' })).rejects.toMatchObject({
       code: 'IMPORT_FAILED',
     });
+  });
+});
+
+describe('more job boards', () => {
+  it('jooble: needs a key, one POST per designation and page, salary kept', async () => {
+    const { ctx, calls } = ctxWith(
+      [
+        [
+          /jooble\.org\/api\/secret-key/,
+          () => ({
+            totalCount: 2,
+            jobs: [
+              {
+                id: 777,
+                title: 'React <b>Developer</b>',
+                location: 'Bengaluru',
+                snippet: 'Work on &nbsp;React apps',
+                salary: '₹20,00,000 - ₹30,00,000 per year',
+                source: 'example.com',
+                type: 'Full-time',
+                link: 'https://jooble.org/desc/777',
+                company: 'Initech',
+                updated: '2026-12-17T08:00:00.0000000',
+              },
+              { id: 778, title: 'Sales Manager', link: 'https://jooble.org/desc/778', company: 'Initech' },
+            ],
+          }),
+        ],
+      ],
+      { keys: { jooble: { apiKey: 'secret-key' } } },
+    );
+    expect(adapter('jooble').enabled({ ...ctx, keys: {} })).toBe(false);
+    expect(adapter('jooble').enabled(ctx)).toBe(true);
+    const jobs = await adapter('jooble').fetchJobs(ctx);
+    expect(jobs.length).toBeGreaterThanOrEqual(1);
+    expect(jobs[0]).toMatchObject({
+      source: 'jooble',
+      externalId: '777',
+      company: 'Initech',
+      title: 'React Developer',
+      location: 'Bengaluru',
+    });
+    expect(jobs[0]!.description).toContain('Salary: ₹20,00,000');
+    expect(calls[0]!.init!.method).toBe('POST');
+    expect(JSON.parse(calls[0]!.init!.body as string)).toMatchObject({
+      keywords: 'Frontend Developer',
+      location: 'Bengaluru',
+      page: 1,
+    });
+  });
+
+  it('findwork: needs a key, sends the token header, filters remote when only remote is wanted', async () => {
+    const { ctx, calls } = ctxWith(
+      [
+        [
+          /findwork\.dev\/api\/jobs\//,
+          () => ({
+            count: 2,
+            next: null,
+            results: [
+              {
+                id: 31,
+                role: 'Frontend Engineer',
+                company_name: 'Wonka',
+                location: 'Berlin',
+                remote: true,
+                url: 'https://findwork.dev/31/frontend-engineer',
+                text: '<p>React and TypeScript</p>',
+                date_posted: '2026-12-18T07:00:00Z',
+                keywords: ['react'],
+                employment_type: 'full time',
+              },
+              { id: 32, role: 'Recruiter', company_name: 'Wonka', url: 'https://findwork.dev/32/recruiter' },
+            ],
+          }),
+        ],
+      ],
+      { keys: { findwork: { apiKey: 'fw-key' } } },
+    );
+    expect(adapter('findwork').enabled({ ...ctx, keys: {} })).toBe(false);
+    const jobs = await adapter('findwork').fetchJobs(ctx);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      source: 'findwork',
+      externalId: '31',
+      company: 'Wonka',
+      location: 'Berlin',
+      workMode: 'remote',
+    });
+    expect((calls[0]!.init!.headers as Record<string, string>).authorization).toBe('Token fw-key');
+    expect(calls[0]!.url).toContain('search=Frontend+Developer');
+    expect(calls[0]!.url).toContain('remote=true');
+    expect(calls[0]!.url).toContain('sort_by=relevance');
   });
 });

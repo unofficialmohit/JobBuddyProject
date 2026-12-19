@@ -1,7 +1,6 @@
 import { uuidv7, type Db } from '@jobbuddy/db';
 import {
   localTime,
-  OPT_OUT_LINE,
   templateInputSchema,
   type ApproveInput,
   type CampaignInput,
@@ -14,6 +13,7 @@ import {
   type EmailListQuery,
   type EmailListResponse,
   type EmailUpdate,
+  type JobCampaign,
   type MatchReason,
   type Profile,
   type SuppressionView,
@@ -27,6 +27,7 @@ import { contactRank } from '@core/modules/contacts/emails';
 import { createContactsRepository } from '@core/modules/contacts/repository';
 import type { Http } from '@core/modules/jobs/http';
 import { createOutreachRepository } from '@core/modules/outreach/repository';
+import { dailyCap } from '@core/modules/outreach/schedule';
 import {
   firstNameOf,
   render,
@@ -43,7 +44,7 @@ type Deps = {
   http: Http;
   settings: Pick<ReturnType<typeof createSettingsService>, 'getAiCredentials' | 'sendingRules' | 'getSmtpCredentials'>;
   profile: Pick<ReturnType<typeof createProfileService>, 'get'>;
-  resume: Pick<ResumeService, 'file'>;
+  resume: Pick<ResumeService, 'file' | 'owns'>;
   now?: () => Date;
 };
 
@@ -73,6 +74,12 @@ export function createOutreachService(db: Db, deps: Deps) {
     const campaign = await repo.campaign(userId, id);
     if (!campaign) throw new AppError('NOT_FOUND', 'Campaign not found');
     return campaign;
+  }
+
+  async function checkResume(userId: string, resumeId: string | null | undefined) {
+    if (resumeId && !(await deps.resume.owns(userId, resumeId))) {
+      throw new AppError('VALIDATION', 'That resume does not exist.');
+    }
   }
 
   async function checkTemplates(userId: string, templateId?: string, followUpIds?: string[]) {
@@ -189,6 +196,7 @@ export function createOutreachService(db: Db, deps: Deps) {
 
     async addCampaign(userId: string, input: Required<CampaignInput>): Promise<CampaignView> {
       await checkTemplates(userId, input.templateId, input.followUpTemplateIds);
+      await checkResume(userId, input.resumeId);
       const id = await repo.addCampaign({ ...input, userId });
       return (await repo.campaigns(userId)).find(c => c.id === id)!;
     },
@@ -196,6 +204,7 @@ export function createOutreachService(db: Db, deps: Deps) {
     async updateCampaign(userId: string, id: string, input: CampaignUpdate): Promise<CampaignView> {
       await requireCampaign(userId, id);
       await checkTemplates(userId, input.templateId, input.followUpTemplateIds);
+      await checkResume(userId, input.resumeId);
       await repo.updateCampaign(userId, id, input);
       return (await repo.campaigns(userId)).find(c => c.id === id)!;
     },
@@ -217,7 +226,7 @@ export function createOutreachService(db: Db, deps: Deps) {
         (t): t is TemplateView => !!t,
       );
       const steps = followUps.slice(0, rules.followUps.length);
-      const resume = await deps.resume.file(userId);
+      const resume = await deps.resume.file(userId, campaign.resumeId);
 
       const skipped: DraftResult['skipped'] = [];
       const candidates: { job: DraftJob; options: DraftContact[]; contactId?: string }[] = [];
@@ -244,6 +253,23 @@ export function createOutreachService(db: Db, deps: Deps) {
           }
           candidates.push({ job, options: list });
         }
+      }
+
+      // a job joins one campaign only
+      const joined = await repo.jobCampaigns(
+        userId,
+        candidates.map(c => c.job.id),
+      );
+      for (let i = candidates.length - 1; i >= 0; i--) {
+        const c = candidates[i]!;
+        const inCampaign = joined.get(c.job.id);
+        if (!inCampaign) continue;
+        skipped.push({
+          jobId: c.job.id,
+          ...(c.contactId ? { contactId: c.contactId } : {}),
+          reason: `This job is already in the campaign "${inCampaign.campaignName}".`,
+        });
+        candidates.splice(i, 1);
       }
 
       const allEmails = [...new Set(candidates.flatMap(c => c.options.map(o => o.email)))];
@@ -320,6 +346,11 @@ export function createOutreachService(db: Db, deps: Deps) {
       return { created: views, skipped, aiFallbacks };
     },
 
+    /** The campaign a job is in, or null. */
+    async jobCampaign(userId: string, jobId: string): Promise<JobCampaign | null> {
+      return (await repo.jobCampaigns(userId, [jobId])).get(jobId) ?? null;
+    },
+
     /** Writes the opener again with AI and re-renders a first-email draft (manual edits to it are replaced). */
     async rewrite(userId: string, emailId: string): Promise<EmailDetail> {
       const email = await repo.email(userId, emailId);
@@ -338,7 +369,7 @@ export function createOutreachService(db: Db, deps: Deps) {
       if (!job || !contact || !template) {
         throw new AppError('VALIDATION', 'The job, contact or template of this draft no longer exists.');
       }
-      const resume = await deps.resume.file(userId);
+      const resume = await deps.resume.file(userId, campaign.resumeId);
       const { opener, aiFailed } = await openerFor(userId, true, profile, resume?.text || null, job, contact);
       if (aiFailed) throw new AppError('AI_FAILED', 'The AI could not write an opener. Check the AI settings.');
       const values = valuesFor(profile, job, contact, opener, resume, campaign.attachResume);
@@ -358,7 +389,7 @@ export function createOutreachService(db: Db, deps: Deps) {
     async get(userId: string, id: string): Promise<EmailDetail> {
       const [view] = await repo.views(userId, [id]);
       if (!view) throw new AppError('NOT_FOUND', 'Email not found');
-      return { ...view, footer: OPT_OUT_LINE, events: await repo.events(id) };
+      return { ...view, events: await repo.events(id) };
     },
 
     async edit(userId: string, id: string, input: EmailUpdate): Promise<EmailDetail> {
@@ -416,17 +447,20 @@ export function createOutreachService(db: Db, deps: Deps) {
     async summary(userId: string): Promise<DashboardSummary> {
       const rules = await deps.settings.sendingRules(userId);
       const { midnightUtc } = localTime(now(), rules.timezone);
-      const [sent, events, statuses, funnel] = await Promise.all([
+      const [sent, events, statuses, funnel, firstSent] = await Promise.all([
         repo.sentSince(userId, midnightUtc),
         repo.eventsSince(userId, ['replied', 'bounced'], midnightUtc),
         repo.statusCounts(userId),
         repo.funnel(userId),
+        repo.firstSent(userId),
       ]);
+      // today's real limit: the warm-up ramp keeps it below dailyLimit for a new sender
+      const limit = dailyCap(rules, firstSent, now());
       return {
         today: {
           sent,
-          limit: rules.dailyLimit,
-          remaining: Math.max(0, rules.dailyLimit - sent),
+          limit,
+          remaining: Math.max(0, limit - sent),
           replies: events.get('replied') ?? 0,
           bounces: events.get('bounced') ?? 0,
         },

@@ -1,6 +1,7 @@
 import type { JobSource } from '@jobbuddy/shared';
+import { tx } from '@web/i18n';
 
-export const SOURCE_NAME: Record<JobSource, string> = {
+const SOURCE_NAME: Record<Exclude<JobSource, 'manual'>, string> = {
   greenhouse: 'Greenhouse',
   lever: 'Lever',
   ashby: 'Ashby',
@@ -14,5 +15,15 @@ export const SOURCE_NAME: Record<JobSource, string> = {
   hackernews: 'Hacker News',
   adzuna: 'Adzuna',
   careerjet: 'Careerjet',
-  manual: 'the source page',
+  themuse: 'The Muse',
+  jooble: 'Jooble',
+  devitjobs: 'DevITjobs UK',
+  findwork: 'FindWork',
+  linkedin: 'LinkedIn',
+  naukri: 'Naukri',
+  wellfound: 'Wellfound',
+  careers: 'Career pages',
 };
+
+/** Job board names stay as they are; a job added by hand shows the translated source page label. */
+export const sourceName = (source: JobSource) => (source === 'manual' ? tx('jobs.sourcePage') : SOURCE_NAME[source]);

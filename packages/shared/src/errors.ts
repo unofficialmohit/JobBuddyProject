@@ -14,6 +14,7 @@ export const ERROR_CODES = {
   IMPORT_FAILED: 'IMPORT_FAILED',
   AI_FAILED: 'AI_FAILED',
   SETUP_REQUIRED: 'SETUP_REQUIRED',
+  LOGS_DISABLED: 'LOGS_DISABLED',
   INTERNAL: 'INTERNAL',
 } as const;
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

@@ -72,7 +72,7 @@ export function useSaveCampaign() {
 }
 
 /** Everything that shows email counts or lists. */
-const OUTREACH_KEYS = [qk.campaigns, qk.emails(), qk.summary, ['email']] as const;
+const OUTREACH_KEYS = [qk.campaigns, qk.emails(), qk.summary, ['email'], ['job']] as const;
 function useOutreachMutation<I, O>(fn: (input: I) => Promise<O>) {
   const client = useQueryClient();
   return useMutation({

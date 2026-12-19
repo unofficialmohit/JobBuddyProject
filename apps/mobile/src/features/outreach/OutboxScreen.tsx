@@ -23,6 +23,8 @@ import { tx } from '@mobile/i18n';
 import { dayTime, num } from '@mobile/lib/format';
 import type { TabScreen } from '@mobile/navigation/types';
 import { spacing } from '@mobile/theme';
+import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
+import { goToTab } from '@mobile/navigation/actions';
 
 const VIEWS: { key: string; match: (s: EmailStatus) => boolean }[] = [
   { key: 'all', match: () => true },
@@ -50,6 +52,7 @@ function when(t: Thread, rules: SendingRules | undefined, now: number): string {
 export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
   const [viewKey, setViewKey] = useState('all');
   const emails = useEmails({ status: SENT_STATUSES });
+  const pull = usePullRefresh(emails.refetch);
   const rules = useSettings().data?.sending;
   const [now] = useState(() => Date.now());
   const all = useMemo(() => groupThreads(emails.data?.pages.flatMap(p => p.emails) ?? []), [emails.data]);
@@ -125,12 +128,7 @@ export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
               <EmptyState
                 title={tx('outboxScreen.emptyTitle')}
                 body={tx('outboxScreen.emptyBody')}
-                action={
-                  <Button
-                    label={tx('outboxScreen.emptyAction')}
-                    onPress={() => navigation.navigate('Tabs', { screen: 'Review' })}
-                  />
-                }
+                action={<Button label={tx('outboxScreen.emptyAction')} onPress={() => goToTab(navigation, 'Review')} />}
               />
             ) : (
               <EmptyState
@@ -152,8 +150,8 @@ export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
             </View>
           ) : undefined
         }
-        refreshing={emails.isRefetching && !emails.isFetchingNextPage}
-        onRefresh={() => void emails.refetch()}
+        refreshing={pull.isRefreshing}
+        onRefresh={pull.onRefresh}
         contentContainerStyle={styles.list}
       />
     </Screen>

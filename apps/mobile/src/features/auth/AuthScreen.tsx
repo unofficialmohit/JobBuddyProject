@@ -4,12 +4,14 @@ import { loginSchema, signupSchema } from '@jobbuddy/shared';
 import { Button, ErrorNote, Screen, Text, TextField } from '@mobile/components/ui';
 import { getBaseUrl } from '@mobile/api/baseUrl';
 import { useAuth } from '@mobile/features/account/api';
+import { useBackToExit } from '@mobile/hooks/useBackToExit';
 import { tx } from '@mobile/i18n';
 import { mergedErrors, zodErrors } from '@mobile/lib/form';
 import type { AuthScreen as Props } from '@mobile/navigation/types';
 import { spacing } from '@mobile/theme';
 
 function AuthForm({ mode, onSwitch }: { mode: 'login' | 'signup'; onSwitch: () => void }) {
+  useBackToExit();
   const auth = useAuth(mode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -34,6 +36,7 @@ function AuthForm({ mode, onSwitch }: { mode: 'login' | 'signup'; onSwitch: () =
         <Text variant="heading">{mode === 'login' ? tx('auth.loginTitle') : tx('auth.signupTitle')}</Text>
         <TextField
           label={tx('auth.email')}
+          placeholder={tx('placeholders.email')}
           value={email}
           onChangeText={setEmail}
           keyboardType="email-address"
@@ -45,6 +48,7 @@ function AuthForm({ mode, onSwitch }: { mode: 'login' | 'signup'; onSwitch: () =
         />
         <TextField
           label={tx('auth.password')}
+          placeholder={tx('placeholders.password')}
           value={password}
           onChangeText={setPassword}
           secret
