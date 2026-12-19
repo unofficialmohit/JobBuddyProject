@@ -468,11 +468,14 @@ type CareerjetJob = {
 
 export const careerjet: JobSourceAdapter = {
   name: 'careerjet',
-  enabled: ctx => !!ctx.keys.careerjet?.apiKey && ctx.query.country in CAREERJET_LOCALES,
+  enabled: ctx =>
+    !!ctx.keys.careerjet?.apiKey && !!ctx.keys.careerjet.referer && ctx.query.country in CAREERJET_LOCALES,
   async fetchJobs(ctx) {
     const auth = Buffer.from(`${ctx.keys.careerjet?.apiKey ?? ''}:`).toString('base64');
-    // the API rejects requests without a Referer ("Undeclared referrer"); any value is accepted
-    const headers = { authorization: `Basic ${auth}`, referer: 'http://localhost/' };
+    // the key only works from the trusted origin registered with Careerjet, sent as Referer
+    const origin = ctx.keys.careerjet?.referer ?? '';
+    const referer = /^https?:\/\//.test(origin) ? origin : `https://${origin}/`;
+    const headers = { authorization: `Basic ${auth}`, referer };
     const out = [];
     for (const keywords of ctx.query.designations.slice(0, 3)) {
       for (const page of [1, 2]) {

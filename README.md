@@ -112,7 +112,7 @@ yarn db:migrate:prod
 | `AUTO_MIGRATE` | no | Run migrations on start (default: on for PGlite, off for Postgres) |
 | `JOBS_SCHEDULER` | no | `on` (default) refreshes jobs every 6 hours for every user with a profile; `off` disables it |
 | `HUNTER_API_KEY`, `TOMBA_API_KEY`, `TOMBA_SECRET`, `APOLLO_API_KEY`, `GETPROSPECT_API_KEY`, `SNOV_CLIENT_ID`, `SNOV_CLIENT_SECRET` | no | Email-finder services. A key a user saves in Settings overrides the server's key. |
-| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `CAREERJET_API_KEY` | no | Job-source APIs |
+| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `CAREERJET_API_KEY`, `CAREERJET_REFERER` | no | Job-source APIs. `CAREERJET_REFERER` is the trusted origin registered with Careerjet; its key only works from there. |
 
 `.env` files are git-ignored. Never commit them.
 

@@ -527,12 +527,13 @@ describe('feeds', () => {
           }),
         ],
       ],
-      { keys: { careerjet: { apiKey: 'k' } } },
+      { keys: { careerjet: { apiKey: 'k', referer: 'trusted.example.app' } } },
     );
     const [job] = await adapter('careerjet').fetchJobs(ctx);
     const headers = calls[0]!.init!.headers as Record<string, string>;
     expect(headers.authorization).toBe(`Basic ${Buffer.from('k:').toString('base64')}`);
-    expect(headers.referer).toBeTruthy();
+    expect(headers.referer).toBe('https://trusted.example.app/');
+    expect(adapter('careerjet').enabled({ ...ctx, keys: { careerjet: { apiKey: 'k' } } })).toBe(false);
     expect(calls[0]!.url).toContain('locale_code=en_IN');
     expect(job).toMatchObject({ salaryMin: 50000, salaryPeriod: 'month' });
     expect(job!.externalId).toMatch(/^[0-9a-f]{32}$/);
