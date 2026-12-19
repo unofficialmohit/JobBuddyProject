@@ -1,0 +1,10 @@
+node_modules
+dist
+.turbo
+.data
+.yarn
+yarn.lock
+packages/db/migrations
+spikes
+# Hand-written docs: Prettier would re-pad every markdown table
+*.md

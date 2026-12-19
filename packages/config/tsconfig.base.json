@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "exactOptionalPropertyTypes": false,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+
+    // Internal aliases. Rule: inside a package use ONLY its own alias (e.g. @core/* inside packages/core).
+    // Across packages import the public entry (@jobbuddy/core, @jobbuddy/db …), never another package's alias.
+    // ${configDir} = folder of the package's own tsconfig (every package is <root>/<apps|packages>/<name>),
+    // so these resolve the same for tsc, ESLint and Vitest even when this file is reached via node_modules.
+    "paths": {
+      "@shared/*": ["${configDir}/../../packages/shared/src/*"],
+      "@db/*": ["${configDir}/../../packages/db/src/*"],
+      "@core/*": ["${configDir}/../../packages/core/src/*"],
+      "@api/*": ["${configDir}/../../apps/api/src/*"],
+      "@api-test/*": ["${configDir}/../../apps/api/test/*"]
+    }
+  }
+}

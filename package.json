@@ -1,0 +1,50 @@
+{
+  "name": "jobbuddy",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "packageManager": "yarn@4.19.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev --filter=@jobbuddy/api",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "eslint .",
+    "test": "turbo run test",
+    "check": "yarn lint && yarn format:check && yarn typecheck && yarn test && yarn depcruise && yarn knip",
+    "depcruise": "depcruise apps packages --config .dependency-cruiser.cjs",
+    "knip": "knip",
+    "format": "prettier --write .",
+    "db:generate": "yarn workspace @jobbuddy/db generate",
+    "db:migrate": "yarn workspace @jobbuddy/api db:migrate",
+    "db:migrate:prod": "yarn workspace @jobbuddy/api db:migrate:prod",
+    "format:check": "prettier --check .",
+    "postinstall": "husky"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "husky": "^9.1.7",
+    "knip": "^6.56.2",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.17",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,mjs,cjs,js}": [
+      "eslint --fix --no-warn-ignored --max-warnings=0",
+      "prettier --write"
+    ],
+    "*.{json,yml,yaml,css}": "prettier --write"
+  }
+}

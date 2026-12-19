@@ -1,0 +1,163 @@
+# JobBuddy
+
+JobBuddy is a personal job-search assistant. It collects job listings, ranks them against your skills and preferences, finds the hiring contact at each company, and sends personalized cold emails from your own mailbox at a safe pace, tracking replies.
+
+It runs as a **web app**, an **Android app**, and an **API**. The Android app can run the whole backend **inside the phone**, so it works with no server at all.
+
+> **Status:** early development. The backend foundation (accounts, profile, settings, encrypted secrets, database) is done. Job sources, matching, contact discovery, the email engine, the web app and the mobile app come next. See [PLAN.md](PLAN.md) for the full roadmap.
+
+## Features
+
+**Available now (API)**
+- Email + password accounts with short-lived access tokens and rotating refresh tokens
+- Profile: designations, skills, cities, work mode (remote / hybrid / office), salary range, experience
+- Settings for an optional AI provider, SMTP / IMAP with an App Password, sending rules (daily limit, delay, time window, follow-ups), and API keys for email-finder and job-source services
+- Every secret (App Password, AI key, provider keys) is encrypted at rest with AES-256-GCM and never returned to clients
+
+**Planned**
+- Job sources: public company job boards and job APIs, deduplicated and refreshed on a schedule
+- Matching: an explainable 0–100 score per job (title, skills, experience, location, salary, freshness), with optional AI scoring
+- HR contact discovery: from job posts and company websites, plus optional email-finder services
+- Outreach: drafts, review, then sending at intervals with reply and bounce tracking, follow-ups and stop-on-reply
+- AI is optional everywhere: skip it and JobBuddy works with templates and rule-based matching
+
+## How it is built
+
+```
+jobbuddy/
+├─ apps/
+│  └─ api/              Express 5 HTTP API (thin layer over packages/core)
+├─ packages/
+│  ├─ shared/           zod schemas + types shared by api, web and mobile
+│  ├─ db/               Drizzle schema, migrations, Postgres / PGlite client
+│  ├─ core/             business logic: auth, profile, settings, encryption
+│  └─ config/           shared TypeScript config
+└─ PLAN.md              architecture and roadmap
+```
+
+The web app (Next.js) and the mobile app (React Native) will be added under `apps/`.
+
+| Part | Technology |
+|---|---|
+| Language | TypeScript (strict) |
+| Monorepo | Yarn 4 workspaces + Turborepo |
+| API | Express 5, zod validation |
+| Database | PostgreSQL (Supabase) in production; PGlite (Postgres in WebAssembly) for local development and tests |
+| ORM | Drizzle |
+| Email | nodemailer (SMTP), imapflow (IMAP) |
+| Mobile (planned) | React Native, with nodejs-mobile running the backend on the device |
+| Web (planned) | Next.js, Tailwind, shadcn/ui |
+| Quality | ESLint, Prettier, Vitest, dependency-cruiser, knip |
+
+**Layers:** `shared ← db ← core ← api`. Each package imports only from the layers below it, and this is enforced by `yarn depcruise`. All business logic lives in `packages/core`, so the same code runs on a laptop, on a server, or inside the phone.
+
+## Getting started
+
+### Requirements
+- Node.js 22 or newer
+- Yarn 4 (`corepack enable` sets it up)
+
+### Install
+
+```bash
+corepack enable
+yarn install
+```
+
+### Configure
+
+```bash
+cp apps/api/.env.example apps/api/.env
+```
+
+Fill in the two secrets:
+
+```bash
+openssl rand -base64 48   # JWT_SECRET
+openssl rand -base64 32   # ENCRYPTION_KEY
+```
+
+Keep `ENCRYPTION_KEY` the same forever: stored App Passwords and API keys can only be decrypted with the key that encrypted them.
+
+The default `DATABASE_URL=pglite:./.data/jobbuddy-dev` keeps a local database in a folder, with nothing to install. It is migrated automatically on start.
+
+### Run
+
+```bash
+yarn dev            # API on http://localhost:4000
+curl localhost:4000/health
+```
+
+### Use a hosted database (Supabase)
+
+1. Create `apps/api/.env.production` from the example and set `DATABASE_URL` to the **Session pooler** connection string from Supabase (Project → Connect). URL-encode special characters in the password (`@` → `%40`).
+2. Apply the migrations:
+
+```bash
+yarn db:migrate:prod
+```
+
+## Environment variables
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | yes | `pglite:<folder>` for local, or a Postgres URL |
+| `JWT_SECRET` | yes | Signs access tokens (at least 32 characters) |
+| `ENCRYPTION_KEY` | yes | 32-byte base64 key that encrypts stored secrets |
+| `PORT`, `HOST` | no | Default `4000`, `0.0.0.0` |
+| `WEB_ORIGIN` | no | Allowed browser origin(s) for CORS, comma-separated |
+| `AUTO_MIGRATE` | no | Run migrations on start (default: on for PGlite, off for Postgres) |
+| `HUNTER_API_KEY`, `TOMBA_API_KEY`, `TOMBA_SECRET`, `APOLLO_API_KEY`, `GETPROSPECT_API_KEY`, `SNOV_CLIENT_ID`, `SNOV_CLIENT_SECRET` | no | Email-finder services. A key a user saves in Settings overrides the server's key. |
+| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `CAREERJET_AFFID` | no | Job-source APIs |
+
+`.env` files are git-ignored. Never commit them.
+
+## API
+
+All routes are under `/api/v1`. Everything except `/auth/*` needs `Authorization: Bearer <accessToken>`.
+
+| Method | Route | Purpose |
+|---|---|---|
+| POST | `/auth/signup`, `/auth/login` | Create an account / log in, returns user + tokens |
+| POST | `/auth/refresh`, `/auth/logout` | Rotate or revoke a refresh token |
+| GET | `/me` | Current user and onboarding progress |
+| GET / PUT | `/profile` | Read or save the job-search profile |
+| GET | `/settings` | All settings, with secrets masked |
+| PUT | `/settings/ai`, `/settings/smtp`, `/settings/sending`, `/settings/providers` | Save one settings group |
+| POST | `/settings/smtp/test` | Check the saved SMTP login |
+
+Request bodies are validated with the zod schemas in `packages/shared`. Errors share one shape: `{ "error": { "code", "message", "details?" } }`.
+
+## Development
+
+| Command | What it does |
+|---|---|
+| `yarn dev` | Start the API with reload |
+| `yarn test` | Run all tests (in-memory PGlite) |
+| `yarn typecheck` | TypeScript in every package |
+| `yarn lint` / `yarn format` | ESLint / Prettier |
+| `yarn depcruise` | Check layer rules and import cycles |
+| `yarn knip` | Find unused files, exports and dependencies |
+| `yarn check` | All of the above; must pass before merging |
+| `yarn db:generate` | Create a migration after changing `packages/db/src/schema.ts` |
+
+To run the API tests against a real Postgres database, set `TEST_DATABASE_URL`. Test users get a random prefix and are deleted afterwards.
+
+**Code conventions**
+- Import with aliases, never `../`: inside a package use its own alias (`@core/…`, `@db/…`, `@shared/…`, `@api/…`); across packages use the public entry (`@jobbuddy/core`).
+- Request and response types come from `packages/shared`; don't hand-copy types.
+- A pre-commit hook lints and formats staged files.
+
+## Android app modes (planned)
+
+The mobile app is built in one of two modes, chosen at build time from `LOCAL_API_URL` and `LIVE_API_URL`:
+
+| Mode | Backend | Database |
+|---|---|---|
+| **local** | Runs inside the app (embedded Node.js) at `127.0.0.1` | Supabase in release builds, on-device PGlite in debug builds |
+| **live** | A hosted API at `LIVE_API_URL`; no Node.js in the app | Whatever the hosted API uses |
+
+## License
+
+JobBuddy is free software under the [GNU Affero General Public License v3.0 only](LICENSE).
+It builds on open-source work, which will be credited in `THIRD_PARTY_NOTICES.md`.

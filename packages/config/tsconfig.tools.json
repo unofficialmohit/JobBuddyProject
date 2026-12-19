@@ -1,0 +1,16 @@
+{
+  // Used by repo-wide tools (dependency-cruiser) that need one tsconfig covering every workspace.
+  // Their resolver does not understand ${configDir}, so the aliases from tsconfig.base.json are
+  // repeated here relative to this file. Keep both lists in sync.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@shared/*": ["../shared/src/*"],
+      "@db/*": ["../db/src/*"],
+      "@core/*": ["../core/src/*"],
+      "@api/*": ["../../apps/api/src/*"],
+      "@api-test/*": ["../../apps/api/test/*"]
+    }
+  },
+  "include": ["../../packages/*/src", "../../packages/*/test", "../../apps/*/src", "../../apps/*/test"]
+}
