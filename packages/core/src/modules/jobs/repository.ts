@@ -1,0 +1,441 @@
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, notExists, or, sql, type SQL } from 'drizzle-orm';
+import { companies, jobMatches, jobs, profiles, refreshRuns, schedulerLocks, type Db } from '@jobbuddy/db';
+import type { JobListQuery, MatchStatus, RefreshResult } from '@jobbuddy/shared';
+import type { AtsType, Board, NormalizedJob } from '@core/modules/jobs/types';
+import { companyKey } from '@core/modules/jobs/text';
+import type { MatchResult } from '@core/modules/matching/score';
+
+/** Rows per INSERT: keeps statements well under Postgres' 65k bind-parameter limit. */
+const CHUNK = 300;
+const chunks = <T>(items: readonly T[], size = CHUNK): T[][] => {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+};
+
+export type JobRow = typeof jobs.$inferSelect & { company: string };
+type MatchRow = typeof jobMatches.$inferSelect;
+export type ListedRow = { job: JobRow; match: MatchRow };
+
+const jobColumns = {
+  id: jobs.id,
+  source: jobs.source,
+  externalId: jobs.externalId,
+  companyId: jobs.companyId,
+  title: jobs.title,
+  location: jobs.location,
+  workMode: jobs.workMode,
+  salaryMin: jobs.salaryMin,
+  salaryMax: jobs.salaryMax,
+  salaryCurrency: jobs.salaryCurrency,
+  salaryPeriod: jobs.salaryPeriod,
+  description: jobs.description,
+  url: jobs.url,
+  postedAt: jobs.postedAt,
+  hash: jobs.hash,
+  fetchedAt: jobs.fetchedAt,
+  lastSeenAt: jobs.lastSeenAt,
+  archived: jobs.archived,
+  createdAt: jobs.createdAt,
+  company: companies.name,
+};
+
+/* ---------- list cursor: opaque base64url of the sort key + id ---------- */
+
+type Cursor = { k: number | string; id: string };
+const encodeCursor = (c: Cursor) => Buffer.from(JSON.stringify(c)).toString('base64url');
+function decodeCursor(raw: string | undefined): Cursor | null {
+  if (!raw) return null;
+  try {
+    const c = JSON.parse(Buffer.from(raw, 'base64url').toString()) as Cursor;
+    return typeof c.id === 'string' &&
+      /^[0-9a-f-]{36}$/i.test(c.id) &&
+      (typeof c.k === 'number' || typeof c.k === 'string')
+      ? c
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function createJobsRepository(db: Db) {
+  return {
+    /* ---------- companies & boards ---------- */
+
+    /** Upserts companies by normalized key and returns key → id. Board info only fills empty columns. */
+    async upsertCompanies(
+      rows: { name: string; domain: string | null; ats?: { type: AtsType; slug: string } }[],
+    ): Promise<Map<string, string>> {
+      const byKey = new Map<string, (typeof rows)[number]>();
+      for (const r of rows) {
+        const key = companyKey(r.name);
+        const seen = byKey.get(key);
+        if (key && (!seen || (!seen.ats && r.ats))) byKey.set(key, r);
+      }
+      const ids = new Map<string, string>();
+      for (const batch of chunks([...byKey.entries()])) {
+        const out = await db
+          .insert(companies)
+          .values(
+            batch.map(([key, r]) => ({
+              key,
+              name: r.name,
+              domain: r.domain,
+              atsType: r.ats?.type ?? null,
+              atsSlug: r.ats?.slug ?? null,
+            })),
+          )
+          .onConflictDoUpdate({
+            target: companies.key,
+            set: {
+              domain: sql`coalesce(${companies.domain}, excluded.domain)`,
+              atsType: sql`coalesce(${companies.atsType}, excluded.ats_type)`,
+              atsSlug: sql`case when ${companies.atsType} is null then excluded.ats_slug else ${companies.atsSlug} end`,
+            },
+          })
+          .returning({ id: companies.id, key: companies.key });
+        for (const r of out) ids.set(r.key, r.id);
+      }
+      return ids;
+    },
+
+    async addBoard(board: Board, careersUrl: string): Promise<void> {
+      const key = companyKey(board.company);
+      await db
+        .insert(companies)
+        .values({
+          key,
+          name: board.company,
+          domain: board.domain,
+          atsType: board.type,
+          atsSlug: board.slug,
+          careersUrl,
+        })
+        .onConflictDoUpdate({ target: companies.key, set: { atsType: board.type, atsSlug: board.slug, careersUrl } });
+    },
+
+    /** Boards users added (the seed list lives in code). */
+    async boards(): Promise<Board[]> {
+      const rows = await db
+        .select({ type: companies.atsType, slug: companies.atsSlug, company: companies.name, domain: companies.domain })
+        .from(companies)
+        .where(and(isNotNull(companies.atsType), isNotNull(companies.atsSlug), isNotNull(companies.careersUrl)));
+      return rows.map(r => ({ type: r.type as AtsType, slug: r.slug!, company: r.company, domain: r.domain }));
+    },
+
+    /* ---------- jobs ---------- */
+
+    /**
+     * Stores a deduped batch. New jobs are inserted; ones already stored (same fingerprint, or same source id)
+     * are only marked as seen again. Returns hash → job id for every job in the batch, and how many were new.
+     */
+    async storeJobs(batch: Map<string, NormalizedJob>): Promise<{ ids: Map<string, string>; added: number }> {
+      const ids = new Map<string, string>();
+      if (!batch.size) return { ids, added: 0 };
+      const entries = [...batch.entries()];
+      const companyIds = await this.upsertCompanies(
+        entries.map(([, j]) => ({ name: j.company, domain: j.companyDomain ?? null, ats: j.ats })),
+      );
+
+      let added = 0;
+      for (const part of chunks(entries)) {
+        const hashes = part.map(([h]) => h);
+        // existing rows by fingerprint, or by (source, external id) when the title or place was edited since
+        const existing = await db
+          .select({ id: jobs.id, hash: jobs.hash, source: jobs.source, externalId: jobs.externalId })
+          .from(jobs)
+          .where(
+            or(
+              inArray(jobs.hash, hashes),
+              inArray(
+                sql`(${jobs.source} || ':' || ${jobs.externalId})`,
+                part.map(([, j]) => `${j.source}:${j.externalId}`),
+              ),
+            ),
+          );
+        const byHash = new Map(existing.map(r => [r.hash, r.id]));
+        const bySourceId = new Map(existing.map(r => [`${r.source}:${r.externalId}`, r.id]));
+
+        const fresh: (typeof jobs.$inferInsert)[] = [];
+        const seenIds: string[] = [];
+        for (const [hash, j] of part) {
+          const id = byHash.get(hash) ?? bySourceId.get(`${j.source}:${j.externalId}`);
+          if (id) {
+            ids.set(hash, id);
+            seenIds.push(id);
+            continue;
+          }
+          const companyId = companyIds.get(companyKey(j.company));
+          if (!companyId) continue;
+          fresh.push({
+            source: j.source,
+            externalId: j.externalId,
+            companyId,
+            title: j.title,
+            location: j.location,
+            workMode: j.workMode,
+            salaryMin: j.salaryMin,
+            salaryMax: j.salaryMax,
+            salaryCurrency: j.salaryCurrency,
+            salaryPeriod: j.salaryPeriod,
+            description: j.description,
+            url: j.url,
+            postedAt: j.postedAt,
+            hash,
+          });
+        }
+        if (seenIds.length)
+          await db.update(jobs).set({ lastSeenAt: new Date(), archived: false }).where(inArray(jobs.id, seenIds));
+        if (fresh.length) {
+          // a concurrent refresh may have inserted the same job a moment ago: skip it, then look its id up
+          const inserted = await db
+            .insert(jobs)
+            .values(fresh)
+            .onConflictDoNothing()
+            .returning({ id: jobs.id, hash: jobs.hash });
+          added += inserted.length;
+          for (const r of inserted) ids.set(r.hash, r.id);
+          const missing = fresh.map(f => f.hash).filter(h => !ids.has(h));
+          if (missing.length) {
+            const late = await db
+              .select({ id: jobs.id, hash: jobs.hash })
+              .from(jobs)
+              .where(inArray(jobs.hash, missing));
+            for (const r of late) ids.set(r.hash, r.id);
+          }
+        }
+      }
+      return { ids, added };
+    },
+
+    /** Titles of active jobs this user has no match for yet: the cheap first pass before scoring. */
+    async unmatchedTitles(userId: string): Promise<{ id: string; title: string }[]> {
+      return db
+        .select({ id: jobs.id, title: jobs.title })
+        .from(jobs)
+        .leftJoin(jobMatches, and(eq(jobMatches.jobId, jobs.id), eq(jobMatches.userId, userId)))
+        .where(and(eq(jobs.archived, false), isNull(jobMatches.jobId)));
+    },
+
+    async jobsByIds(ids: string[]): Promise<JobRow[]> {
+      const out: JobRow[] = [];
+      for (const part of chunks(ids, 500)) {
+        out.push(
+          ...(await db
+            .select(jobColumns)
+            .from(jobs)
+            .innerJoin(companies, eq(companies.id, jobs.companyId))
+            .where(inArray(jobs.id, part))),
+        );
+      }
+      return out;
+    },
+
+    /** Active job ids this user has a match for, in id order from `after` (for rescoring in batches). */
+    async matchedJobIds(userId: string, after: string | null, limit: number): Promise<string[]> {
+      const rows = await db
+        .select({ id: jobMatches.jobId })
+        .from(jobMatches)
+        .innerJoin(jobs, eq(jobs.id, jobMatches.jobId))
+        .where(
+          and(
+            eq(jobMatches.userId, userId),
+            eq(jobs.archived, false),
+            after ? sql`${jobMatches.jobId} > ${after}` : undefined,
+          ),
+        )
+        .orderBy(jobMatches.jobId)
+        .limit(limit);
+      return rows.map(r => r.id);
+    },
+
+    /** Archives jobs that are old or have not been seen in a while. Shortlisted ones stay visible (see list). */
+    async archiveStale(now: Date): Promise<number> {
+      const day = 86_400_000;
+      const rows = await db
+        .update(jobs)
+        .set({ archived: true })
+        .where(
+          and(
+            eq(jobs.archived, false),
+            or(
+              lt(sql`coalesce(${jobs.postedAt}, ${jobs.createdAt})`, new Date(now.getTime() - 30 * day)),
+              lt(jobs.lastSeenAt, new Date(now.getTime() - 21 * day)),
+            ),
+          ),
+        )
+        .returning({ id: jobs.id });
+      return rows.length;
+    },
+
+    /* ---------- matches ---------- */
+
+    /** Insert or refresh scores; the user's status (shortlisted / dismissed) is never touched here. */
+    async upsertMatches(userId: string, rows: { jobId: string; result: MatchResult }[]): Promise<void> {
+      for (const part of chunks(rows)) {
+        await db
+          .insert(jobMatches)
+          .values(
+            part.map(({ jobId, result: r }) => ({
+              userId,
+              jobId,
+              score: r.score,
+              bucket: r.bucket,
+              reasons: r.reasons,
+              matchedSkills: r.matchedSkills,
+              missingSkills: r.missingSkills,
+            })),
+          )
+          .onConflictDoUpdate({
+            target: [jobMatches.userId, jobMatches.jobId],
+            set: {
+              score: sql`excluded.score`,
+              bucket: sql`excluded.bucket`,
+              reasons: sql`excluded.reasons`,
+              matchedSkills: sql`excluded.matched_skills`,
+              missingSkills: sql`excluded.missing_skills`,
+              updatedAt: new Date(),
+            },
+          });
+      }
+    },
+
+    async list(
+      userId: string,
+      q: JobListQuery,
+    ): Promise<{ rows: ListedRow[]; nextCursor: string | null; total: number }> {
+      const filters: (SQL | undefined)[] = [
+        eq(jobMatches.userId, userId),
+        or(eq(jobs.archived, false), eq(jobMatches.status, 'shortlisted')),
+        q.bucket?.length ? inArray(jobMatches.bucket, q.bucket) : undefined,
+        // dismissed jobs are hidden unless asked for
+        q.status?.length ? inArray(jobMatches.status, q.status) : inArray(jobMatches.status, ['new', 'shortlisted']),
+        q.mode?.length ? inArray(jobs.workMode, q.mode) : undefined,
+        q.q
+          ? sql`(${jobs.title} ilike ${`%${escapeLike(q.q)}%`} or ${companies.name} ilike ${`%${escapeLike(q.q)}%`})`
+          : undefined,
+        q.city ? sql`${jobs.location} ilike ${`%${escapeLike(q.city)}%`}` : undefined,
+      ];
+      const where = and(...filters);
+
+      const recent = q.sort === 'recent';
+      const sortKey = recent ? sql`coalesce(${jobs.postedAt}, ${jobs.createdAt})` : sql`${jobMatches.score}`;
+      const cursor = decodeCursor(q.cursor);
+      const after = cursor
+        ? recent
+          ? sql`(${sortKey}, ${jobs.id}) < (${new Date(String(cursor.k)).toISOString()}::timestamptz, ${cursor.id}::uuid)`
+          : sql`(${sortKey}, ${jobs.id}) < (${Number(cursor.k)}, ${cursor.id}::uuid)`
+        : undefined;
+
+      const [page, [count]] = await Promise.all([
+        db
+          .select({ job: jobColumns, match: jobMatches, sortKey: sql<string | number>`${sortKey}` })
+          .from(jobMatches)
+          .innerJoin(jobs, eq(jobs.id, jobMatches.jobId))
+          .innerJoin(companies, eq(companies.id, jobs.companyId))
+          .where(and(where, after))
+          .orderBy(desc(sortKey), desc(jobs.id))
+          .limit(q.limit + 1),
+        db
+          .select({ n: sql<number>`count(*)::int` })
+          .from(jobMatches)
+          .innerJoin(jobs, eq(jobs.id, jobMatches.jobId))
+          .innerJoin(companies, eq(companies.id, jobs.companyId))
+          .where(where),
+      ]);
+      const more = page.length > q.limit;
+      const rows = page.slice(0, q.limit);
+      const last = rows.at(-1);
+      const k = last ? (recent ? new Date(last.sortKey).toISOString() : Number(last.sortKey)) : 0;
+      return {
+        rows: rows.map(r => ({ job: r.job, match: r.match })),
+        nextCursor: more && last ? encodeCursor({ k, id: last.job.id }) : null,
+        total: count?.n ?? 0,
+      };
+    },
+
+    async get(userId: string, jobId: string): Promise<ListedRow | null> {
+      const [row] = await db
+        .select({ job: jobColumns, match: jobMatches })
+        .from(jobMatches)
+        .innerJoin(jobs, eq(jobs.id, jobMatches.jobId))
+        .innerJoin(companies, eq(companies.id, jobs.companyId))
+        .where(and(eq(jobMatches.userId, userId), eq(jobMatches.jobId, jobId)))
+        .limit(1);
+      return row ?? null;
+    },
+
+    /** shortlist / dismiss remember the previous status; undo restores it. */
+    async setStatus(userId: string, jobId: string, action: 'shortlist' | 'dismiss' | 'undo'): Promise<boolean> {
+      const now = new Date();
+      const next: Partial<typeof jobMatches.$inferInsert> =
+        action === 'undo'
+          ? {
+              status: sql`coalesce(${jobMatches.previousStatus}, 'new')` as unknown as MatchStatus,
+              previousStatus: null,
+              statusChangedAt: now,
+            }
+          : {
+              status: action === 'shortlist' ? 'shortlisted' : 'dismissed',
+              previousStatus: sql`${jobMatches.status}` as unknown as MatchStatus,
+              statusChangedAt: now,
+            };
+      const rows = await db
+        .update(jobMatches)
+        .set(next)
+        .where(and(eq(jobMatches.userId, userId), eq(jobMatches.jobId, jobId)))
+        .returning({ jobId: jobMatches.jobId });
+      return rows.length > 0;
+    },
+
+    /* ---------- refresh runs & locks ---------- */
+
+    async recordRun(userId: string, trigger: 'manual' | 'schedule', result: RefreshResult): Promise<void> {
+      await db.insert(refreshRuns).values({ userId, trigger, result });
+    },
+
+    async lastRun(userId: string): Promise<{ at: Date; trigger: string; result: RefreshResult } | null> {
+      const [row] = await db
+        .select({ at: refreshRuns.createdAt, trigger: refreshRuns.trigger, result: refreshRuns.result })
+        .from(refreshRuns)
+        .where(eq(refreshRuns.userId, userId))
+        .orderBy(desc(refreshRuns.createdAt))
+        .limit(1);
+      return row ?? null;
+    },
+
+    /** Users with a profile whose last refresh is older than `before` (or who never refreshed). */
+    async usersDueForRefresh(before: Date): Promise<string[]> {
+      const recent = db
+        .select({ one: sql`1` })
+        .from(refreshRuns)
+        .where(and(eq(refreshRuns.userId, profiles.userId), gt(refreshRuns.createdAt, before)));
+      const rows = await db.select({ userId: profiles.userId }).from(profiles).where(notExists(recent));
+      return rows.map(r => r.userId);
+    },
+
+    /**
+     * Atomic lock claim: one statement inserts the lock, or takes it over when it has expired.
+     * Returns true when this holder now owns the lock.
+     */
+    async claimLock(name: string, holder: string, ttlMs: number): Promise<boolean> {
+      const expiresAt = new Date(Date.now() + ttlMs);
+      const rows = await db
+        .insert(schedulerLocks)
+        .values({ name, holder, expiresAt })
+        .onConflictDoUpdate({
+          target: schedulerLocks.name,
+          set: { holder, expiresAt },
+          setWhere: or(lt(schedulerLocks.expiresAt, sql`now()`), eq(schedulerLocks.holder, holder)),
+        })
+        .returning({ holder: schedulerLocks.holder });
+      return rows.length > 0;
+    },
+
+    async releaseLock(name: string, holder: string): Promise<void> {
+      await db.delete(schedulerLocks).where(and(eq(schedulerLocks.name, name), eq(schedulerLocks.holder, holder)));
+    },
+  };
+}
+
+const escapeLike = (s: string) => s.replace(/[\\%_]/g, m => `\\${m}`);

@@ -4,6 +4,7 @@ import type { Core } from '@jobbuddy/core';
 import { errorHandler, notFound, securityHeaders } from '@api/http/middleware';
 import { accountRoutes } from '@api/routes/account';
 import { authRoutes } from '@api/routes/auth';
+import { jobRoutes } from '@api/routes/jobs';
 
 export type AppOptions = {
   webOrigin: string;
@@ -27,7 +28,8 @@ export function createApp(core: Core, opts: AppOptions) {
   });
 
   app.use('/api/v1/auth', authRoutes(core, { rateLimit: opts.rateLimit ?? true }));
-  app.use('/api/v1', accountRoutes(core));
+  app.use('/api/v1/jobs', jobRoutes(core));
+  app.use('/api/v1', accountRoutes(core, log));
 
   app.use(notFound);
   app.use(errorHandler(log));

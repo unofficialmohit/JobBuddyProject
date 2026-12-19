@@ -4,7 +4,7 @@ JobBuddy is a personal job-search assistant. It collects job listings, ranks the
 
 It runs as a **web app**, an **Android app**, and an **API**. The Android app can run the whole backend **inside the phone**, so it works with no server at all.
 
-> **Status:** early development. The backend foundation (accounts, profile, settings, encrypted secrets, database) is done. Job sources, matching, contact discovery, the email engine, the web app and the mobile app come next. See [PLAN.md](PLAN.md) for the full roadmap.
+> **Status:** early development. The backend foundation (accounts, profile, settings, encrypted secrets, database) and job discovery with matching are done. Contact discovery, the email engine, the web app and the mobile app come next. See [PLAN.md](PLAN.md) for the full roadmap.
 
 ## Features
 
@@ -13,10 +13,13 @@ It runs as a **web app**, an **Android app**, and an **API**. The Android app ca
 - Profile: designations, skills, cities, work mode (remote / hybrid / office), salary range, experience
 - Settings for an optional AI provider, SMTP / IMAP with an App Password, sending rules (daily limit, delay, time window, follow-ups), and API keys for email-finder and job-source services
 - Every secret (App Password, AI key, provider keys) is encrypted at rest with AES-256-GCM and never returned to clients
+- Job sources: company job boards (Greenhouse, Lever, Ashby, Workday), remote job boards and feeds, Hacker News "Who is hiring", and the Adzuna and Careerjet APIs when keys are set. Duplicates across sources are stored once. A refresh runs every 6 hours and on demand.
+- Add any company's careers page on a supported job board, or paste a job link or the job text
+- Matching: an explainable 0–100 score per job (skills, title, experience, location and remote eligibility, salary, freshness) with a reason for every point, sorted into Qualified, Review and Rejected
+- Shortlist, dismiss and undo
 
 **Planned**
-- Job sources: public company job boards and job APIs, deduplicated and refreshed on a schedule
-- Matching: an explainable 0–100 score per job (title, skills, experience, location, salary, freshness), with optional AI scoring
+- Optional AI scoring on top of the rule-based score
 - HR contact discovery: from job posts and company websites, plus optional email-finder services
 - Outreach: drafts, review, then sending at intervals with reply and bounce tracking, follow-ups and stop-on-reply
 - AI is optional everywhere: skip it and JobBuddy works with templates and rule-based matching
@@ -107,8 +110,9 @@ yarn db:migrate:prod
 | `PORT`, `HOST` | no | Default `4000`, `0.0.0.0` |
 | `WEB_ORIGIN` | no | Allowed browser origin(s) for CORS, comma-separated |
 | `AUTO_MIGRATE` | no | Run migrations on start (default: on for PGlite, off for Postgres) |
+| `JOBS_SCHEDULER` | no | `on` (default) refreshes jobs every 6 hours for every user with a profile; `off` disables it |
 | `HUNTER_API_KEY`, `TOMBA_API_KEY`, `TOMBA_SECRET`, `APOLLO_API_KEY`, `GETPROSPECT_API_KEY`, `SNOV_CLIENT_ID`, `SNOV_CLIENT_SECRET` | no | Email-finder services. A key a user saves in Settings overrides the server's key. |
-| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `CAREERJET_AFFID` | no | Job-source APIs |
+| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `CAREERJET_API_KEY` | no | Job-source APIs |
 
 `.env` files are git-ignored. Never commit them.
 
@@ -125,6 +129,13 @@ All routes are under `/api/v1`. Everything except `/auth/*` needs `Authorization
 | GET | `/settings` | All settings, with secrets masked |
 | PUT | `/settings/ai`, `/settings/smtp`, `/settings/sending`, `/settings/providers` | Save one settings group |
 | POST | `/settings/smtp/test` | Check the saved SMTP login |
+| GET | `/jobs` | Matched jobs. Filters: `bucket`, `status`, `mode` (comma-separated), `q`, `city`; `sort=score\|recent`; cursor pagination with `limit` and `cursor` (send back `nextCursor`) |
+| GET | `/jobs/:id` | One job with its description and match reasons |
+| POST | `/jobs/refresh` | Fetch all sources now and score new jobs (one refresh per user at a time) |
+| GET | `/jobs/refresh/last` | Result of the last refresh |
+| PATCH | `/jobs/:id/match` | `{ "action": "shortlist" \| "dismiss" \| "undo" }` |
+| POST | `/jobs/import` | Add a job from a link or pasted text |
+| GET / POST | `/jobs/boards` | List the company boards that are scanned / add a careers page |
 
 Request bodies are validated with the zod schemas in `packages/shared`. Errors share one shape: `{ "error": { "code", "message", "details?" } }`.
 

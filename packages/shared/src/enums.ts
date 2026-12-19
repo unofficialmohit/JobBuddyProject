@@ -19,7 +19,7 @@ export const PROVIDER_KEYS = {
   snov: ['clientId', 'clientSecret'],
   // job sources
   adzuna: ['appId', 'appKey'],
-  careerjet: ['affid'],
+  careerjet: ['apiKey'],
 } as const;
 export type ProviderName = keyof typeof PROVIDER_KEYS;
 export const PROVIDER_NAMES = Object.keys(PROVIDER_KEYS) as ProviderName[];

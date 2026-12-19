@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { inArray, like } from 'drizzle-orm';
 import request from 'supertest';
-import { createCore } from '@jobbuddy/core';
+import { createCore, type CoreDeps } from '@jobbuddy/core';
 import { createDb, runMigrations, users, userSettings } from '@jobbuddy/db';
 import { createApp } from '@api/app';
 
@@ -9,23 +9,28 @@ import { createApp } from '@api/app';
  * Test app on an in-memory PGlite DB by default.
  * Set TEST_DATABASE_URL to run the same tests against Supabase (users are prefixed and deleted afterwards).
  */
-export async function createTestApp(envProviderKeys: Record<string, Record<string, string>> = {}) {
+export async function createTestApp(envProviderKeys: Record<string, Record<string, string>> = {}, deps: CoreDeps = {}) {
   const url = process.env.TEST_DATABASE_URL || 'pglite:memory';
   const handle = createDb(url);
   await runMigrations(handle);
   const encryptionKey = crypto.randomBytes(32);
-  const core = createCore(handle.db, {
-    encryptionKey,
-    jwtSecret: crypto.randomBytes(48).toString('base64'),
-    accessTokenTtlSec: 900,
-    refreshTokenTtlDays: 30,
-    providerKeys: envProviderKeys,
-  });
+  const core = createCore(
+    handle.db,
+    {
+      encryptionKey,
+      jwtSecret: crypto.randomBytes(48).toString('base64'),
+      accessTokenTtlSec: 900,
+      refreshTokenTtlDays: 30,
+      providerKeys: envProviderKeys,
+    },
+    { log: () => {}, ...deps },
+  );
   const app = createApp(core, { webOrigin: 'http://localhost:3000', rateLimit: false, log: () => {} });
   const prefix = `test-${crypto.randomBytes(4).toString('hex')}-`;
 
   return {
     http: request(app),
+    core,
     db: handle.db,
     kind: handle.kind,
     encryptionKey,

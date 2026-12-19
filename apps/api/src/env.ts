@@ -15,6 +15,8 @@ const envSchema = z.object({
   ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().min(60).default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).default(30),
   WEB_ORIGIN: z.string().default('http://localhost:3000'),
+  /** background job refresh every 6 h for users with a profile; "off" disables it */
+  JOBS_SCHEDULER: z.enum(['on', 'off']).default('on'),
 });
 
 export type ApiEnv = z.infer<typeof envSchema> & { core: CoreConfig };

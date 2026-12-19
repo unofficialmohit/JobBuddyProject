@@ -1,5 +1,6 @@
 export * from '@shared/auth';
 export * from '@shared/enums';
 export * from '@shared/errors';
+export * from '@shared/jobs';
 export * from '@shared/profile';
 export * from '@shared/settings';

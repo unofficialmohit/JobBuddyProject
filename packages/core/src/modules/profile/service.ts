@@ -11,6 +11,7 @@ const toProfile = (r: ProfileRow): Profile => ({
   designations: r.designations,
   skills: r.skills,
   experienceMonths: r.experienceMonths,
+  country: r.country,
   cities: r.cities,
   workModes: r.workModes as Profile['workModes'],
   salaryMin: r.salaryMin,

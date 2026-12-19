@@ -23,7 +23,10 @@ Job finding + cold email platform. Monorepo with a **React Native app**, a **Nex
 | Web design skill | **design-taste-frontend** | Art direction, reference images and a browser check, against generic AI pages. |
 | Repolish skill (web + app) | **impeccable** | Runs **after** a screen or page is built: `/impeccable critique`, `audit`, `polish`, `distill`. On the app, only its typography, color, spacing and "no AI slop" rules apply (its CSS detector rules don't fit RN StyleSheets). |
 | Shared brand | One set of tokens (palette, type scale, spacing, radius) | Chosen once in Phase 5 with design-taste-frontend, written to `packages/shared/src/design-tokens.ts`, then reused by ui-ux-pro-max for the app, so web and app look like one product. |
-| Install | Sources and install commands for the three skills | `THIRD_PARTY_NOTICES.md` → Design tools |
+| Backend skills | **supabase-postgres-best-practices** + **backend-patterns** | Loaded before any schema, migration, query or API work. Postgres rules: RLS on every table, indexed foreign keys, check constraints for enum-like text, time-ordered UUIDv7 keys for high-volume tables, batched `ON CONFLICT` writes, cursor pagination. Backend patterns: repository + service layers, no N+1 queries, transactions, centralized errors. |
+| Web code skill | **vercel-react-best-practices** | React / Next.js performance rules (data fetching, bundle size, re-renders), used while writing the web app (Phase 5). |
+| App code skill | **vercel-react-native-skills** | React Native performance rules (lists, animations, native modules), used while writing the mobile app (Phase 6). |
+| Install | Sources and install commands for all skills | `THIRD_PARTY_NOTICES.md` → Development tools. Installed locally on the dev machine, never committed. |
 
 > **Phase 0 results (19 Dec 2026, release APK on Samsung S24, RN 0.89.1 + nodejs-mobile 18.20.4):** ✅ Node starts in ~0.7 s · ✅ RN → `http://127.0.0.1:4000` works in release (localhost-only cleartext config) · ✅ **Express 5.3** (incl. route params) · ✅ PGlite (data survives app reinstall-over-update) + Drizzle · ✅ fetch to job APIs · ✅ **nodemailer 10.6** TLS to smtp.gmail.com · ✅ **imapflow 2.15** TLS + IMAP handshake to imap.gmail.com · ✅ bcryptjs, AES-256-GCM. Still to do: foreground service, real send with an App Password.
 >
@@ -172,12 +175,22 @@ Source adapters implement `fetchJobs(query) → NormalizedJob[]`. A scheduler ru
 
 **Excluded on purpose:** scraping LinkedIn, Indeed, Glassdoor, Naukri (scraper libraries). It is against their terms, it breaks often, and it risks blocks.
 
-Pipeline: fetch → normalize → **dedupe** (company + normalized title + location hash) → store → match → archive jobs older than 30 days.
+Pipeline: fetch → normalize → **relevance pre-filter** (title vs. designations, before any detail call) → **dedupe** (company + normalized title + location hash; the company's own board wins over aggregators) → store → match → archive jobs posted over 30 days ago or not seen for 21 days.
+
+**Built in Phase 2:**
+- Company boards: a seed list in code (`seed-boards.ts`, each checked to list engineering jobs in India) plus careers pages users add (`POST /jobs/boards`). Greenhouse fetches the light list, then details only for relevant titles. Workday filters to the user's country with the board's own country facet.
+- Paste a link: the job board's API for known boards, then the page's schema.org `JobPosting`, then the pasted text.
+- One refresh per user at a time (lock row in `scheduler_locks`). The scheduler checks every 15 min and refreshes users whose last refresh is over 6 h old; a lock keeps two runners (laptop, server, phone) from doing it twice.
+- New jobs are scored once per user; saving the profile rescores everything in the background.
+- Lists use cursor (keyset) pagination: `limit` + `cursor` → `nextCursor`.
 
 ### 5.2 Matching (`packages/core/matching`)
 - **Deterministic score 0–100** (always on, explainable):
   title ↔ designations (30), skills overlap with a synonym map e.g. `reactjs = react.js = react` (35), experience fit (15), location/work mode (10), salary overlap if given (5), freshness (5).
 - Buckets: **Qualified (≥70) / Review (45–69) / Rejected (<45)**, with a "why" list shown on each card.
+- Hard limits cap the score: a remote job restricted to other countries, or on-site abroad without relocation, can't go above Rejected; a non-software role is capped too. Penalties for seniority well above the user's experience.
+- Missing data is never a mismatch: unknown salary, experience or skills get a neutral share of the points.
+- Text handling runs without ICU (the phone's Node has none): accents are folded with a table, salaries are read from text only near pay words.
 - **AI score (optional):** 1–5 rubric with a short reasoning, run only on Qualified + Review jobs to save tokens.
 - User actions: Shortlist / Dismiss / Undo (triage).
 
@@ -246,7 +259,9 @@ user_settings        (user_id, ai_provider, ai_model, ai_key_enc, smtp jsonb { h
 companies            (id, name, domain, ats_type, ats_slug, careers_url)
 jobs                 (id, source, external_id, company_id, title, location, work_mode, salary_*,
                       description, url, posted_at, hash unique, fetched_at, archived)
-job_matches          (user_id, job_id, score, bucket, reasons jsonb, ai_score, ai_reason, status)
+job_matches          (user_id, job_id, score, bucket, reasons jsonb, matched_skills, missing_skills,
+                      ai_score, ai_reason, status, previous_status)
+refresh_runs         (id, user_id, trigger, result jsonb, created_at)
 contacts             (id, company_id, name, role, email, source, confidence, verified, created_by)
 templates            (id, user_id, name, subject, body, kind: initial|follow_up)
 campaigns            (id, user_id, name, template_ids, attach_resume, status, settings jsonb)
@@ -268,8 +283,9 @@ GET/PUT /profile           POST /resume (multipart) · GET /resume
 GET/PUT /settings/ai       POST /settings/ai/test
 GET/PUT /settings/smtp     POST /settings/smtp/test
 GET/PUT /settings/sending
-GET /jobs?bucket=&q=&mode=&city=   POST /jobs/refresh   POST /jobs/import-link
-PATCH /jobs/:id/match (shortlist/dismiss)
+GET /jobs?bucket=&status=&mode=&q=&city=&sort=&limit=&cursor=   GET /jobs/:id
+POST /jobs/refresh   GET /jobs/refresh/last   POST /jobs/import   GET/POST /jobs/boards
+PATCH /jobs/:id/match (shortlist/dismiss/undo)
 POST /jobs/:id/contacts/discover   GET/POST /contacts   POST /contacts/import
 GET/POST/PUT /templates
 GET/POST /campaigns   POST /campaigns/:id/drafts   POST /emails/approve (bulk)
@@ -407,9 +423,9 @@ JWT_SECRET=long-random-string         # openssl rand -base64 48
 
 | Phase | Work | Done when |
 |---|---|---|
-| **0. Spike (must pass first)** | Fresh RN 0.89 app + nodejs-mobile-react-native 18.20.4 → **Android release build** running Express 5 + PGlite + nodemailer + imapflow on 127.0.0.1, plus a foreground service | Health check, DB write/read, and a test email all work in a release APK on a real phone. **If it fails:** fork nodejs-mobile-react-native and fix it for the New Architecture, or fall back to the "hosted backend only" design. |
-| 1. Foundation | Monorepo, `config`, `shared`, `db` (schema + migrations, pg for Supabase + pglite for dev), `api` auth + profile + settings + encryption · confirm `pg` → Supabase (TLS, session pooler) from the phone's embedded Node 18 | Sign up / log in via API tests on both DB drivers |
-| 2. Jobs | Source adapters, dedupe, scheduler, matching + reasons | `POST /jobs/refresh` returns scored jobs for a sample profile |
+| **0. Spike (must pass first)** ✅ | Fresh RN 0.89 app + nodejs-mobile-react-native 18.20.4 → **Android release build** running Express 5 + PGlite + nodemailer + imapflow on 127.0.0.1, plus a foreground service | Health check, DB write/read, and a test email all work in a release APK on a real phone. **If it fails:** fork nodejs-mobile-react-native and fix it for the New Architecture, or fall back to the "hosted backend only" design. |
+| 1. Foundation ✅ | Monorepo, `config`, `shared`, `db` (schema + migrations, pg for Supabase + pglite for dev), `api` auth + profile + settings + encryption · confirm `pg` → Supabase (TLS, session pooler) from the phone's embedded Node 18 | Sign up / log in via API tests on both DB drivers |
+| 2. Jobs ✅ | Source adapters, dedupe, scheduler, matching + reasons | `POST /jobs/refresh` returns scored jobs for a sample profile |
 | 3. Contacts | Discovery waterfall + manual / CSV | Contacts found for a test set of companies |
 | 4. Email engine | Templates, AI layer, drafts, review, sending engine, locks, IMAP tracking, follow-ups, suppression | End-to-end: 3 test emails sent to your own inboxes, reply detected, follow-up cancelled |
 | 5. Web | All pages + onboarding wizard | Full flow in browser |

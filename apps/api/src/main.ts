@@ -11,15 +11,17 @@ if (env.AUTO_MIGRATE ?? handle.kind === 'pglite') await runMigrations(handle);
 
 const core = createCore(handle.db, env.core);
 const app = createApp(core, { webOrigin: env.WEB_ORIGIN });
+const scheduler = env.JOBS_SCHEDULER === 'on' ? core.startScheduler() : null;
 
 const server = app.listen(env.PORT, env.HOST, () => {
   const providers = Object.keys(env.core.providerKeys);
   console.log(
-    `[api] JobBuddy API on http://${env.HOST}:${env.PORT} · db=${handle.kind} · env provider keys: ${providers.join(', ') || 'none'}`,
+    `[api] JobBuddy API on http://${env.HOST}:${env.PORT} · db=${handle.kind} · scheduler=${env.JOBS_SCHEDULER} · env provider keys: ${providers.join(', ') || 'none'}`,
   );
 });
 
 const shutdown = async () => {
+  scheduler?.stop();
   server.close();
   await handle.close();
   process.exit(0);

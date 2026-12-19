@@ -27,6 +27,13 @@ export const profileSchema = z
     designations: chips(15).refine(l => l.length > 0, 'Add at least one designation'),
     skills: chips(60).refine(l => l.length > 0, 'Add at least one skill'),
     experienceMonths: z.number().int().min(0).max(600),
+    /** ISO 3166-1 alpha-2, used by job APIs that search per country (Adzuna, Careerjet) */
+    country: z
+      .string()
+      .trim()
+      .regex(/^[a-zA-Z]{2}$/, 'Use a 2-letter country code, e.g. IN')
+      .transform(c => c.toLowerCase())
+      .default('in'),
     cities: chips(20).default([]),
     workModes: z.array(z.enum(WORK_MODES)).min(1, 'Pick at least one work mode'),
     salaryMin: z.number().int().min(0).nullable().default(null),

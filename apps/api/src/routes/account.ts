@@ -10,7 +10,7 @@ import {
 import { bodyOf, requireAuth, userIdOf } from '@api/http/middleware';
 
 /** Everything that belongs to the logged-in user: /me, /profile, /settings/* */
-export function accountRoutes(core: Core) {
+export function accountRoutes(core: Core, log: (msg: string, err?: unknown) => void = () => {}) {
   const r = Router();
   r.use(requireAuth(core));
 
@@ -25,7 +25,11 @@ export function accountRoutes(core: Core) {
   });
 
   r.put('/profile', async (req, res) => {
-    res.json({ profile: await core.profile.save(userIdOf(req), bodyOf(req, profileSchema)) });
+    const userId = userIdOf(req);
+    const profile = await core.profile.save(userId, bodyOf(req, profileSchema));
+    // scores depend on the profile: rescore in the background, the response doesn't wait for it
+    core.jobs.rescore(userId).catch((err: unknown) => log('rescore after profile change failed', err));
+    res.json({ profile });
   });
 
   r.get('/settings', async (req, res) => {
