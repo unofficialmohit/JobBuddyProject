@@ -84,8 +84,8 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI passes these from the release tag (v1.2.3) and run number; local builds stay 1 / 1.0
-        versionCode((project.findProperty("appVersionCode") ?: "2") as Integer)
-        versionName(project.findProperty("appVersionName") ?: "1.0.1")
+        versionCode((project.findProperty("appVersionCode") ?: "3") as Integer)
+        versionName(project.findProperty("appVersionName") ?: "1.0.2")
         if (rootProject.ext.jobbuddyScraper) {
             // Python has native code per ABI. Release: arm64 phones only (plus x86_64 with -PsplitApks; Python 3.14 has no 32-bit ARM build). Debug adds x86_64 for emulators.
             ndk {
