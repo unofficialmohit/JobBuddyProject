@@ -105,15 +105,15 @@ jobs:
         run: |
           git fetch origin main
           git checkout -B main origin/main
-          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/JobBuddy-${GITHUB_REF_NAME}.apk"
-          line="**[Download JobBuddy ${GITHUB_REF_NAME} for Android](${url})** · [all releases](https://github.com/${GITHUB_REPOSITORY}/releases)"
-          LINE="$line" python3 - <<'PY'
+          # rewrite the version in this platform's rows of the download table
+          python3 - <<'PY'
           import os, re
-          p = 'README.md'
+          p, tag = 'README.md', os.environ['GITHUB_REF_NAME']
           s = open(p, encoding='utf-8').read()
-          new = '<!-- android-download:start -->\n' + os.environ['LINE'] + '\n<!-- android-download:end -->'
-          s, n = re.subn(r'<!-- android-download:start -->.*?<!-- android-download:end -->', new, s, flags=re.S)
-          if n != 1: raise SystemExit('README download markers not found')
+          m = re.search(r'<!-- downloads:start -->.*?<!-- downloads:end -->', s, flags=re.S)
+          if not m: raise SystemExit('README download table not found')
+          rows = [re.sub(r'v\d+\.\d+\.\d+', tag, r) if '.apk' in r else r for r in m.group(0).split('\n')]
+          s = s[: m.start()] + '\n'.join(rows) + s[m.end() :]
           open(p, 'w', encoding='utf-8').write(s)
           PY
           if git diff --quiet README.md; then exit 0; fi

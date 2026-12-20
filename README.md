@@ -8,15 +8,18 @@ It runs as a **web app**, an **Android app**, an **iPhone app**, and an **API**.
 
 ## Download
 
-<!-- android-download:start -->
-The Android app is published on the [releases page](https://github.com/unofficialmohit/JobBuddyProject/releases) once the first version is tagged.
-<!-- android-download:end -->
+<!-- downloads:start -->
+| Platform | Architecture | Works on | Download |
+|---|---|---|---|
+| Android | Universal (arm64-v8a + x86_64) | Every supported Android phone (larger file) | [JobBuddy-v1.0.1.apk](https://github.com/unofficialmohit/JobBuddyProject/releases/download/v1.0.1/JobBuddy-v1.0.1.apk) |
+| Android | arm64-v8a | Most Android phones from 2017 on | [JobBuddy-v1.0.1-arm64-v8a.apk](https://github.com/unofficialmohit/JobBuddyProject/releases/download/v1.0.1/JobBuddy-v1.0.1-arm64-v8a.apk) |
+| Android | x86_64 | Emulators and Chromebooks | [JobBuddy-v1.0.1-x86_64.apk](https://github.com/unofficialmohit/JobBuddyProject/releases/download/v1.0.1/JobBuddy-v1.0.1-x86_64.apk) |
+| iPhone | arm64 (unsigned) | iPhone with iOS 15.1 or newer, installed by sideloading | [JobBuddy-v1.0.1-unsigned.ipa](https://github.com/unofficialmohit/JobBuddyProject/releases/download/v1.0.1/JobBuddy-v1.0.1-unsigned.ipa) |
+<!-- downloads:end -->
 
-<!-- ios-download:start -->
-The iPhone app is published on the [releases page](https://github.com/unofficialmohit/JobBuddyProject/releases) once the first version is tagged.
-<!-- ios-download:end -->
+Older versions are on the [releases page](https://github.com/unofficialmohit/JobBuddyProject/releases).
 
-Both downloads are the app with its own built-in server: it works with the laptop off.
+Every download is the app with its own built-in server: it works with the laptop off.
 
 - **Android:** open the APK on the phone and allow installing from your browser. The universal APK works on every supported phone; the `arm64-v8a` one is smaller and fits most phones from 2017 on. 32-bit phones are not supported.
 - **iPhone:** the IPA is unsigned. Install it with a sideloading tool (for example Sideloadly or AltStore), which signs it with your Apple ID. With a free Apple ID the app must be re-signed every 7 days.
