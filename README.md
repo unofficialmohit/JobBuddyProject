@@ -14,7 +14,7 @@ It runs as a **web app**, an **Android app**, an **iPhone app**, and an **API**.
 | Android | Universal (arm64-v8a + x86_64) | Every supported Android phone (larger file) | [JobBuddy-v1.0.2.apk](https://github.com/unofficialmohit/JobBuddyProject/releases/download/v1.0.2/JobBuddy-v1.0.2.apk) |
 | Android | arm64-v8a | Most Android phones from 2017 on | [JobBuddy-v1.0.2-arm64-v8a.apk](https://github.com/unofficialmohit/JobBuddyProject/releases/download/v1.0.2/JobBuddy-v1.0.2-arm64-v8a.apk) |
 | Android | x86_64 | Emulators and Chromebooks | [JobBuddy-v1.0.2-x86_64.apk](https://github.com/unofficialmohit/JobBuddyProject/releases/download/v1.0.2/JobBuddy-v1.0.2-x86_64.apk) |
-| iPhone | arm64 (unsigned) | iPhone with iOS 15.1 or newer, installed by sideloading | [JobBuddy-v1.0.1-unsigned.ipa](https://github.com/unofficialmohit/JobBuddyProject/releases/download/v1.0.1/JobBuddy-v1.0.1-unsigned.ipa) |
+| iPhone | arm64 (unsigned) | iPhone with iOS 15.1 or newer, installed by sideloading | [JobBuddy-v1.0.2-unsigned.ipa](https://github.com/unofficialmohit/JobBuddyProject/releases/download/v1.0.2/JobBuddy-v1.0.2-unsigned.ipa) |
 <!-- downloads:end -->
 
 Older versions are on the [releases page](https://github.com/unofficialmohit/JobBuddyProject/releases).
