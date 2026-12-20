@@ -7,7 +7,7 @@ import { ErrorNote } from '@web/components/common/empty-state';
 import { Block } from '@web/components/common/workspace';
 import { Button } from '@web/components/ui/button';
 import { AddJobContact } from '@web/features/jobs/add-job-contact';
-import { useDiscoverContacts, useJobContacts } from '@web/features/jobs/api';
+import { useDiscoverContacts, useJobContacts, useLookupProgress } from '@web/features/jobs/api';
 import { tx } from '@web/i18n';
 
 const FINDER_NAME = {
@@ -65,6 +65,7 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
   const [adding, setAdding] = useState(false);
   const { data: contacts, isPending } = useJobContacts(jobId);
   const discover = useDiscoverContacts();
+  const { step: checking, watch } = useLookupProgress(jobId);
   const { others, inboxes } = splitCompanyInboxes(contacts ?? []);
   const steps = discover.data?.steps.filter(s => s.status !== 'skipped') ?? [];
 
@@ -72,7 +73,15 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
     <Block
       title={tx('jobs.contacts.title')}
       action={
-        <Button variant="outline" size="sm" onClick={() => discover.mutate({ jobId })} disabled={discover.isPending}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            watch();
+            discover.mutate({ jobId });
+          }}
+          disabled={discover.isPending}
+        >
           <Search />{' '}
           {discover.isPending
             ? tx('jobs.contacts.looking')
@@ -108,6 +117,11 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
       ) : (
         <p className="text-sm text-muted-foreground">{tx('jobs.contacts.none')}</p>
       )}
+      {discover.isPending && checking ? (
+        <p className="text-sm text-primary" aria-live="polite">
+          {tx('jobs.contacts.checking', { source: contactSourceLabel(checking) })}
+        </p>
+      ) : null}
       {steps.length ? (
         <p className="text-sm text-muted-foreground">
           {tx('jobs.contacts.lastSearch')} {steps.map(stepLine).join(' · ')}

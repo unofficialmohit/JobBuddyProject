@@ -2572,11 +2572,13 @@ __metadata:
     "@types/cors": "npm:^2.8.19"
     "@types/express": "npm:^5.0.6"
     "@types/node": "npm:^24.10.0"
+    "@types/node-fetch": "npm:^2"
     "@types/supertest": "npm:^6.0.3"
     cors: "npm:^2.8.6"
     drizzle-orm: "npm:^0.45.4"
     express: "npm:^5.3.0"
     express-rate-limit: "npm:^8.7.6"
+    node-fetch: "npm:^2.7.0"
     supertest: "npm:^7.3.2"
     tsx: "npm:^4.23.16"
     typescript: "npm:^6.0.3"
@@ -2661,7 +2663,7 @@ __metadata:
     i18next: "npm:^27.2.12"
     immer: "npm:^11.2.14"
     lucide-react-native: "npm:^1.90.0"
-    nodejs-mobile-react-native: "npm:^18.20.4"
+    nodejs-mobile-react-native: "patch:nodejs-mobile-react-native@npm%3A18.20.4#~/.yarn/patches/nodejs-mobile-react-native-npm-18.20.4-b056a21ec0.patch"
     react: "npm:19.3.0"
     react-i18next: "npm:^18.0.2"
     react-native: "npm:0.89.1"
@@ -5966,6 +5968,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/node-fetch@npm:^2":
+  version: 2.6.13
+  resolution: "@types/node-fetch@npm:2.6.13"
+  dependencies:
+    "@types/node": "npm:*"
+    form-data: "npm:^4.0.4"
+  checksum: 10c0/6313c89f62c50bd0513a6839cdff0a06727ac5495ccbb2eeda51bb2bbbc4f3c0a76c0393a491b7610af703d3d2deb6cf60e37e59c81ceeca803ffde745dbf309
+  languageName: node
+  linkType: hard
+
 "@types/node@npm:*":
   version: 26.6.12
   resolution: "@types/node@npm:26.6.12"
@@ -8882,7 +8894,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"form-data@npm:^4.0.0, form-data@npm:^4.0.6":
+"form-data@npm:^4.0.0, form-data@npm:^4.0.4, form-data@npm:^4.0.6":
   version: 4.0.7
   resolution: "form-data@npm:4.0.7"
   dependencies:
@@ -11130,6 +11142,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"node-fetch@npm:^2.7.0":
+  version: 2.7.0
+  resolution: "node-fetch@npm:2.7.0"
+  dependencies:
+    whatwg-url: "npm:^5.0.0"
+  peerDependencies:
+    encoding: ^0.1.0
+  peerDependenciesMeta:
+    encoding:
+      optional: true
+  checksum: 10c0/b55786b6028208e6fbe594ccccc213cab67a72899c9234eb59dba51062a299ea853210fcf526998eaa2867b0963ad72338824450905679ff0fa304b8c5093ae8
+  languageName: node
+  linkType: hard
+
 "node-gyp-build-mobile@npm:4.6.0-2":
   version: 4.6.0-2
   resolution: "node-gyp-build-mobile@npm:4.6.0-2"
@@ -11202,7 +11228,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"nodejs-mobile-react-native@npm:^18.20.4":
+"nodejs-mobile-react-native@npm:18.20.4":
   version: 18.20.4
   resolution: "nodejs-mobile-react-native@npm:18.20.4"
   dependencies:
@@ -11214,6 +11240,21 @@ __metadata:
   peerDependencies:
     react-native: ">=0.60.0"
   checksum: 10c0/f29080003d285b3890511d0ccd45d0ad8aaf2c789c0e3979f6d9f7d8d6cf8244517591cb4669027382104d622fdcf9409d5470484dabb0f8f49d7dbf4a84253f
+  languageName: node
+  linkType: hard
+
+"nodejs-mobile-react-native@patch:nodejs-mobile-react-native@npm%3A18.20.4#~/.yarn/patches/nodejs-mobile-react-native-npm-18.20.4-b056a21ec0.patch":
+  version: 18.20.4
+  resolution: "nodejs-mobile-react-native@patch:nodejs-mobile-react-native@npm%3A18.20.4#~/.yarn/patches/nodejs-mobile-react-native-npm-18.20.4-b056a21ec0.patch::version=18.20.4&hash=0b8b21"
+  dependencies:
+    mkdirp: "npm:^0.5.1"
+    ncp: "npm:^2.0.0"
+    node-gyp-build-mobile: "npm:4.6.0-2"
+    nodejs-mobile-gyp: "npm:^0.4.0"
+    xcode: "npm:^2.0.0"
+  peerDependencies:
+    react-native: ">=0.60.0"
+  checksum: 10c0/86d5fe8b83d1808b0583059aeabf6df8ae5c2117273a83f99b13dc391356fb8abbef7eacb364d844d222041985e86336403cc1ae5c1d90bf8f5633c1b0c272f6
   languageName: node
   linkType: hard
 
@@ -13827,6 +13868,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"tr46@npm:~0.0.3":
+  version: 0.0.3
+  resolution: "tr46@npm:0.0.3"
+  checksum: 10c0/047cb209a6b60c742f05c9d3ace8fa510bff609995c129a37ace03476a9b12db4dbf975e74600830ef0796e18882b2381fb5fb1f6b4f96b832c374de3ab91a11
+  languageName: node
+  linkType: hard
+
 "ts-api-utils@npm:^2.5.0":
   version: 2.5.0
   resolution: "ts-api-utils@npm:2.5.0"
@@ -14404,10 +14452,27 @@ __metadata:
   languageName: node
   linkType: hard
 
+"webidl-conversions@npm:^3.0.0":
+  version: 3.0.1
+  resolution: "webidl-conversions@npm:3.0.1"
+  checksum: 10c0/5612d5f3e54760a797052eb4927f0ddc01383550f542ccd33d5238cfd65aeed392a45ad38364970d0a0f4fea32e1f4d231b3d8dac4a3bdd385e5cf802ae097db
+  languageName: node
+  linkType: hard
+
 "whatwg-fetch@npm:^3.0.0, whatwg-fetch@npm:^3.6.20":
   version: 3.6.20
   resolution: "whatwg-fetch@npm:3.6.20"
   checksum: 10c0/fa972dd14091321d38f36a4d062298df58c2248393ef9e8b154493c347c62e2756e25be29c16277396046d6eaa4b11bd174f34e6403fff6aaca9fb30fa1ff46d
+  languageName: node
+  linkType: hard
+
+"whatwg-url@npm:^5.0.0":
+  version: 5.0.0
+  resolution: "whatwg-url@npm:5.0.0"
+  dependencies:
+    tr46: "npm:~0.0.3"
+    webidl-conversions: "npm:^3.0.0"
+  checksum: 10c0/1588bed84d10b72d5eec1d0faa0722ba1962f1821e7539c535558fb5398d223b0c50d8acab950b8c488b4ba69043fd833cc2697056b167d8ad46fac3995a55d5
   languageName: node
   linkType: hard
 

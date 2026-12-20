@@ -3,8 +3,8 @@
 #
 #   PYTHON_APPLE_SUPPORT_URL=<zip url> scripts/ios-python.sh
 #
-# PYTHON_APPLE_SUPPORT_URL is the release zip of the Python Apple support XCFramework for Python 3.13+
-# (it contains Python.xcframework). The exact URL is listed in the local THIRD_PARTY_NOTICES.md.
+# PYTHON_APPLE_SUPPORT_URL is the release archive (.tar.gz or .zip) of the CPython iOS support package for
+# Python 3.13+ (it contains Python.xcframework). The exact URL is listed in the local THIRD_PARTY_NOTICES.md.
 #
 # Result (all git-ignored):
 #   ios/Python/Python.xcframework   the interpreter and the standard library
@@ -28,8 +28,13 @@ if [ ! -d "$out/Python.xcframework" ]; then
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
   echo "Downloading the Python support XCFramework…"
-  curl -fL --retry 3 -o "$tmp/support.zip" "$PYTHON_APPLE_SUPPORT_URL"
-  unzip -q "$tmp/support.zip" -d "$tmp/x"
+  curl -fsSL --retry 3 -o "$tmp/support.zip" "$PYTHON_APPLE_SUPPORT_URL"
+  mkdir "$tmp/x"
+  case "$PYTHON_APPLE_SUPPORT_URL" in
+    *.zip) unzip -q "$tmp/support.zip" -d "$tmp/x" ;;
+    *) tar -xzf "$tmp/support.zip" -C "$tmp/x" ;;
+  esac
+  rm -f "$tmp/support.zip"
   found="$(find "$tmp/x" -maxdepth 3 -name Python.xcframework -type d | head -n 1)"
   [ -n "$found" ] || { echo "✖ Python.xcframework not found in the download." >&2; exit 1; }
   cp -R "$found" "$out/Python.xcframework"
@@ -37,14 +42,19 @@ else
   echo "Python.xcframework already vendored (delete ios/Python to refresh)."
 fi
 
+# certifi supplies the CA bundle (iOS Python has no system one); the bridge points SSL_CERT_FILE at it.
 # Pure-Python dependencies only: no native wheels are needed (beautifulsoup4 + soupsieve, html.parser).
 rm -rf "$out/app_packages"
 python3 -m pip install --quiet --disable-pip-version-check --no-compile --target "$out/app_packages" \
-  -r "$scraper/requirements.txt"
+  -r "$scraper/requirements.txt" certifi
 if find "$out/app_packages" -name '*.so' | grep -q .; then
   echo "✖ A dependency ships native code; only pure-Python packages are supported here." >&2
   exit 1
 fi
+
+rm -rf "$out/app_packages/bin" "$out/app_packages/__pycache__"
+find "$out/app_packages" -name '*.dist-info' -type d -prune -exec rm -rf {} +
+find "$out/app_packages" -name '__pycache__' -type d -prune -exec rm -rf {} +
 
 rm -rf "$out/app"
 mkdir -p "$out/app"

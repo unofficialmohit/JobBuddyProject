@@ -21,6 +21,7 @@ export const jobsArea = {
       verified: '確認済み',
       none: '連絡先はまだありません。まず求人情報と会社のサイトを確認し、次にキーを追加したメール検索サービスを使います。',
       lastSearch: '前回の検索：',
+      checking: '{{source}} を確認中…',
       source: {
         job_post: '求人情報',
         website: '会社サイト',
@@ -65,6 +66,9 @@ export const jobsArea = {
       loading: '読み込み中…',
       showing: '{{total}}中{{shown}}件を表示',
       updated: '{{when}}に更新：{{added}}',
+      preparing: '求人ソースを準備中…',
+      reading: '{{sources}}{{more}} を読み込み中 · {{total}} 件中 {{done}} 件完了',
+      scoring: '新しい求人を保存・採点中…',
       sourcesFailed: '{{count}}が失敗',
       match: '適合度',
       all: 'すべて',

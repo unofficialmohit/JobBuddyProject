@@ -191,7 +191,26 @@ export async function aiStep(i: AiStepInput): Promise<{ emails: FoundEmail[]; er
 const sortContacts = (list: ContactView[]) =>
   [...list].sort((a, b) => contactRank(a) - contactRank(b) || a.email.localeCompare(b.email));
 
+/**
+ * Lookup order: the API-based finders first (Hunter leads, as it can find the domain from the company name),
+ * then the free methods. The waterfall stops at the first confident contact.
+ */
+const LOOKUP_ORDER: readonly DiscoveryStepName[] = [
+  ...DISCOVERY_STEPS.filter(s => s in PROVIDER_STEPS),
+  ...DISCOVERY_STEPS.filter(s => !(s in PROVIDER_STEPS)),
+];
+
 export function createContactsService(db: Db, deps: Deps) {
+  /** The step each running lookup is on, so the app can show it live (key: user + job). */
+  const running = new Map<string, DiscoveryStepName>();
+  /** Listeners per running lookup, told on every step change (null: the lookup ended). Feeds the live stream. */
+  const listeners = new Map<string, Set<(step: DiscoveryStepName | null) => void>>();
+  const setRunning = (key: string, step: DiscoveryStepName | null) => {
+    if (step) running.set(key, step);
+    else running.delete(key);
+    for (const fn of listeners.get(key) ?? []) fn(step);
+  };
+
   const repo = createContactsRepository(db);
   const jobsRepo = createJobsRepository(db);
   const ctx = { http: deps.http, sleep: deps.sleep };
@@ -237,149 +256,170 @@ export function createContactsService(db: Db, deps: Deps) {
       };
 
       const disabled = new Set<string>(await deps.settings.disabledFinders(userId));
-      for (const step of DISCOVERY_STEPS) {
-        if (disabled.has(step)) {
-          steps.push({ step, status: 'skipped', found: 0, note: 'turned off' });
-          continue;
-        }
-        if (confident) {
-          steps.push({ step, status: 'skipped', found: 0, note: 'a confident contact was already found' });
-          continue;
-        }
-        if (step !== 'job_post' && recent.has(step)) {
-          steps.push({ step, status: 'cached', found: recent.get(step) ?? 0, note: 'ran in the last 30 days' });
-          continue;
-        }
-        try {
-          if (step === 'job_post') {
-            const emails = extractEmails(job.description).map((email): FoundEmail => ({
-              email,
-              name: null,
-              role: null,
-              confidence: 'high',
-              verified: false,
-              sourceUrl: job.url === PASTED_JOB_URL ? null : job.url,
-            }));
-            await save(step, emails);
-          } else if (step === 'website') {
-            if (!domain) steps.push({ step, status: 'skipped', found: 0, note: 'company website not known' });
-            else {
-              websiteEmails = await crawlSite(deps.http, domain, deps.sleep, (url, html) =>
-                sitePages.push({ url, text: htmlToText(html) }),
-              );
-              await save(step, websiteEmails);
-            }
-          } else if (step === 'scraper') {
-            if (!deps.scraper) steps.push({ step, status: 'skipped', found: 0, note: 'scraper worker not configured' });
-            else if (!(await deps.scraper.healthy()))
-              steps.push({ step, status: 'error', found: 0, note: 'scraper worker is not reachable' });
-            else {
-              const known = await repo.forCompany(userId, job.companyId);
-              const names = [...new Set(known.flatMap(c => (c.name ? [c.name] : [])))].slice(0, 10);
-              const scraped = await deps.scraper.scrapeEmails({
-                company: job.company,
-                domain,
-                ...(names.length ? { names } : {}),
-              });
-              // no website known: the worker looks it up, and later steps can use it
-              if (!domain && scraped.website) {
-                const site = domainOfUrl(scraped.website);
-                if (site) {
-                  domain = site;
-                  await repo.setCompanyDomain(job.companyId, site);
-                }
-              }
-              const found = scraped.emails.map((e): FoundEmail => ({
-                email: e.email.trim().toLowerCase(),
-                name: e.name,
-                role: e.role,
-                confidence: workerConfidence(e),
-                verified: e.verified,
-                sourceUrl: e.foundOn,
-              }));
-              // merged with the website step's result: one entry per address, best confidence, name/role kept
-              await save(step, mergeFoundEmails(websiteEmails, found));
-              const last = steps.at(-1)!;
-              last.found = found.length;
-              last.status = found.length ? 'found' : 'none';
-              if (scraped.error) last.note = scraped.error;
-            }
-          } else if (step === 'ai') {
-            const creds = await deps.settings.getAiCredentials(userId);
-            if (!creds) steps.push({ step, status: 'skipped', found: 0, note: 'no AI provider set up' });
-            else if (!domain) steps.push({ step, status: 'skipped', found: 0, note: 'company website not known' });
-            else {
-              const known = await repo.forCompany(userId, job.companyId);
-              const outcome = await aiStep({
-                http: deps.http,
-                scraper: deps.scraper ?? null,
-                creds,
-                company: job.company,
-                domain,
-                jobText: job.description,
-                sitePages,
-                known: known.map(c => ({ name: c.name, role: c.role, email: c.email })),
-              });
-              if (outcome.emails.length || !outcome.errors.length) {
-                await save(step, outcome.emails);
-                const last = steps.at(-1)!;
-                const notes = [...outcome.errors, ...outcome.notes];
-                if (notes.length) last.note = [last.note, ...notes].filter(Boolean).join('; ');
-              } else steps.push({ step, status: 'error', found: 0, note: outcome.errors.join('; ') });
-            }
-          } else if (step === 'pattern') {
-            const have = await repo.forCompany(userId, job.companyId);
-            if (!domain) steps.push({ step, status: 'skipped', found: 0, note: 'company website not known' });
-            else if (have.length) steps.push({ step, status: 'skipped', found: 0, note: 'real contacts were found' });
-            else if (!(await deps.hasMx(domain))) await save(step, []);
-            else
-              await save(
-                step,
-                PATTERN_INBOXES.map(local => ({
-                  email: `${local}@${domain}`,
-                  name: null,
-                  role: null,
-                  confidence: 'low' as const,
-                  verified: false,
-                  sourceUrl: null,
-                })),
-              );
-          } else {
-            const provider = PROVIDER_STEPS[step]!;
-            const keys = await deps.settings.resolveProviderKeys(userId, provider);
-            if (!keys) {
-              steps.push({ step, status: 'skipped', found: 0, note: 'no API key' });
-              continue;
-            }
-            // Hunter can find the domain from the company name; the others need it
-            if (!domain && step !== 'hunter') {
-              steps.push({ step, status: 'skipped', found: 0, note: 'company website not known' });
-              continue;
-            }
-            let result: ProviderResult;
-            if (step === 'hunter') result = await hunter(ctx, keys, domain, job.company);
-            else if (step === 'tomba') result = await tomba(ctx, keys, domain!);
-            else if (step === 'snov') result = await snov(ctx, keys, domain!);
-            else if (step === 'apollo') result = await apollo(ctx, keys, domain!);
-            else if (step === 'skrap') result = await skrap(ctx, keys, domain!);
-            else if (step === 'leadmagic' || step === 'prospeo') {
-              // these two search people first and spend credits per email: skip people already found by name
-              const known = new Set(
-                (await repo.forCompany(userId, job.companyId)).flatMap(c =>
-                  c.name ? [c.name.trim().toLowerCase().replace(/\s+/g, ' ')] : [],
-                ),
-              );
-              result = await (step === 'leadmagic' ? leadmagic : prospeo)(ctx, keys, domain!, known);
-            } else result = await getprospect(ctx, keys, domain!);
-            if (!domain && result.domain) {
-              domain = result.domain;
-              await repo.setCompanyDomain(job.companyId, domain);
-            }
-            await save(step, result.emails);
+      const key = `${userId}:${jobId}`;
+      try {
+        for (const step of LOOKUP_ORDER) {
+          if (disabled.has(step)) {
+            steps.push({ step, status: 'skipped', found: 0, note: 'turned off' });
+            continue;
           }
-        } catch (err) {
-          steps.push({ step, status: 'error', found: 0, note: err instanceof Error ? err.message : String(err) });
+          if (confident) {
+            steps.push({ step, status: 'skipped', found: 0, note: 'a confident contact was already found' });
+            continue;
+          }
+          // finders that cannot run here are skipped first: never named live, nor shown as cached from another device
+          const provider = PROVIDER_STEPS[step];
+          if (provider && !(await deps.settings.resolveProviderKeys(userId, provider))) {
+            steps.push({ step, status: 'skipped', found: 0, note: 'no API key' });
+            continue;
+          }
+          if (step === 'scraper' && !deps.scraper) {
+            steps.push({ step, status: 'skipped', found: 0, note: 'scraper worker not configured' });
+            continue;
+          }
+          if (step === 'ai' && !(await deps.settings.getAiCredentials(userId))) {
+            steps.push({ step, status: 'skipped', found: 0, note: 'no AI provider set up' });
+            continue;
+          }
+          if (step !== 'job_post' && recent.has(step)) {
+            steps.push({ step, status: 'cached', found: recent.get(step) ?? 0, note: 'ran in the last 30 days' });
+            continue;
+          }
+          setRunning(key, step);
+          try {
+            if (step === 'job_post') {
+              const emails = extractEmails(job.description).map((email): FoundEmail => ({
+                email,
+                name: null,
+                role: null,
+                confidence: 'high',
+                verified: false,
+                sourceUrl: job.url === PASTED_JOB_URL ? null : job.url,
+              }));
+              await save(step, emails);
+            } else if (step === 'website') {
+              if (!domain) steps.push({ step, status: 'skipped', found: 0, note: 'company website not known' });
+              else {
+                websiteEmails = await crawlSite(deps.http, domain, deps.sleep, (url, html) =>
+                  sitePages.push({ url, text: htmlToText(html) }),
+                );
+                await save(step, websiteEmails);
+              }
+            } else if (step === 'scraper') {
+              if (!deps.scraper)
+                steps.push({ step, status: 'skipped', found: 0, note: 'scraper worker not configured' });
+              else if (!(await deps.scraper.healthy()))
+                steps.push({ step, status: 'error', found: 0, note: 'scraper worker is not reachable' });
+              else {
+                const known = await repo.forCompany(userId, job.companyId);
+                const names = [...new Set(known.flatMap(c => (c.name ? [c.name] : [])))].slice(0, 10);
+                const scraped = await deps.scraper.scrapeEmails({
+                  company: job.company,
+                  domain,
+                  ...(names.length ? { names } : {}),
+                });
+                // no website known: the worker looks it up, and later steps can use it
+                if (!domain && scraped.website) {
+                  const site = domainOfUrl(scraped.website);
+                  if (site) {
+                    domain = site;
+                    await repo.setCompanyDomain(job.companyId, site);
+                  }
+                }
+                const found = scraped.emails.map((e): FoundEmail => ({
+                  email: e.email.trim().toLowerCase(),
+                  name: e.name,
+                  role: e.role,
+                  confidence: workerConfidence(e),
+                  verified: e.verified,
+                  sourceUrl: e.foundOn,
+                }));
+                // merged with the website step's result: one entry per address, best confidence, name/role kept
+                await save(step, mergeFoundEmails(websiteEmails, found));
+                const last = steps.at(-1)!;
+                last.found = found.length;
+                last.status = found.length ? 'found' : 'none';
+                if (scraped.error) last.note = scraped.error;
+              }
+            } else if (step === 'ai') {
+              const creds = await deps.settings.getAiCredentials(userId);
+              if (!creds) steps.push({ step, status: 'skipped', found: 0, note: 'no AI provider set up' });
+              else if (!domain) steps.push({ step, status: 'skipped', found: 0, note: 'company website not known' });
+              else {
+                const known = await repo.forCompany(userId, job.companyId);
+                const outcome = await aiStep({
+                  http: deps.http,
+                  scraper: deps.scraper ?? null,
+                  creds,
+                  company: job.company,
+                  domain,
+                  jobText: job.description,
+                  sitePages,
+                  known: known.map(c => ({ name: c.name, role: c.role, email: c.email })),
+                });
+                if (outcome.emails.length || !outcome.errors.length) {
+                  await save(step, outcome.emails);
+                  const last = steps.at(-1)!;
+                  const notes = [...outcome.errors, ...outcome.notes];
+                  if (notes.length) last.note = [last.note, ...notes].filter(Boolean).join('; ');
+                } else steps.push({ step, status: 'error', found: 0, note: outcome.errors.join('; ') });
+              }
+            } else if (step === 'pattern') {
+              const have = await repo.forCompany(userId, job.companyId);
+              if (!domain) steps.push({ step, status: 'skipped', found: 0, note: 'company website not known' });
+              else if (have.length) steps.push({ step, status: 'skipped', found: 0, note: 'real contacts were found' });
+              else if (!(await deps.hasMx(domain))) await save(step, []);
+              else
+                await save(
+                  step,
+                  PATTERN_INBOXES.map(local => ({
+                    email: `${local}@${domain}`,
+                    name: null,
+                    role: null,
+                    confidence: 'low' as const,
+                    verified: false,
+                    sourceUrl: null,
+                  })),
+                );
+            } else {
+              const provider = PROVIDER_STEPS[step]!;
+              const keys = await deps.settings.resolveProviderKeys(userId, provider);
+              if (!keys) {
+                steps.push({ step, status: 'skipped', found: 0, note: 'no API key' });
+                continue;
+              }
+              // Hunter can find the domain from the company name; the others need it
+              if (!domain && step !== 'hunter') {
+                steps.push({ step, status: 'skipped', found: 0, note: 'company website not known' });
+                continue;
+              }
+              let result: ProviderResult;
+              if (step === 'hunter') result = await hunter(ctx, keys, domain, job.company);
+              else if (step === 'tomba') result = await tomba(ctx, keys, domain!);
+              else if (step === 'snov') result = await snov(ctx, keys, domain!);
+              else if (step === 'apollo') result = await apollo(ctx, keys, domain!);
+              else if (step === 'skrap') result = await skrap(ctx, keys, domain!);
+              else if (step === 'leadmagic' || step === 'prospeo') {
+                // these two search people first and spend credits per email: skip people already found by name
+                const known = new Set(
+                  (await repo.forCompany(userId, job.companyId)).flatMap(c =>
+                    c.name ? [c.name.trim().toLowerCase().replace(/\s+/g, ' ')] : [],
+                  ),
+                );
+                result = await (step === 'leadmagic' ? leadmagic : prospeo)(ctx, keys, domain!, known);
+              } else result = await getprospect(ctx, keys, domain!);
+              if (!domain && result.domain) {
+                domain = result.domain;
+                await repo.setCompanyDomain(job.companyId, domain);
+              }
+              await save(step, result.emails);
+            }
+          } catch (err) {
+            steps.push({ step, status: 'error', found: 0, note: err instanceof Error ? err.message : String(err) });
+          }
         }
+      } finally {
+        setRunning(key, null);
       }
 
       return {
@@ -388,6 +428,23 @@ export function createContactsService(db: Db, deps: Deps) {
         domain,
         contacts: sortContacts(await repo.forCompany(userId, job.companyId)),
         steps,
+      };
+    },
+
+    /** The source a running lookup for this job is checking right now, or null when none is running. */
+    lookupProgress(userId: string, jobId: string): { step: DiscoveryStepName | null } {
+      return { step: running.get(`${userId}:${jobId}`) ?? null };
+    },
+
+    /** Calls `fn` on every step change of this job's running lookup (null when it ends). Returns the unsubscribe. */
+    onLookupProgress(userId: string, jobId: string, fn: (step: DiscoveryStepName | null) => void): () => void {
+      const key = `${userId}:${jobId}`;
+      const set = listeners.get(key) ?? new Set();
+      set.add(fn);
+      listeners.set(key, set);
+      return () => {
+        set.delete(fn);
+        if (!set.size) listeners.delete(key);
       };
     },
 

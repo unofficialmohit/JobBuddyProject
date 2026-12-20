@@ -21,6 +21,7 @@ export const jobsArea = {
       verified: '已验证',
       none: '还没有联系人。查找时会先检查职位信息和公司网站，然后使用你添加了密钥的邮箱查找工具。',
       lastSearch: '上次查找：',
+      checking: '正在检查 {{source}}…',
       source: {
         job_post: '职位信息',
         website: '公司网站',
@@ -65,6 +66,9 @@ export const jobsArea = {
       loading: '加载中…',
       showing: '显示 {{shown}}/{{total}}',
       updated: '{{when}}更新：{{added}}',
+      preparing: '正在准备职位来源…',
+      reading: '正在读取 {{sources}}{{more}} · 已完成 {{done}}/{{total}} 个来源',
+      scoring: '正在保存并评分新职位…',
       sourcesFailed: '{{count}} 失败',
       match: '匹配度',
       all: '全部',

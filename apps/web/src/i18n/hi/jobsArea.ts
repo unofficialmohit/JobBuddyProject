@@ -21,6 +21,7 @@ export const jobsArea = {
       verified: 'सत्यापित',
       none: 'अभी कोई संपर्क नहीं। खोज पहले पोस्टिंग और कंपनी की वेबसाइट देखती है, फिर आपकी जोड़ी कीज़ वाली ईमेल खोज सेवाएँ।',
       lastSearch: 'पिछली खोज:',
+      checking: '{{source}} जाँचा जा रहा है…',
       source: {
         job_post: 'नौकरी पोस्टिंग',
         website: 'कंपनी की वेबसाइट',
@@ -65,6 +66,9 @@ export const jobsArea = {
       loading: 'लोड हो रहा है…',
       showing: 'कुल {{total}}: {{shown}} दिख रही हैं',
       updated: '{{when}} अपडेट हुआ: {{added}}',
+      preparing: 'नौकरी स्रोत तैयार किए जा रहे हैं…',
+      reading: '{{sources}}{{more}} पढ़ रहे हैं · {{total}} में से {{done}} स्रोत पूरे',
+      scoring: 'नई नौकरियाँ सहेजी और आँकी जा रही हैं…',
       sourcesFailed: '{{count}} विफल',
       match: 'मिलान',
       all: 'सभी',

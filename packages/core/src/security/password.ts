@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 
-// cost 10 ≈ 170 ms on the Phase 0 phone (pure JS, works inside nodejs-mobile)
+// cost 10 ≈ 170 ms on a mid-range phone (pure JS, works inside nodejs-mobile)
 const COST = 10;
 
 // compared against when the email doesn't exist, so login timing doesn't reveal registered emails

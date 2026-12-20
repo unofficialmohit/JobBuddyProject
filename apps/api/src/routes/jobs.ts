@@ -9,6 +9,7 @@ import {
   matchActionSchema,
 } from '@jobbuddy/shared';
 import { bodyOf, requireAuth, userIdOf } from '@api/http/middleware';
+import { streamProgress } from '@api/http/sse';
 
 const jobIdOf = (req: Request): string => {
   const parsed = z.uuid().safeParse(req.params.id);
@@ -27,6 +28,20 @@ export function jobRoutes(core: Core) {
 
   r.post('/refresh', async (req, res) => {
     res.json({ result: await core.jobs.refresh(userIdOf(req), 'manual') });
+  });
+
+  /**
+   * Live progress as a stream (text/event-stream): one `data:` event per change, then `event: done` when the
+   * refresh ends and the stream closes. With none running it waits up to `wait` ms (default 5 s, at most 60 s)
+   * for one to start, so the app can open it right as it asks for a refresh, or when it opens.
+   */
+  r.get('/refresh/stream', (req, res) => {
+    const userId = userIdOf(req);
+    streamProgress(req, res, {
+      field: 'progress',
+      current: () => core.jobs.refreshProgress(userId),
+      subscribe: fn => core.jobs.onRefreshProgress(userId, fn),
+    });
   });
 
   r.get('/refresh/last', async (req, res) => {

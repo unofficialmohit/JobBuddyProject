@@ -21,6 +21,7 @@ export const jobsArea = {
       verified: 'verificado',
       none: 'Nenhum contato ainda. A busca verifica primeiro a vaga e o site da empresa, depois os buscadores de e-mail para os quais você adicionou chaves.',
       lastSearch: 'Última busca:',
+      checking: 'Consultando {{source}}…',
       source: {
         job_post: 'Vaga publicada',
         website: 'Site da empresa',
@@ -65,6 +66,9 @@ export const jobsArea = {
       loading: 'Carregando…',
       showing: 'Mostrando {{shown}} de {{total}}',
       updated: 'Atualizado {{when}}: {{added}}',
+      preparing: 'Preparando as fontes de vagas…',
+      reading: 'Lendo {{sources}}{{more}} · {{done}} de {{total}} fontes prontas',
+      scoring: 'Salvando e pontuando vagas novas…',
       sourcesFailed: '{{count}} falharam',
       match: 'Compatibilidade',
       all: 'Todas',

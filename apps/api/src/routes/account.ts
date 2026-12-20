@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import type { Core } from '@jobbuddy/core';
+import { AppError, type Core } from '@jobbuddy/core';
 import {
   aiSettingsSchema,
   changePasswordSchema,
   profileSchema,
+  type Profile,
   providerKeysSchema,
   sendingRulesSchema,
   smtpSettingsSchema,
@@ -12,6 +13,20 @@ import {
 import { bodyOf, requireAuth, userIdOf } from '@api/http/middleware';
 
 /** Everything that belongs to the logged-in user: /me, /profile, /settings/* */
+/** The profile fields that decide which jobs are fetched (not name, phone or links). */
+const searchOf = (p: Profile) =>
+  JSON.stringify([
+    p.designations,
+    p.skills,
+    p.experienceMonths,
+    p.country,
+    p.cities,
+    p.workModes,
+    p.salaryMin,
+    p.salaryMax,
+    p.salaryCurrency,
+  ]);
+
 export function accountRoutes(
   core: Core,
   log: (msg: string, err?: unknown) => void = () => {},
@@ -51,9 +66,16 @@ export function accountRoutes(
 
   r.put('/profile', async (req, res) => {
     const userId = userIdOf(req);
+    const before = await core.profile.get(userId);
     const profile = await core.profile.save(userId, bodyOf(req, profileSchema));
     // scores depend on the profile: rescore in the background, the response doesn't wait for it
     core.jobs.rescore(userId).catch((err: unknown) => log('rescore after profile change failed', err));
+    // what to search for changed: fetch jobs again (in the background; skipped if one is already running)
+    if (before && searchOf(before) !== searchOf(profile)) {
+      core.jobs.refresh(userId).catch((err: unknown) => {
+        if (!(err instanceof AppError && err.code === 'BUSY')) log('refresh after profile change failed', err);
+      });
+    }
     res.json({ profile });
   });
 

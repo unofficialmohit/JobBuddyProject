@@ -40,6 +40,10 @@ static NSString *initPython(void) {
   }
   if (!hasStdlib) return @"The Python standard library is missing from the app bundle.";
 
+  // the interpreter has no system CA store: use the bundled certifi bundle for HTTPS
+  NSString *ca = [resources stringByAppendingPathComponent:@"app_packages/certifi/cacert.pem"];
+  if ([[NSFileManager defaultManager] fileExistsAtPath:ca]) setenv("SSL_CERT_FILE", ca.UTF8String, 1);
+
   PyStatus status;
   PyPreConfig preconfig;
   PyPreConfig_InitIsolatedConfig(&preconfig);
@@ -57,22 +61,34 @@ static NSString *initPython(void) {
   status = PyConfig_Read(&config);
   if (PyStatus_Exception(status)) { PyConfig_Clear(&config); return @"Python configuration could not be read."; }
 
-  NSArray<NSString *> *extra = @[
-    [resources stringByAppendingPathComponent:@"app"],
-    [resources stringByAppendingPathComponent:@"app_packages"],
-  ];
-  for (NSString *path in extra) {
-    wchar_t *wide = Py_DecodeLocale(path.UTF8String, NULL);
-    status = PyWideStringList_Append(&config.module_search_paths, wide);
-    PyMem_RawFree(wide);
-    if (PyStatus_Exception(status)) { PyConfig_Clear(&config); return @"Python paths could not be set."; }
-  }
   status = Py_InitializeFromConfig(&config);
   PyConfig_Clear(&config);
-  if (PyStatus_Exception(status)) return @"Python could not start.";
+  if (PyStatus_Exception(status)) {
+    NSLog(@"[scraper] Python init: %s", status.err_msg ?: "unknown");
+    return @"Python could not start.";
+  }
   pythonStarted = YES;
+  // the app's own code and its dependencies sit next to the standard library inside the bundle
+  for (NSString *name in @[@"app_packages", @"app"]) {
+    NSString *dir = [resources stringByAppendingPathComponent:name];
+    PyObject *path = PySys_GetObject("path");
+    PyObject *entry = PyUnicode_FromString(dir.UTF8String);
+    if (path && entry) PyList_Insert(path, 0, entry);
+    Py_XDECREF(entry);
+  }
   PyEval_SaveThread();  // release the GIL: the worker's thread and later calls take it with PyGILState_Ensure
   return nil;
+}
+
+/// Logs and clears the pending Python exception.
+static void logPythonError(void) {
+  PyObject *type = NULL, *value = NULL, *trace = NULL;
+  PyErr_Fetch(&type, &value, &trace);
+  PyObject *text = value ? PyObject_Str(value) : NULL;
+  const char *message = text ? PyUnicode_AsUTF8(text) : NULL;
+  NSLog(@"[scraper] Python error: %s", message ?: "unknown");
+  Py_XDECREF(text); Py_XDECREF(type); Py_XDECREF(value); Py_XDECREF(trace);
+  PyErr_Clear();
 }
 
 static NSString *startServer(int port, NSString *token) {
@@ -80,13 +96,13 @@ static NSString *startServer(int port, NSString *token) {
   NSString *error = nil;
   PyObject *module = PyImport_ImportModule("jobbuddy_scraper.server");
   if (!module) {
-    PyErr_Print();
+    logPythonError();
     error = @"jobbuddy_scraper could not be imported.";
   } else {
     PyObject *result = PyObject_CallMethod(module, "start", "(is)", port, token.UTF8String);
     Py_DECREF(module);
     if (!result) {
-      PyErr_Print();
+      logPythonError();
       error = @"jobbuddy_scraper.server.start failed.";
     } else Py_DECREF(result);
   }
@@ -122,14 +138,17 @@ RCT_REMAP_METHOD(start,
                  rejecter:(RCTPromiseRejectBlock)reject) {
 #ifdef JB_HAS_PYTHON
   int p = port.intValue;
+  NSLog(@"[scraper] starting the Python worker on 127.0.0.1:%d", p);
   NSString *error = initPython();
   if (!error && startedPort != p) {
     error = startServer(p, token);
     if (!error) startedPort = p;
   }
-  if (error) { reject(@"scraper_failed", error, nil); return; }
-  if (waitForHealth(p)) resolve(@YES);
-  else reject(@"scraper_timeout", @"The scraper did not answer in time.", nil);
+  if (error) { NSLog(@"[scraper] not started: %@", error); reject(@"scraper_failed", error, nil); return; }
+  if (waitForHealth(p)) {
+    NSLog(@"[scraper] Python worker listening on 127.0.0.1:%d", p);
+    resolve(@YES);
+  } else reject(@"scraper_timeout", @"The scraper did not answer in time.", nil);
 #else
   reject(@"scraper_unavailable", @"This build has no embedded Python (run scripts/ios-python.sh).", nil);
 #endif

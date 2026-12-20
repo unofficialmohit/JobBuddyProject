@@ -10,6 +10,7 @@ import type { AppStackParams } from '@mobile/navigation/types';
 import { radius, spacing, type Colors, useTheme } from '@mobile/theme';
 
 type Tone = 'up' | 'down' | 'idle';
+
 type Line = { tone: Tone; text: string; state: string };
 
 const DOT: Record<Tone, keyof Colors> = { up: 'stateReplied', down: 'stateBounced', idle: 'stateCancelled' };
@@ -77,7 +78,7 @@ export function SystemSection() {
           <Row
             key={runtime}
             onPress={() => navigation.navigate('RuntimeLogs', { runtime })}
-            accessibilityLabel={`${name}. ${line.state}. ${tx('system.rowHint')}`}
+            accessibilityLabel={`${name}. ${line.state}.${tx('system.rowHint')}`}
           >
             <View style={styles.row}>
               <View style={[styles.dot, { backgroundColor: colors[DOT[line.tone]] }]} />

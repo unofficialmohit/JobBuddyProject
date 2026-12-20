@@ -25,7 +25,7 @@
         "@babel/plugin-transform-unicode-sets-regex",
         "@electric-sql/pglite"
       ],
-      "ignoreBinaries": ["adb"],
+      "ignoreBinaries": ["adb", "pod"],
       "entry": ["scripts/*.{js,mjs}"]
     }
   }

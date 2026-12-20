@@ -43,7 +43,12 @@ import type { ResumeService } from '@core/modules/profile/resume';
 import type { createProfileService } from '@core/modules/profile/service';
 import type { createSettingsService } from '@core/modules/settings/service';
 
-const REFRESH_LOCK_MS = 15 * 60_000;
+/**
+ * A refresh holds its lock for 90 s and renews it every 30 s while it runs. If the process dies mid-refresh
+ * (the app is closed or reinstalled), the lock frees itself within 90 s instead of blocking new refreshes.
+ */
+const REFRESH_LOCK_MS = 90_000;
+const REFRESH_LOCK_RENEW_MS = 30_000;
 const SCORE_BATCH = 200;
 
 type Deps = {
@@ -101,6 +106,9 @@ function needsOf(source: JobSource, ctx: SourceContext): JobSourceStatus['needs'
 }
 
 const isFetchSource = (s: string): s is FetchSource => (FETCH_SOURCES as readonly string[]).includes(s);
+/** A running refresh: the sources still reading, how many are done, and how many there are (0 while preparing). */
+export type RefreshProgress = { running: string[]; done: number; total: number };
+
 export function createJobsService(db: Db, deps: Deps) {
   const repo = createJobsRepository(db);
   const now = deps.now ?? (() => new Date());
@@ -178,11 +186,33 @@ export function createJobsService(db: Db, deps: Deps) {
     };
   }
 
+  /** Live state of each user's running refresh: sources still reading, and how many are done. */
+  const progress = new Map<string, { running: Set<string>; done: number; total: number }>();
+  /** Listeners per user, told on every change (null: the refresh ended). Feeds the live stream to the app. */
+  const listeners = new Map<string, Set<(p: RefreshProgress | null) => void>>();
+  const snapshot = (userId: string): RefreshProgress | null => {
+    const live = progress.get(userId);
+    return live ? { running: [...live.running], done: live.done, total: live.total } : null;
+  };
+  const notify = (userId: string) => {
+    const now = snapshot(userId);
+    for (const fn of listeners.get(userId) ?? []) fn(now);
+  };
+
   async function runSources(
+    userId: string,
     ctx: SourceContext,
     disabled: readonly string[],
   ): Promise<{ jobs: NormalizedJob[]; stats: SourceRunStat[] }> {
     const enabled = JOB_SOURCE_ADAPTERS.filter(a => !disabled.includes(a.name) && a.enabled(ctx));
+    const live = { running: new Set(enabled.map(a => a.name as string)), done: 0, total: enabled.length };
+    progress.set(userId, live);
+    notify(userId);
+    const finish = (name: string) => {
+      live.running.delete(name);
+      live.done++;
+      notify(userId);
+    };
     if (ctx.scraper) {
       const wanted = enabled
         .map(a => a.name)
@@ -196,6 +226,7 @@ export function createJobsService(db: Db, deps: Deps) {
         const started = Date.now();
         try {
           const jobs = await adapter.fetchJobs(ctx);
+          finish(adapter.name);
           return {
             jobs,
             stat: { source: adapter.name, fetched: jobs.length, kept: 0, ms: Date.now() - started },
@@ -203,6 +234,7 @@ export function createJobsService(db: Db, deps: Deps) {
         } catch (err) {
           const error = err instanceof Error ? err.message : String(err);
           deps.log(`source ${adapter.name} failed: ${error}`);
+          finish(adapter.name);
           return {
             jobs: [],
             stat: { source: adapter.name, fetched: 0, kept: 0, ms: Date.now() - started, error },
@@ -224,10 +256,17 @@ export function createJobsService(db: Db, deps: Deps) {
       const holder = randomUUID();
       if (!(await repo.claimLock(lock, holder, REFRESH_LOCK_MS)))
         throw new AppError('BUSY', 'A refresh is already running');
+      // visible from the start: preparing the sources can take a while before the first one is read
+      progress.set(userId, { running: new Set(), done: 0, total: 0 });
+      notify(userId);
+      const heartbeat = setInterval(() => {
+        repo.claimLock(lock, holder, REFRESH_LOCK_MS).catch(() => undefined);
+      }, REFRESH_LOCK_RENEW_MS);
+      heartbeat.unref();
       const startedAt = now();
       try {
         const ctx = await contextFor(userId, profile);
-        const { jobs, stats } = await runSources(ctx, await deps.settings.disabledSources(userId));
+        const { jobs, stats } = await runSources(userId, ctx, await deps.settings.disabledSources(userId));
         const batch = dedupeBatch(jobs);
         const kept = new Map<JobSource, number>();
         for (const j of batch.values()) kept.set(j.source, (kept.get(j.source) ?? 0) + 1);
@@ -250,8 +289,25 @@ export function createJobsService(db: Db, deps: Deps) {
         await repo.recordRun(userId, trigger, result);
         return result;
       } finally {
+        clearInterval(heartbeat);
+        progress.delete(userId);
+        notify(userId);
         await repo.releaseLock(lock, holder);
       }
+    },
+
+    /** The running refresh: sources still reading and how many are done, or null when none is running. */
+    refreshProgress: (userId: string): RefreshProgress | null => snapshot(userId),
+
+    /** Calls `fn` on every progress change of this user's refresh (null when it ends). Returns the unsubscribe. */
+    onRefreshProgress(userId: string, fn: (p: RefreshProgress | null) => void): () => void {
+      const set = listeners.get(userId) ?? new Set();
+      set.add(fn);
+      listeners.set(userId, set);
+      return () => {
+        set.delete(fn);
+        if (!set.size) listeners.delete(userId);
+      };
     },
 
     /** Every job source with its on/off state, whether it can run, and its latest outcome (to spot broken ones). */

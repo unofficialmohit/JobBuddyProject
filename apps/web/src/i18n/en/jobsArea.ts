@@ -21,6 +21,7 @@ export const jobsArea = {
       verified: 'verified',
       none: 'No contacts yet. Finding them checks the posting and the company website first, then any email finders you added keys for.',
       lastSearch: 'Last search:',
+      checking: 'Checking {{source}}…',
       source: {
         job_post: 'Job posting',
         website: 'Company website',
@@ -65,6 +66,9 @@ export const jobsArea = {
       loading: 'Loading…',
       showing: 'Showing {{shown}} of {{total}}',
       updated: 'Updated {{when}}: {{added}}',
+      preparing: 'Getting job sources ready…',
+      reading: 'Reading {{sources}}{{more}} · {{done}} of {{total}} sources done',
+      scoring: 'Saving and scoring new jobs…',
       sourcesFailed: '{{count}} failed',
       match: 'Match',
       all: 'All',

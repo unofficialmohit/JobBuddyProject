@@ -55,7 +55,8 @@ jobs:
           node scripts/api-mode.js local
           cd android
           ENVFILE=.env.build ./gradlew assembleRelease \
-            -PreactNativeArchitectures=arm64-v8a \
+            -PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86_64 \
+            -PsplitApks=true \
             -PappVersionName='${{ steps.version.outputs.name }}' \
             -PappVersionCode='${{ steps.version.outputs.code }}'
 
@@ -67,13 +68,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk="JobBuddy-${GITHUB_REF_NAME}.apk"
-          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "$apk"
-          cp "$apk" JobBuddy.apk
-          gh release create "$GITHUB_REF_NAME" "$apk" JobBuddy.apk \
-            --title "JobBuddy ${GITHUB_REF_NAME}" \
-            --notes "Android app ${GITHUB_REF_NAME}, with the built-in server. Install the APK on an arm64 phone (most phones from 2017 on)." \
-            --latest
+          out=apps/mobile/android/app/build/outputs/apk/release
+          tag="$GITHUB_REF_NAME"
+          cp "$out/app-universal-release.apk" "JobBuddy-${tag}.apk"
+          cp "$out/app-universal-release.apk" JobBuddy.apk
+          cp "$out/app-arm64-v8a-release.apk" "JobBuddy-${tag}-arm64-v8a.apk"
+          cp "$out/app-armeabi-v7a-release.apk" "JobBuddy-${tag}-armeabi-v7a.apk"
+          cp "$out/app-x86_64-release.apk" "JobBuddy-${tag}-x86_64.apk"
+          files=(JobBuddy-"${tag}".apk JobBuddy.apk JobBuddy-"${tag}"-*.apk)
+          notes="Android app ${tag}, with the built-in server.
+
+          - JobBuddy-${tag}.apk: works on every phone (universal, larger)
+          - JobBuddy-${tag}-arm64-v8a.apk: most phones from 2017 on
+          - JobBuddy-${tag}-armeabi-v7a.apk: older 32-bit phones
+          - JobBuddy-${tag}-x86_64.apk: emulators and Chromebooks"
+          # Re-running a tag updates its release instead of failing
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${files[@]}" --clobber
+            gh release edit "$tag" --title "JobBuddy ${tag}" --notes "$notes" --latest
+          else
+            gh release create "$tag" "${files[@]}" --title "JobBuddy ${tag}" --notes "$notes" --latest
+          fi
 
       - name: Point the README at this release
         env:

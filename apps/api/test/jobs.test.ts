@@ -122,6 +122,40 @@ describe.skipIf(onRealDb)('jobs', () => {
     expect(last.body.last.trigger).toBe('manual');
   });
 
+  it('streams live refresh progress and closes with a done event when the refresh ends', async () => {
+    const stream = t.http
+      .get('/api/v1/jobs/refresh/stream?wait=5000')
+      .set(auth(u.access))
+      .buffer(true)
+      .parse((res, cb) => {
+        let text = '';
+        res.on('data', (c: Buffer) => (text += c.toString()));
+        res.on('end', () => cb(null, text));
+      });
+    // open the stream first, then start the refresh (the test sources answer at once)
+    const streaming = stream.then(r => r);
+    await new Promise(r => setTimeout(r, 100));
+    await t.http.post('/api/v1/jobs/refresh').set(auth(u.access));
+    const res = await streaming;
+    expect(res.headers['content-type']).toContain('text/event-stream');
+    const body = res.body as string;
+    expect(body).toContain('data: {"progress":');
+    expect(body.trimEnd().endsWith('event: done\ndata: {}')).toBe(true);
+  });
+
+  it('closes the stream at once when no refresh runs and none is waited for', async () => {
+    const res = await t.http
+      .get('/api/v1/jobs/refresh/stream?wait=0')
+      .set(auth(u.access))
+      .buffer(true)
+      .parse((r, cb) => {
+        let text = '';
+        r.on('data', (c: Buffer) => (text += c.toString()));
+        r.on('end', () => cb(null, text));
+      });
+    expect(res.body).toBe('event: done\ndata: {}\n\n');
+  });
+
   it('lists job sources with their last outcome, and a source turned off is skipped', async () => {
     const sources = async () => {
       const res = await t.http.get('/api/v1/jobs/sources').set(auth(u.access));

@@ -1,3 +1,4 @@
+import '@api/embedded/fetch-polyfill';
 import path from 'node:path';
 import rn from 'rn-bridge';
 import { createCore } from '@jobbuddy/core';
@@ -17,6 +18,11 @@ let state: 'idle' | 'booting' | 'ready' = 'idle';
 // kept for Settings → System; the app's secrets arrive with the start message and are added to the redactor then
 const logs = createLogBuffer();
 captureLogs(logs);
+
+// The server runs inside the app process: an error that escapes would close the whole app (on iOS at once).
+// Log it for Settings → System and keep serving; a single failed request or lookup must not take the app down.
+process.on('uncaughtException', err => console.error('[server] uncaught error:', err));
+process.on('unhandledRejection', reason => console.error('[server] unhandled rejection:', reason));
 
 /** The app's hidden browser: one request over the bridge, answered by a 'browse-result' message. */
 const BROWSE_TIMEOUT_MS = 40_000;

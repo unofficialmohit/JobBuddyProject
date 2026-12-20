@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Bookmark, Plus, RefreshCw } from 'lucide-react-native';
 import { toast } from 'sonner-native';
 import { MATCH_BUCKETS, WORK_MODES, type JobView, type MatchStatus, type WorkMode } from '@jobbuddy/shared';
@@ -18,13 +18,21 @@ import {
   TextField,
   type Option,
 } from '@mobile/components/ui';
-import { useJobs, useJobsRefreshing, useLastRefresh, useRefreshJobs, type JobFilters } from '@mobile/features/jobs/api';
+import {
+  useJobs,
+  useJobsRefreshing,
+  useLastRefresh,
+  useRefreshJobs,
+  useRefreshProgress,
+  type JobFilters,
+} from '@mobile/features/jobs/api';
+import { sourceName } from '@mobile/features/jobs/labels';
+import { ApiError } from '@mobile/api/client';
 import { useBackToExit } from '@mobile/hooks/useBackToExit';
 import { tx } from '@mobile/i18n';
 import { ago, num, plural, WORK_MODE_LABEL } from '@mobile/lib/format';
 import type { TabScreen } from '@mobile/navigation/types';
 import { radius, spacing, TOUCH, useTheme } from '@mobile/theme';
-import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 
 type View_ = 'open' | 'shortlisted' | 'dismissed';
 type BucketKey = (typeof MATCH_BUCKETS)[number] | 'all';
@@ -84,7 +92,6 @@ function JobRow({ job, onOpen }: { job: JobView; onOpen: () => void }) {
 const SEARCH_DEBOUNCE_MS = 2000;
 
 export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
-  const { colors } = useTheme();
   useBackToExit();
   const [bucket, setBucket] = useState<BucketKey>('qualified');
   const [view, setView] = useState<View_>('open');
@@ -110,24 +117,32 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
     [bucket, view, mode, q, sort],
   );
   const jobs = useJobs(filters);
-  const pull = usePullRefresh(jobs.refetch);
   const last = useLastRefresh();
   const refresh = useRefreshJobs();
-  const refreshing = useJobsRefreshing();
+  const { progress, watch } = useRefreshProgress();
+  const progressRef = useRef(progress);
+  useEffect(() => {
+    progressRef.current = progress;
+  });
+  // a refresh started here, or one already running on the server (app start, schedule, another screen)
+  const refreshing = useJobsRefreshing() || !!progress;
 
   const list = useMemo(() => jobs.data?.pages.flatMap(p => p.jobs) ?? [], [jobs.data]);
   const total = jobs.data?.pages[0]?.total ?? 0;
   const pristine = bucket === 'qualified' && view === 'open' && !mode && !q;
 
-  const runRefresh = useCallback(
-    () =>
-      refresh.mutate(undefined, {
-        onSuccess: r =>
-          toast.success(tx('jobList.fetched', { added: plural(r.added, 'newJob'), scored: num(r.scored) })),
-        onError: err => toast.error(err.message),
-      }),
-    [refresh],
-  );
+  const runRefresh = useCallback(() => {
+    watch();
+    refresh.mutate(undefined, {
+      onSuccess: r => toast.success(tx('jobList.fetched', { added: plural(r.added, 'newJob'), scored: num(r.scored) })),
+      // one is already running (app start, schedule): the live line follows it, no error needed
+      onError: err => {
+        if (!(err instanceof ApiError && err.code === 'BUSY')) toast.error(err.message);
+        // busy but not running here: another device (same account) is refreshing, or one was just cut short
+        else if (!progressRef.current) toast(tx('jobList.busyElsewhere'));
+      },
+    });
+  }, [refresh, watch]);
 
   const clearFilters = () => {
     setSearch('');
@@ -212,6 +227,20 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
             ) : null}
           </View>
         ) : null}
+        {progress ? (
+          <Text variant="caption" color="primary" accessibilityLiveRegion="polite" numberOfLines={2}>
+            {!progress.total
+              ? tx('jobList.preparing')
+              : progress.running.length
+                ? tx('jobList.reading', {
+                    sources: progress.running.slice(0, 3).map(sourceName).join(', '),
+                    more: progress.running.length > 3 ? ` +${progress.running.length - 3}` : '',
+                    done: num(progress.done),
+                    total: num(progress.total),
+                  })
+                : tx('jobList.scoring')}
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -284,14 +313,7 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
         }}
         onEndReachedThreshold={0.6}
         keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl
-            refreshing={pull.isRefreshing}
-            onRefresh={pull.onRefresh}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
-          />
-        }
+
         contentContainerStyle={styles.content}
         style={{ borderRadius: radius.lg }}
       />

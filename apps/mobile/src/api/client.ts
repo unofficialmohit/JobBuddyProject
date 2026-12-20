@@ -154,3 +154,54 @@ export function fieldErrors(err: unknown): Record<string, string> {
 }
 
 export const errorMessage = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong. Try again.');
+
+/**
+ * Reads a server-sent event stream (text/event-stream) from the API. Calls onData with each `data:` payload,
+ * then onDone when the server sends `event: done` or the stream ends. Returns a function that closes it.
+ */
+export function openEventStream(
+  path: string,
+  handlers: { onData: (data: unknown) => void; onDone: () => void },
+): () => void {
+  const xhr = new XMLHttpRequest();
+  let read = 0;
+  let finished = false;
+  const done = () => {
+    if (finished) return;
+    finished = true;
+    handlers.onDone();
+  };
+  const consume = () => {
+    const text = xhr.responseText ?? '';
+    const end = text.lastIndexOf('\n\n');
+    if (end < read) return;
+    for (const block of text.slice(read, end).split('\n\n')) {
+      const lines = block.split('\n');
+      if (lines.some(l => l === 'event: done')) return done();
+      const data = lines.filter(l => l.startsWith('data:')).map(l => l.slice(5).trim());
+      if (data.length) {
+        try {
+          handlers.onData(JSON.parse(data.join('\n')));
+        } catch {
+          // a malformed event is skipped
+        }
+      }
+    }
+    read = end + 2;
+  };
+  xhr.open('GET', `${getBaseUrl()}/api/v1${path}`);
+  const token = useSession.getState().accessToken;
+  if (token) xhr.setRequestHeader('authorization', `Bearer ${token}`);
+  xhr.setRequestHeader('accept', 'text/event-stream');
+  xhr.onprogress = consume;
+  xhr.onload = () => {
+    consume();
+    done();
+  };
+  xhr.onerror = done;
+  xhr.send();
+  return () => {
+    finished = true;
+    xhr.abort();
+  };
+}

@@ -4,7 +4,7 @@ JobBuddy is a personal job-search assistant. It collects job listings, ranks the
 
 It runs as a **web app**, an **Android app**, and an **API**. The Android app can run the whole backend **inside the phone**, so it works with no server at all.
 
-> **Status:** all planned phases are complete: API, web app and Android app (with its own built-in server). See [PLAN.md](PLAN.md) for the design and roadmap.
+> **Status:** API, web app and mobile app (with its own built-in server) are complete.
 
 ## Download
 
@@ -89,8 +89,7 @@ jobbuddy/
 │  ├─ db/               Drizzle schema, migrations, Postgres / PGlite client
 │  ├─ core/             business logic: auth, profile, settings, jobs, contacts, outreach, AI
 │  └─ config/           shared TypeScript config
-├─ docs/DEPLOY.md       hosting guide
-└─ PLAN.md              architecture and roadmap
+└─ docs/DEPLOY.md       hosting guide
 ```
 
 `apps/mobile` is the React Native Android app; see [apps/mobile/CODE_GUIDE.md](apps/mobile/CODE_GUIDE.md).

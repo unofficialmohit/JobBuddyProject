@@ -1,4 +1,4 @@
-// dependency-cruiser: architecture rules for the monorepo (PLAN.md §2.1).
+// dependency-cruiser: architecture rules for the monorepo.
 // Layers, lowest first: shared ← db ← core ← api (← web, mobile).
 // A package may import only from layers below it, and never in a cycle.
 

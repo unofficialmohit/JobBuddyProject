@@ -1,11 +1,13 @@
+const fs = require('fs');
+
+// .env.build (written by scripts/api-mode.js) carries the chosen API mode; plain .env is the fallback
+const envFile = process.env.ENVFILE ?? (fs.existsSync(`${__dirname}/.env.build`) ? '.env.build' : '.env');
+
 module.exports = {
   presets: ['module:@react-native/babel-preset'],
   plugins: [
     '@babel/plugin-transform-export-namespace-from', // zod 4 uses `export * as`
-    [
-      'module:react-native-dotenv',
-      { moduleName: '@env', path: process.env.ENVFILE ?? '.env', safe: false, allowUndefined: true },
-    ],
+    ['module:react-native-dotenv', { moduleName: '@env', path: envFile, safe: false, allowUndefined: true }],
     [
       'module-resolver',
       {

@@ -1,5 +1,5 @@
 // ESLint 10 flat config for the whole monorepo.
-// Import rules (PLAN.md §2.1 rule 9):
+// Import rules:
 //   - no relative imports (`./x`, `../x`): use the package's own alias
 //   - inside a package: only its own alias (`@core/*` in core, …)
 //   - across packages: only the public entry `@jobbuddy/<pkg>`, never `@jobbuddy/<pkg>/src/…`

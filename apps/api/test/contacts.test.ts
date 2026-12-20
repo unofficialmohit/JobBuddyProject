@@ -72,34 +72,80 @@ beforeAll(async () => {
 afterAll(() => t.cleanup());
 
 describe.skipIf(onRealDb)('contact discovery', () => {
-  it('an email in the job post is confident: the waterfall stops there', async () => {
+  it('the API finders run first: a confident result stops the waterfall before the free methods', async () => {
+    const before = hunterCalls;
     const id = await importJob(
       'Acme',
       'Frontend Developer\nReact role. Apply by writing to careers@acme.dev with your CV.',
     );
     const r = await discover(id);
-    expect(r.contacts.map(c => [c.email, c.source, c.confidence])).toEqual([['careers@acme.dev', 'job_post', 'high']]);
-    expect(stepOf(r, 'hunter').status).toBe('skipped');
-    expect(hunterCalls).toBe(0);
+    expect(hunterCalls).toBe(before + 1);
+    expect(r.steps[0]!.step).toBe('hunter');
+    expect(stepOf(r, 'hunter')).toMatchObject({ status: 'found', found: 1 });
+    expect(stepOf(r, 'job_post').status).toBe('skipped');
+    expect(r.contacts.map(c => [c.email, c.source])).toEqual([['meera@betalabs.io', 'hunter']]);
   });
 
-  it('website, then a finder service; repeated runs use the cache unless forced', async () => {
+  it('with the API finders turned off, an email in the job post stops the waterfall', async () => {
+    const off = await t.http
+      .put('/api/v1/contacts/finders')
+      .set(auth(u.access))
+      .send({ disabled: ['hunter'] });
+    expect(off.status).toBe(200);
+    const before = hunterCalls;
+    const id = await importJob(
+      'Zeta Works',
+      'Frontend Developer\nReact role. Apply by writing to careers@zetaworks.dev with your CV.',
+    );
+    const r = await discover(id);
+    expect(r.contacts.map(c => [c.email, c.source, c.confidence])).toEqual([
+      ['careers@zetaworks.dev', 'job_post', 'high'],
+    ]);
+    expect(stepOf(r, 'hunter')).toMatchObject({ status: 'skipped', note: 'turned off' });
+    expect(stepOf(r, 'website').status).toBe('skipped');
+    expect(hunterCalls).toBe(before);
+    await t.http.put('/api/v1/contacts/finders').set(auth(u.access)).send({ disabled: [] });
+  });
+
+  it('a finder service first; repeated runs use the cache unless forced', async () => {
+    const before = hunterCalls;
     const id = await importJob(
       'Beta Labs',
       'Frontend Developer\nWe build tools. Learn more at https://betalabs.io/about today.',
     );
     const r = await discover(id);
     expect(r.domain).toBe('betalabs.io');
-    expect(stepOf(r, 'website')).toMatchObject({ status: 'found', found: 1 });
     expect(stepOf(r, 'hunter')).toMatchObject({ status: 'found', found: 1 });
-    expect(stepOf(r, 'tomba').status).toBe('skipped'); // stopped: Hunter found a verified recruiter
-    expect(r.contacts.map(c => c.email)).toEqual(['meera@betalabs.io', 'hr@betalabs.io']); // recruiter ranks first
-    expect(hunterCalls).toBe(1);
+    expect(stepOf(r, 'website').status).toBe('skipped'); // stopped: Hunter found a verified recruiter
+    expect(hunterCalls).toBe(before + 1);
 
-    // a confident contact exists now: nothing runs again
+    // Hunter ran in the last 30 days: it is not asked (or paid) again
     const again = await discover(id);
-    expect(again.steps.every(s => s.status === 'skipped')).toBe(true);
-    expect(hunterCalls).toBe(1);
+    expect(stepOf(again, 'hunter').status).toBe('cached');
+    expect(hunterCalls).toBe(before + 1);
+  });
+
+  it('streams the lookup steps and closes with a done event when the lookup ends', async () => {
+    const id = await importJob(
+      'Theta Co',
+      'Frontend Developer\nReact role. Apply by writing to careers@thetaco.dev with your CV.',
+    );
+    const streaming = t.http
+      .get(`/api/v1/jobs/${id}/contacts/discover/stream?wait=5000`)
+      .set(auth(u.access))
+      .buffer(true)
+      .parse((r, cb) => {
+        let text = '';
+        r.on('data', (c: Buffer) => (text += c.toString()));
+        r.on('end', () => cb(null, text));
+      })
+      .then(r => r);
+    await new Promise(r => setTimeout(r, 100));
+    await discover(id);
+    const res = await streaming;
+    expect(res.headers['content-type']).toContain('text/event-stream');
+    expect(res.body).toContain('data: {"step":"hunter"}');
+    expect((res.body as string).trimEnd().endsWith('event: done\ndata: {}')).toBe(true);
   });
 
   it('cached steps are reported, and force reruns them', async () => {

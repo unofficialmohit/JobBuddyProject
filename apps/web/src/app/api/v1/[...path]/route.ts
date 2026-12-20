@@ -25,7 +25,10 @@ async function forward(req: NextRequest, ctx: RouteContext<'/api/v1/[...path]'>)
   if (path[0] === 'auth') return NextResponse.json(forbidden(), { status: 403 }); // auth has its own handlers
   const url = `${API_URL}/api/v1/${path.map(encodeURIComponent).join('/')}${req.nextUrl.search}`;
 
-  const headers: Record<string, string> = { authorization: `Bearer ${token}`, accept: 'application/json' };
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${token}`,
+    accept: req.headers.get('accept') === 'text/event-stream' ? 'text/event-stream' : 'application/json',
+  };
   const type = req.headers.get('content-type');
   if (type) headers['content-type'] = type;
 
@@ -34,6 +37,7 @@ async function forward(req: NextRequest, ctx: RouteContext<'/api/v1/[...path]'>)
     headers,
     body: req.method === 'GET' || req.method === 'HEAD' ? undefined : await req.arrayBuffer(),
     cache: 'no-store',
+    signal: req.signal, // a closed live stream in the browser closes the upstream one too
   });
   if (path.join('/') === 'account/password' && upstream.ok) {
     // every refresh token was revoked: keep this browser signed in with the fresh pair
@@ -43,11 +47,14 @@ async function forward(req: NextRequest, ctx: RouteContext<'/api/v1/[...path]'>)
     return res;
   }
   if (upstream.status === 204) return new NextResponse(null, { status: 204 });
+  const contentType = upstream.headers.get('content-type') ?? 'application/json';
   return new NextResponse(upstream.body, {
     status: upstream.status,
     headers: {
-      'content-type': upstream.headers.get('content-type') ?? 'application/json',
+      'content-type': contentType,
       'cache-control': 'no-store',
+      // live progress streams (text/event-stream) pass through unbuffered
+      ...(contentType.startsWith('text/event-stream') ? { 'x-accel-buffering': 'no' } : {}),
     },
   });
 }

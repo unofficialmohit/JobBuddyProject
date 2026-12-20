@@ -21,6 +21,7 @@ export const jobsArea = {
       verified: 'verifiziert',
       none: 'Noch keine Kontakte. Die Suche prüft zuerst die Anzeige und die Firmenwebsite, dann alle E-Mail-Finder, für die du Schlüssel hinzugefügt hast.',
       lastSearch: 'Letzte Suche:',
+      checking: 'Prüfe {{source}}…',
       source: {
         job_post: 'Stellenanzeige',
         website: 'Firmenwebsite',
@@ -65,6 +66,9 @@ export const jobsArea = {
       loading: 'Lädt…',
       showing: '{{shown}} von {{total}}',
       updated: 'Aktualisiert {{when}}: {{added}}',
+      preparing: 'Jobquellen werden vorbereitet…',
+      reading: 'Lese {{sources}}{{more}} · {{done}} von {{total}} Quellen fertig',
+      scoring: 'Neue Jobs werden gespeichert und bewertet…',
       sourcesFailed: '{{count}} fehlgeschlagen',
       match: 'Passung',
       all: 'Alle',

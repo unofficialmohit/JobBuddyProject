@@ -5,7 +5,7 @@ import { toast } from 'sonner-native';
 import { type ContactView, contactInputSchema, splitCompanyInboxes } from '@jobbuddy/shared';
 import { Button, ErrorNote, Row, Section, Skeleton, Text, TextField } from '@mobile/components/ui';
 import { useAddContact } from '@mobile/features/contacts/api';
-import { useDiscoverContacts, useJobContacts } from '@mobile/features/jobs/api';
+import { useDiscoverContacts, useJobContacts, useLookupProgress } from '@mobile/features/jobs/api';
 import { tx } from '@mobile/i18n';
 import { mergedErrors, zodErrors } from '@mobile/lib/form';
 import { spacing } from '@mobile/theme';
@@ -79,7 +79,7 @@ function AddContact({ company, onDone }: { company: string; onDone: () => void }
 /** Shared mailboxes (hr@, careers@ … sales@, support@) the mail server confirmed or the company published. */
 function CompanyInboxes({ inboxes }: { inboxes: ContactView[] }) {
   return (
-    <View style={styles.contact}>
+    <View style={styles.inboxes}>
       <Text variant="small" color="textDim">
         {tx('jobDetail.contacts.companyInboxes')}
       </Text>
@@ -103,6 +103,7 @@ function CompanyInboxes({ inboxes }: { inboxes: ContactView[] }) {
 export function JobContacts({ jobId, company }: { jobId: string; company: string }) {
   const { data: contacts, isPending, error } = useJobContacts(jobId);
   const discover = useDiscoverContacts();
+  const { step: checking, watch } = useLookupProgress(jobId);
   const [adding, setAdding] = useState(false);
   const { others, inboxes } = splitCompanyInboxes(contacts ?? []);
   const steps = discover.data?.steps.filter(s => s.status !== 'skipped') ?? [];
@@ -123,7 +124,10 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
           variant="outline"
           size="sm"
           busy={discover.isPending}
-          onPress={() => discover.mutate({ jobId })}
+          onPress={() => {
+            watch();
+            discover.mutate({ jobId });
+          }}
         />
       }
     >
@@ -155,6 +159,11 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
           {tx('jobDetail.contacts.none')}
         </Text>
       )}
+      {discover.isPending && checking ? (
+        <Text variant="small" color="primary" accessibilityLiveRegion="polite">
+          {tx('jobDetail.contacts.checking', { source: tx(`jobDetail.contacts.source.${checking}`) })}
+        </Text>
+      ) : null}
       {steps.length ? (
         <Text variant="small" color="textDim">
           {tx('jobDetail.contacts.lastSearch', {
@@ -189,6 +198,7 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
 
 const styles = StyleSheet.create({
   list: { gap: spacing.xs },
+  inboxes: { gap: spacing.sm },
   contact: { gap: 2 },
   addRow: { alignItems: 'flex-start' },
   form: { gap: spacing.sm },

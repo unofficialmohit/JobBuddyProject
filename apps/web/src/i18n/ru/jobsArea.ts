@@ -21,6 +21,7 @@ export const jobsArea = {
       verified: 'проверен',
       none: 'Контактов пока нет. Сначала проверяются объявление и сайт компании, затем сервисы поиска адресов, для которых вы добавили ключи.',
       lastSearch: 'Последний поиск:',
+      checking: 'Проверяем: {{source}}…',
       source: {
         job_post: 'Объявление',
         website: 'Сайт компании',
@@ -65,6 +66,9 @@ export const jobsArea = {
       loading: 'Загрузка…',
       showing: 'Показано {{shown}} из {{total}}',
       updated: 'Обновлено {{when}}: {{added}}',
+      preparing: 'Готовим источники вакансий…',
+      reading: 'Читаем {{sources}}{{more}} · готово {{done}} из {{total}} источников',
+      scoring: 'Сохраняем и оцениваем новые вакансии…',
       sourcesFailed: 'ошибок: {{count}}',
       match: 'Соответствие',
       all: 'Все',

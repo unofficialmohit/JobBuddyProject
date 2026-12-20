@@ -1,12 +1,15 @@
 'use client';
 
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  JobSource,
   JobSourcesInput,
   JobSourceStatus,
   AiFit,
   ContactView,
   DiscoveryResult,
+  DiscoveryStepName,
   ImportJobInput,
   JobDetail,
   JobListResponse,
@@ -18,6 +21,7 @@ import type {
   WorkMode,
 } from '@jobbuddy/shared';
 import { api } from '@web/lib/api';
+import { openEventStream } from '@web/lib/event-stream';
 import { qk } from '@web/lib/query-keys';
 
 export type JobFilters = {
@@ -104,6 +108,70 @@ export const useJobContacts = (jobId: string | null) =>
     enabled: !!jobId,
     queryFn: async () => (await api<{ contacts: ContactView[] }>(`/jobs/${jobId}/contacts`)).contacts,
   });
+
+/**
+ * The source a contact lookup for this job is checking now, pushed by the server as a stream (no polling).
+ * `watch()` opens it as the lookup starts; the server closes it when the lookup ends.
+ */
+export function useLookupProgress(jobId: string) {
+  const [step, setStep] = useState<DiscoveryStepName | null>(null);
+  const close = useRef<(() => void) | null>(null);
+  useEffect(() => () => close.current?.(), []);
+  const watch = useCallback(() => {
+    close.current?.();
+    close.current = openEventStream(`/jobs/${jobId}/contacts/discover/stream?wait=5000`, {
+      onData: data => setStep((data as { step: DiscoveryStepName | null }).step),
+      onDone: () => {
+        setStep(null);
+        close.current = null;
+      },
+    });
+  }, [jobId]);
+  return { step, watch };
+}
+
+export type RefreshProgress = { running: JobSource[]; done: number; total: number };
+
+/** How long the server waits for a refresh to start: on start its own scheduled refresh may begin later. */
+const OPEN_WAIT_MS = 40_000;
+const ACTION_WAIT_MS = 5000;
+
+/**
+ * Live progress of a refresh, pushed by the server as a stream: opened when the jobs page opens and when the
+ * user refreshes, closed by the server once the refresh ends. Then the list and the "updated" line reload.
+ */
+export function useRefreshProgress() {
+  const client = useQueryClient();
+  const [progress, setProgress] = useState<RefreshProgress | null>(null);
+  const close = useRef<(() => void) | null>(null);
+  const watch = useCallback(
+    (waitMs: number = ACTION_WAIT_MS) => {
+      close.current?.();
+      let seen = false;
+      close.current = openEventStream(`/jobs/refresh/stream?wait=${waitMs}`, {
+        onData: data => {
+          const next = (data as { progress: RefreshProgress | null }).progress;
+          if (next) seen = true;
+          setProgress(next);
+        },
+        onDone: () => {
+          setProgress(null);
+          close.current = null;
+          if (seen) {
+            void client.invalidateQueries({ queryKey: qk.lastRefresh });
+            void client.invalidateQueries({ queryKey: qk.jobs() });
+          }
+        },
+      });
+    },
+    [client],
+  );
+  useEffect(() => {
+    watch(OPEN_WAIT_MS);
+    return () => close.current?.();
+  }, [watch]);
+  return { progress, watch: useCallback(() => watch(ACTION_WAIT_MS), [watch]) };
+}
 
 export function useDiscoverContacts() {
   const client = useQueryClient();

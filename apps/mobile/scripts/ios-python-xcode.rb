@@ -42,9 +42,11 @@ unless target.shell_script_build_phases.any? { |p| p.name == 'Process Python lib
   # app and app_packages hold jobbuddy_scraper and beautifulsoup4; install_python also converts and signs .so files
   phase.shell_script = <<~SH
     set -e
-    cd "$PROJECT_DIR/Python"
-    source Python.xcframework/build/utils.sh
-    install_python Python.xcframework app app_packages
+    PY="$PROJECT_DIR/Python"
+    rsync -a --delete "$PY/app/" "$CODESIGNING_FOLDER_PATH/app/"
+    rsync -a --delete "$PY/app_packages/" "$CODESIGNING_FOLDER_PATH/app_packages/"
+    source "$PY/Python.xcframework/build/utils.sh"
+    install_python Python/Python.xcframework app app_packages
   SH
   phase.always_out_of_date = '1'
 end

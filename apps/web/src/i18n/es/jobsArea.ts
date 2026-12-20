@@ -21,6 +21,7 @@ export const jobsArea = {
       verified: 'verificado',
       none: 'Aún no hay contactos. La búsqueda revisa primero la oferta y el sitio web de la empresa, y luego los buscadores de correos para los que añadiste claves.',
       lastSearch: 'Última búsqueda:',
+      checking: 'Consultando {{source}}…',
       source: {
         job_post: 'Oferta de empleo',
         website: 'Sitio web de la empresa',
@@ -65,6 +66,9 @@ export const jobsArea = {
       loading: 'Cargando…',
       showing: 'Mostrando {{shown}} de {{total}}',
       updated: 'Actualizado {{when}}: {{added}}',
+      preparing: 'Preparando las fuentes de empleo…',
+      reading: 'Leyendo {{sources}}{{more}} · {{done}} de {{total}} fuentes listas',
+      scoring: 'Guardando y puntuando empleos nuevos…',
       sourcesFailed: '{{count}} fallaron',
       match: 'Compatibilidad',
       all: 'Todos',

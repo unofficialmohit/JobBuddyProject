@@ -23,7 +23,9 @@ import { Button } from '@web/components/ui/button';
 import { Checkbox } from '@web/components/ui/checkbox';
 import { Input } from '@web/components/ui/input';
 import { Skeleton } from '@web/components/ui/skeleton';
-import { useJobs, useLastRefresh, useRefreshJobs, type JobFilters } from '@web/features/jobs/api';
+import { useJobs, useLastRefresh, useRefreshJobs, useRefreshProgress, type JobFilters } from '@web/features/jobs/api';
+import { sourceName } from '@web/features/jobs/labels';
+import { ApiError } from '@web/lib/api';
 import { ImportJobDialog } from '@web/features/jobs/import-dialog';
 import { JobDetailView } from '@web/features/jobs/job-detail';
 import { DraftDialog } from '@web/features/outreach/draft-dialog';
@@ -131,6 +133,8 @@ export function JobsScreen() {
   const jobs = useJobs(filters);
   const last = useLastRefresh();
   const refresh = useRefreshJobs();
+  const { progress, watch } = useRefreshProgress();
+  const refreshing = refresh.isPending || !!progress;
   const picked = useJobSelection(s => s.jobs);
   const toggle = useJobSelection(s => s.toggle);
   const clear = useJobSelection(s => s.clear);
@@ -159,12 +163,17 @@ export function JobsScreen() {
     set({ job: id });
   };
 
-  const runRefresh = () =>
+  const runRefresh = () => {
+    watch();
     refresh.mutate(undefined, {
       onSuccess: r =>
         toast.success(tx('jobs.list.refreshed', { added: plural(r.added, 'newJob'), scored: num(r.scored) })),
-      onError: err => toast.error(err.message),
+      // one is already running (scheduled): the live line follows it, no error needed
+      onError: err => {
+        if (!(err instanceof ApiError && err.code === 'BUSY')) toast.error(err.message);
+      },
     });
+  };
 
   return (
     <Workspace
@@ -190,7 +199,7 @@ export function JobsScreen() {
             />
           </form>
           <ImportJobDialog />
-          <Button onClick={runRefresh} disabled={refresh.isPending}>
+          <Button onClick={runRefresh} disabled={refreshing}>
             <RefreshCw className={cn(refresh.isPending && 'animate-spin')} />
             {refresh.isPending ? tx('jobs.list.fetching') : tx('jobs.list.refresh')}
           </Button>
@@ -216,6 +225,20 @@ export function JobsScreen() {
                   </Link>
                 </>
               ) : null}
+            </span>
+          ) : null}
+          {progress ? (
+            <span className="text-primary" aria-live="polite">
+              {!progress.total
+                ? tx('jobs.list.preparing')
+                : progress.running.length
+                  ? tx('jobs.list.reading', {
+                      sources: progress.running.slice(0, 3).map(sourceName).join(', '),
+                      more: progress.running.length > 3 ? ` +${progress.running.length - 3}` : '',
+                      done: num(progress.done),
+                      total: num(progress.total),
+                    })
+                  : tx('jobs.list.scoring')}
             </span>
           ) : null}
         </>
@@ -285,7 +308,7 @@ export function JobsScreen() {
             title={tx('jobs.list.noQualified')}
             action={
               <div className="flex gap-2">
-                <Button onClick={runRefresh} disabled={refresh.isPending}>
+                <Button onClick={runRefresh} disabled={refreshing}>
                   {tx('jobs.list.refreshNow')}
                 </Button>
                 <Button variant="outline" onClick={() => set({ bucket: 'review' })}>

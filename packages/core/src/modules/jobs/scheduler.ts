@@ -33,6 +33,9 @@ export function startJobScheduler(
       if (!(await jobs.claimLock('scheduler:refresh', holder, tickMs * 2))) return;
       try {
         for (const userId of await jobs.usersDueForRefresh(new Date(Date.now() - everyMs))) {
+          // a refresh is recorded only when it finishes: one cut short (the app closed) would make the user due
+          // again on every start. This slot, held for the whole period, allows one scheduled attempt per period.
+          if (!(await jobs.claimLock(`refresh-due:${userId}`, holder, everyMs))) continue;
           try {
             const r = await jobs.refresh(userId, 'schedule');
             log(`scheduled refresh: +${r.added} jobs, ${r.scored} scored`);

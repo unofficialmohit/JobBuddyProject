@@ -21,6 +21,7 @@ export const jobsArea = {
       verified: 'ਤਸਦੀਕਸ਼ੁਦਾ',
       none: 'ਹਾਲੇ ਕੋਈ ਸੰਪਰਕ ਨਹੀਂ। ਖੋਜ ਪਹਿਲਾਂ ਪੋਸਟਿੰਗ ਅਤੇ ਕੰਪਨੀ ਦੀ ਵੈੱਬਸਾਈਟ ਵੇਖਦੀ ਹੈ, ਫਿਰ ਤੁਹਾਡੀਆਂ ਜੋੜੀਆਂ ਕੀਆਂ ਵਾਲੀਆਂ ਈਮੇਲ ਖੋਜ ਸੇਵਾਵਾਂ।',
       lastSearch: 'ਪਿਛਲੀ ਖੋਜ:',
+      checking: '{{source}} ਜਾਂਚਿਆ ਜਾ ਰਿਹਾ ਹੈ…',
       source: {
         job_post: 'ਨੌਕਰੀ ਪੋਸਟਿੰਗ',
         website: 'ਕੰਪਨੀ ਦੀ ਵੈੱਬਸਾਈਟ',
@@ -65,6 +66,9 @@ export const jobsArea = {
       loading: 'ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ…',
       showing: 'ਕੁੱਲ {{total}}: {{shown}} ਦਿਸ ਰਹੀਆਂ ਹਨ',
       updated: '{{when}} ਅੱਪਡੇਟ ਹੋਇਆ: {{added}}',
+      preparing: 'ਨੌਕਰੀ ਸਰੋਤ ਤਿਆਰ ਕੀਤੇ ਜਾ ਰਹੇ ਹਨ…',
+      reading: '{{sources}}{{more}} ਪੜ੍ਹ ਰਹੇ ਹਾਂ · {{total}} ਵਿੱਚੋਂ {{done}} ਸਰੋਤ ਪੂਰੇ',
+      scoring: 'ਨਵੀਆਂ ਨੌਕਰੀਆਂ ਸੰਭਾਲੀਆਂ ਅਤੇ ਅੰਕੀਆਂ ਜਾ ਰਹੀਆਂ ਹਨ…',
       sourcesFailed: '{{count}} ਅਸਫਲ',
       match: 'ਮਿਲਾਨ',
       all: 'ਸਾਰੀਆਂ',
