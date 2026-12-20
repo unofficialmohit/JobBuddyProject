@@ -28,6 +28,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
 
       - name: Install dependencies
         run: |
@@ -54,11 +55,17 @@ jobs:
         run: |
           node scripts/api-mode.js local
           cd android
-          ENVFILE=.env.build ./gradlew assembleRelease \
-            -PreactNativeArchitectures=arm64-v8a,x86_64 \
-            -PsplitApks=true \
-            -PappVersionName='${{ steps.version.outputs.name }}' \
-            -PappVersionCode='${{ steps.version.outputs.code }}'
+          # The Gradle plugin site sometimes fails to answer from CI: retry before giving up
+          for attempt in 1 2 3; do
+            ENVFILE=.env.build ./gradlew assembleRelease \
+              -PreactNativeArchitectures=arm64-v8a,x86_64 \
+              -PsplitApks=true \
+              -PappVersionName='${{ steps.version.outputs.name }}' \
+              -PappVersionCode='${{ steps.version.outputs.code }}' && exit 0
+            echo "::warning::Gradle build failed (attempt $attempt), retrying in 30 s"
+            sleep 30
+          done
+          exit 1
 
       - name: Remove the secrets from the runner
         if: always()
@@ -75,11 +82,15 @@ jobs:
           cp "$out/app-arm64-v8a-release.apk" "JobBuddy-${tag}-arm64-v8a.apk"
           cp "$out/app-x86_64-release.apk" "JobBuddy-${tag}-x86_64.apk"
           files=(JobBuddy-"${tag}".apk JobBuddy.apk JobBuddy-"${tag}"-*.apk)
-          notes="Android app ${tag}, with the built-in server.
+          notes="JobBuddy ${tag}, with the built-in server.
+
+          Android:
 
           - JobBuddy-${tag}.apk: works on every supported phone (universal, larger)
           - JobBuddy-${tag}-arm64-v8a.apk: most phones from 2017 on
-          - JobBuddy-${tag}-x86_64.apk: emulators and Chromebooks"
+          - JobBuddy-${tag}-x86_64.apk: emulators and Chromebooks
+
+          iPhone: JobBuddy-${tag}-unsigned.ipa (added by the iOS build). Install it with a sideloading tool, which signs it with your Apple ID."
           # Re-running a tag updates its release instead of failing
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --clobber

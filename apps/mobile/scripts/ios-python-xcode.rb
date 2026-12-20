@@ -45,6 +45,8 @@ unless target.shell_script_build_phases.any? { |p| p.name == 'Process Python lib
     PY="$PROJECT_DIR/Python"
     rsync -a --delete "$PY/app/" "$CODESIGNING_FOLDER_PATH/app/"
     rsync -a --delete "$PY/app_packages/" "$CODESIGNING_FOLDER_PATH/app_packages/"
+    # unsigned CI builds: sign the native modules ad hoc (sideloading re-signs the app)
+    export EXPANDED_CODE_SIGN_IDENTITY="${EXPANDED_CODE_SIGN_IDENTITY:--}"
     source "$PY/Python.xcframework/build/utils.sh"
     install_python Python/Python.xcframework app app_packages
   SH

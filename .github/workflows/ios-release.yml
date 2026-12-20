@@ -1,0 +1,108 @@
+# Builds an unsigned iOS app (.ipa) with the built-in server and the Python worker for every version tag
+# (v1.2.3) and attaches it to that tag's GitHub release. Install it with a sideloading tool, which signs it
+# with your own Apple ID.
+name: iOS release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Write the app's environment
+        env:
+          MOBILE_ENV: ${{ secrets.MOBILE_ENV }}
+        run: |
+          if [ -z "$MOBILE_ENV" ]; then echo "::error::Add the MOBILE_ENV repository secret (the contents of apps/mobile/.env)"; exit 1; fi
+          umask 077
+          printf '%s\n' "$MOBILE_ENV" > apps/mobile/.env
+
+      - name: Python for iOS
+        working-directory: apps/mobile
+        env:
+          PYTHON_APPLE_SUPPORT_URL: ${{ secrets.PYTHON_APPLE_SUPPORT_URL }}
+        run: |
+          if [ -z "$PYTHON_APPLE_SUPPORT_URL" ]; then echo "::error::Add the PYTHON_APPLE_SUPPORT_URL repository secret"; exit 1; fi
+          scripts/ios-python.sh
+
+      - name: Bundle the built-in server
+        working-directory: apps/mobile
+        run: |
+          node scripts/api-mode.js local
+          # the server bundle needs no native Node modules
+          echo 0 > nodejs-assets/BUILD_NATIVE_MODULES.txt
+
+      - name: Install pods
+        working-directory: apps/mobile/ios
+        run: pod install
+
+      - name: Build (unsigned)
+        working-directory: apps/mobile/ios
+        run: |
+          set -o pipefail
+          ENVFILE=.env.build xcodebuild \
+            -workspace JobBuddy.xcworkspace -scheme JobBuddy -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            MARKETING_VERSION="${GITHUB_REF_NAME#v}" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 200
+
+      - name: Remove the secrets from the runner
+        if: always()
+        run: rm -f apps/mobile/.env apps/mobile/.env.build
+
+      - name: Package the .ipa
+        run: |
+          app=apps/mobile/ios/build/Build/Products/Release-iphoneos/JobBuddy.app
+          [ -d "$app" ] || { echo "::error::$app was not built"; exit 1; }
+          mkdir Payload
+          cp -R "$app" Payload/
+          zip -qry "JobBuddy-${GITHUB_REF_NAME}-unsigned.ipa" Payload
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          ipa="JobBuddy-${tag}-unsigned.ipa"
+          # The Android job may create the release at the same time: retry until one of them has.
+          for i in 1 2 3 4 5 6; do
+            if gh release view "$tag" >/dev/null 2>&1; then
+              gh release upload "$tag" "$ipa" --clobber && exit 0
+            elif gh release create "$tag" "$ipa" --title "JobBuddy ${tag}" --notes "JobBuddy ${tag}"; then
+              exit 0
+            fi
+            sleep 30
+          done
+          exit 1

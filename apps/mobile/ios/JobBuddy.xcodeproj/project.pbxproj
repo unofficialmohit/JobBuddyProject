@@ -277,7 +277,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
-			shellScript = "set -e\nPY=\"$PROJECT_DIR/Python\"\nrsync -a --delete \"$PY/app/\" \"$CODESIGNING_FOLDER_PATH/app/\"\nrsync -a --delete \"$PY/app_packages/\" \"$CODESIGNING_FOLDER_PATH/app_packages/\"\nsource \"$PY/Python.xcframework/build/utils.sh\"\ninstall_python Python/Python.xcframework app app_packages\n";
+			shellScript = "set -e\nPY=\"$PROJECT_DIR/Python\"\nrsync -a --delete \"$PY/app/\" \"$CODESIGNING_FOLDER_PATH/app/\"\nrsync -a --delete \"$PY/app_packages/\" \"$CODESIGNING_FOLDER_PATH/app_packages/\"\n# unsigned CI builds: sign the native modules ad hoc (sideloading re-signs the app)\nexport EXPANDED_CODE_SIGN_IDENTITY=\"${EXPANDED_CODE_SIGN_IDENTITY:--}\"\nsource \"$PY/Python.xcframework/build/utils.sh\"\ninstall_python Python/Python.xcframework app app_packages\n";
 		};
 		80374B1135D04B54A335AE22 /* [CP-User] [NODEJS MOBILE] Build Native Modules */ = {
 			isa = PBXShellScriptBuildPhase;
