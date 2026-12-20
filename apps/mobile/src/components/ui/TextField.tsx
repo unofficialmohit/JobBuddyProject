@@ -65,8 +65,8 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(funct
             accessibilityRole="button"
             accessibilityLabel={tx('common.clearText')}
             onPress={() => input.onChangeText?.('')}
-            hitSlop={8}
-            style={styles.eye}
+            hitSlop={12}
+            style={styles.clear}
           >
             <X size={20} color={colors.textDim} />
           </Pressable>
@@ -94,5 +94,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, fontFamily: fonts.regular, fontSize: 16, paddingHorizontal: spacing.sm, paddingVertical: 10 },
   multiInput: { minHeight: 160, paddingTop: spacing.sm },
   suffix: { paddingRight: spacing.sm },
+  // no fixed height, so the field keeps the same height with or without the ×
+  clear: { paddingHorizontal: spacing.sm, alignSelf: 'center' },
   eye: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
 });
