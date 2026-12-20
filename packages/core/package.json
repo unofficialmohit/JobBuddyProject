@@ -19,6 +19,7 @@
     "imapflow": "^2.15.0",
     "jsonwebtoken": "^9.0.3",
     "nodemailer": "^10.6.8",
+    "pdfjs-legacy": "npm:pdfjs-dist@3.11.174",
     "zod": "^4.6.7"
   },
   "devDependencies": {

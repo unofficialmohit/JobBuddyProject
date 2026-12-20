@@ -9,6 +9,7 @@ import {
   type Profile,
 } from '@jobbuddy/shared';
 import { complete } from '@core/modules/ai/client';
+import { completeJson } from '@core/modules/ai/json';
 import { fitPrompt, scoreFit } from '@core/modules/ai/fit';
 import { cleanOpener, ruleOpener } from '@core/modules/ai/prompts';
 import { parseResumeWithAi, parseResumeWithPatterns } from '@core/modules/ai/resume';
@@ -233,6 +234,34 @@ function fakeAi(answer: (url: string, init: RequestInit) => Response) {
 }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
+describe('JSON answers', () => {
+  const creds = { provider: 'openrouter' as const, model: 'm', apiKey: 'k' };
+  const chat = (content: string, finish = 'stop') =>
+    fakeAi(() => json({ choices: [{ message: { content }, finish_reason: finish }] }));
+  const ask = (ai: ReturnType<typeof fakeAi>) =>
+    completeJson(ai.http, creds, { system: 's', prompt: 'p', maxTokens: 50 });
+
+  it('asks for JSON mode and reads an answer in a code fence', async () => {
+    const ai = chat('```json\n{"score": 3}\n```');
+    await expect(ask(ai)).resolves.toEqual({ score: 3 });
+    expect(JSON.parse(ai.calls[0]!.init.body as string)).toMatchObject({ response_format: { type: 'json_object' } });
+  });
+
+  it('reports why an answer is unusable, as JSON details', async () => {
+    await expect(ask(chat('{"score": 3, "summary": "cut', 'length'))).rejects.toMatchObject({
+      code: 'AI_FAILED',
+      message: expect.stringMatching(/cut off/),
+      details: { ai: { kind: 'cut_off', end: expect.stringContaining('"summary": "cut') } },
+    });
+    await expect(ask(chat('{"score": 3,}'))).rejects.toMatchObject({ details: { ai: { kind: 'invalid_json' } } });
+    await expect(ask(chat('no idea'))).rejects.toMatchObject({ details: { ai: { kind: 'no_json' } } });
+    await expect(ask(chat('{"error": "The resume is empty."}'))).rejects.toMatchObject({
+      message: 'The AI could not do this: The resume is empty.',
+      details: { ai: { kind: 'model_error', reason: 'The resume is empty.' } },
+    });
+  });
+});
+
 describe('AI client', () => {
   it('calls Claude with the API version, key, low effort and refusal fallback', async () => {
     const { http, calls } = fakeAi(() => json({ content: [{ type: 'text', text: 'OK' }], stop_reason: 'end_turn' }));
@@ -277,7 +306,15 @@ describe('AI client', () => {
     const bad = fakeAi(() => json({ error: 'nope' }, 401));
     await expect(
       complete(bad.http, { provider: 'openai', model: 'm', apiKey: 'k' }, { system: 's', prompt: 'p' }),
-    ).rejects.toMatchObject({ code: 'AI_FAILED', message: 'The AI provider rejected the API key.' });
+    ).rejects.toMatchObject({ code: 'AI_FAILED', message: 'The AI provider rejected the API key. (nope)' });
+    // out of credit (OpenRouter and others answer 402): say so, with the provider's own reason
+    const broke = fakeAi(() => json({ error: { message: 'Insufficient credits', code: 402 } }, 402));
+    await expect(
+      complete(broke.http, { provider: 'openrouter', model: 'm', apiKey: 'k' }, { system: 's', prompt: 'p' }),
+    ).rejects.toMatchObject({
+      code: 'AI_FAILED',
+      message: expect.stringMatching(/out of credit.*\(Insufficient credits\)$/),
+    });
     const refused = fakeAi(() => json({ content: [], stop_reason: 'refusal' }));
     await expect(
       complete(

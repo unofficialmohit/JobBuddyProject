@@ -7,6 +7,7 @@ behind bot protection: a refusal (403) or a challenge page is reported as "block
 
 import json
 import re
+import time
 from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
@@ -41,6 +42,9 @@ ROLES = [
     (r"\bqa\b|quality|test", "qa-engineer"),
 ]
 DEFAULT_ROLE = "software-engineer"
+# listing pages carry no description: the top results are opened one by one (JSON-LD on the job page)
+DETAIL_PAGES = 30
+DETAIL_BUDGET_SECONDS = 40
 MAX_ROLES = 2
 CHALLENGE = re.compile(r"turnstile|captcha|datadome|just a moment|challenge-platform", re.I)
 
@@ -169,6 +173,37 @@ def parse_listing(html, now=None):
     return jobs
 
 
+def parse_job_page(html, url):
+    """The job's own page: its JSON-LD posting (description, company, salary, date), or None."""
+    soup = BeautifulSoup(html, "html.parser")
+    for posting in extract_jsonld_postings(soup):
+        job = job_from_jsonld("wellfound", posting, url)
+        if job:
+            return job
+    return None
+
+
+def add_details(fetcher, jobs, limit=DETAIL_PAGES, budget=DETAIL_BUDGET_SECONDS, clock=time.monotonic):
+    """Fills description (and missing company, website, salary, date) from the top jobs' own pages.
+    Stops at the first refusal or when the time budget runs out; jobs not reached keep what the listing had."""
+    deadline = clock() + budget
+    for job in [j for j in jobs if not j.get("description")][:limit]:
+        if clock() >= deadline:
+            break
+        try:
+            detail = parse_job_page(fetcher.get(job["url"]), job["url"])
+        except (Blocked, RateLimited):
+            break
+        except HttpError:
+            continue
+        if not detail:
+            continue
+        for key in ("description", "company", "companyDomain", "salary", "postedAt", "location"):
+            if detail.get(key) and not job.get(key):
+                job[key] = detail[key]
+    return jobs
+
+
 def _rank(jobs, keywords):
     words = [k.lower() for k in keywords or [] if k]
     return sorted(jobs, key=lambda j: 0 if any(w in (j["title"] or "").lower() for w in words) else 1)
@@ -204,4 +239,4 @@ def search(fetcher, params):
         raise blocked
     if not jobs and failed:
         raise failed
-    return _rank(jobs, keywords)[: params["limit"]]
+    return add_details(fetcher, _rank(jobs, keywords)[: params["limit"]])

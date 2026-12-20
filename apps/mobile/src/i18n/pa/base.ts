@@ -24,6 +24,7 @@ export const base = {
     retry: 'ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ',
     loading: 'ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ…',
     hidePassword: 'ਪਾਸਵਰਡ ਲੁਕਾਓ',
+    clearText: 'ਟੈਕਸਟ ਸਾਫ਼ ਕਰੋ',
     showPassword: 'ਪਾਸਵਰਡ ਦਿਖਾਓ',
     keySaved: '{{hint}} ਨਾਲ ਖਤਮ ਹੋਣ ਵਾਲੀ ਕੀ ਸੰਭਾਲੀ ਗਈ ਹੈ। ਰੱਖਣ ਲਈ ਖਾਲੀ ਛੱਡੋ।',
     keyEncrypted: 'ਏਨਕ੍ਰਿਪਟ ਕਰਕੇ ਸੰਭਾਲੀ ਗਈ ਹੈ। ਸੰਭਾਲਣ ਤੋਂ ਬਾਅਦ ਇਹ ਦੁਬਾਰਾ ਨਹੀਂ ਦਿਖਾਈ ਜਾਂਦੀ।',
@@ -59,6 +60,7 @@ export const base = {
     notifyTitle: 'ਅੱਜ {{limit}} ਵਿੱਚੋਂ {{sent}} ਈਮੇਲਾਂ ਭੇਜੀਆਂ',
     notifyQueued: '{{count}} ਭੇਜਣ ਲਈ ਬਾਕੀ · ਅੱਜ {{replies}} ਜਵਾਬ',
     notifyIdle: 'ਭੇਜਣ ਲਈ ਕੁਝ ਬਾਕੀ ਨਹੀਂ · ਅੱਜ {{replies}} ਜਵਾਬ',
+    close: 'ਬੰਦ ਕਰੋ',
   },
 
   nav: {
@@ -115,6 +117,10 @@ export const base = {
     provider: 'ਪ੍ਰਦਾਤਾ',
     model: 'ਮਾਡਲ',
     suggested: 'ਸੁਝਾਇਆ: {{model}}',
+    listModels: 'ਮਾਡਲ ਦਿਖਾਓ',
+    pickModel: 'ਮਾਡਲ ਚੁਣੋ',
+    modelRequired: 'ਕੋਈ ਮਾਡਲ ਚੁਣੋ',
+    noModels: 'ਇਸ ਕੁੰਜੀ ਲਈ ਕੋਈ ਮਾਡਲ ਨਹੀਂ ਮਿਲਿਆ।',
     apiKey: 'API ਕੀ',
     saved: 'AI ਪ੍ਰਦਾਤਾ ਸੰਭਾਲਿਆ ਗਿਆ',
     off: 'AI ਬੰਦ ਕੀਤਾ ਗਿਆ',

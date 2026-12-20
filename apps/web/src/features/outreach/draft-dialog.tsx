@@ -82,6 +82,18 @@ export function DraftDialog({
                 ? `; ${tx('outreach.draft.fallbacks', { count: plural(result.aiFallbacks, 'opener') })}`
                 : ''}
             </p>
+            {result.warnings.length ? (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2">
+                <p className="font-medium">{tx('direct.warnings.title')}</p>
+                <ul className="mt-1 flex flex-col gap-1">
+                  {result.warnings.map((w, i) => (
+                    <li key={i}>
+                      <span className="font-medium">{titleOf(w.jobId)}</span>: {w.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             {result.skipped.length ? (
               <div>
                 <p className="font-medium">{tx('outreach.draft.skipped')}</p>

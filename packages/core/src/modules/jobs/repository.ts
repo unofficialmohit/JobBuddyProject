@@ -146,15 +146,19 @@ export function createJobsRepository(db: Db) {
      * Stores a deduped batch. New jobs are inserted; ones already stored (same fingerprint, or same source id)
      * are only marked as seen again. Returns hash → job id for every job in the batch, and how many were new.
      */
-    async storeJobs(batch: Map<string, NormalizedJob>): Promise<{ ids: Map<string, string>; added: number }> {
+    async storeJobs(
+      batch: Map<string, NormalizedJob>,
+    ): Promise<{ ids: Map<string, string>; added: number; filled: string[] }> {
       const ids = new Map<string, string>();
-      if (!batch.size) return { ids, added: 0 };
+      if (!batch.size) return { ids, added: 0, filled: [] };
       const entries = [...batch.entries()];
       const companyIds = await this.upsertCompanies(
         entries.map(([, j]) => ({ name: j.company, domain: j.companyDomain ?? null, ats: j.ats })),
       );
 
       let added = 0;
+      /** stored jobs that got a field they lacked (a description, salary…): their scores are out of date */
+      const filled: string[] = [];
       for (const part of chunks(entries)) {
         const hashes = part.map(([h]) => h);
         // existing rows by fingerprint, or by (source, external id) when the title or place was edited since
@@ -191,9 +195,13 @@ export function createJobsRepository(db: Db) {
           if (stored) {
             ids.set(hash, stored.id);
             seenIds.push(stored.id);
-            // another board's copy may know what this one does not: salary, full text, date
-            const gaps = stored.source === j.source ? null : gapsToFill(stored, j);
-            if (gaps) await db.update(jobs).set(gaps).where(eq(jobs.id, stored.id));
+            // a later copy (another board's, or the same board's read in more detail) may know what the stored one
+            // does not: salary, full text, date. Only empty or much shorter fields are filled.
+            const gaps = gapsToFill(stored, j);
+            if (gaps) {
+              await db.update(jobs).set(gaps).where(eq(jobs.id, stored.id));
+              filled.push(stored.id);
+            }
             continue;
           }
           if (!companyId) continue;
@@ -235,7 +243,7 @@ export function createJobsRepository(db: Db) {
           }
         }
       }
-      return { ids, added };
+      return { ids, added, filled };
     },
 
     /** Titles of active jobs this user has no match for yet: the cheap first pass before scoring. */
@@ -245,6 +253,11 @@ export function createJobsRepository(db: Db) {
         .from(jobs)
         .leftJoin(jobMatches, and(eq(jobMatches.jobId, jobs.id), eq(jobMatches.userId, userId)))
         .where(and(eq(jobs.archived, false), isNull(jobMatches.jobId)));
+    },
+
+    /** Fills fields a stored job lacks (see gapsToFill). */
+    async fillJob(id: string, patch: Partial<typeof jobs.$inferInsert>): Promise<void> {
+      await db.update(jobs).set(patch).where(eq(jobs.id, id));
     },
 
     async jobsByIds(ids: string[]): Promise<JobRow[]> {

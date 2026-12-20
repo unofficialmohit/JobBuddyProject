@@ -7,7 +7,7 @@ import { CampaignForm } from '@mobile/features/campaigns/CampaignForm';
 import { useAddContact } from '@mobile/features/contacts/api';
 import { BackBar } from '@mobile/features/jobs/BackBar';
 import { RadioRow } from '@mobile/features/jobs/RadioRow';
-import { useJob, useJobCampaign, useJobContacts } from '@mobile/features/jobs/api';
+import { useJob, useJobCampaigns, useJobContacts } from '@mobile/features/jobs/api';
 import { useCampaigns, useDraft } from '@mobile/features/outreach/api';
 import { tx } from '@mobile/i18n';
 import { mergedErrors, zodErrors } from '@mobile/lib/form';
@@ -21,12 +21,14 @@ const MANUAL = 'manual';
 export function AddToCampaignScreen({ route, navigation }: AppScreen<'AddToCampaign'>) {
   const { jobId } = route.params;
   const { data: job } = useJob(jobId);
-  const { data: inCampaign } = useJobCampaign(jobId);
+  const { data: joined } = useJobCampaigns(jobId);
   const { data: campaigns, isPending: loadingCampaigns, error: campaignsError } = useCampaigns();
   const { data: contacts, isPending: loadingContacts } = useJobContacts(jobId);
   const addContact = useAddContact();
   const draft = useDraft();
-  const active = campaigns?.filter(c => c.status === 'active') ?? [];
+  // a job joins each campaign once; the campaigns it is already in are left out
+  const inIds = new Set(joined?.map(j => j.campaignId) ?? []);
+  const active = campaigns?.filter(c => c.status === 'active' && !inIds.has(c.id)) ?? [];
 
   const [campaignId, setCampaignId] = useState('');
   const [recipient, setRecipient] = useState('');
@@ -47,7 +49,9 @@ export function AddToCampaignScreen({ route, navigation }: AppScreen<'AddToCampa
       {
         onSuccess: result => {
           if (result.created.length) {
-            toast.success(tx('addCampaign.done'));
+            const warning = result.warnings[0]?.reason;
+            if (warning) toast.warning(tx('jobTools.addedWarning', { reason: warning }));
+            else toast.success(tx('addCampaign.done'));
             leave(navigation);
           } else {
             setSkipped(result.skipped[0]?.reason ?? tx('addCampaign.notAdded'));
@@ -71,17 +75,9 @@ export function AddToCampaignScreen({ route, navigation }: AppScreen<'AddToCampa
 
   const e = mergedErrors(local, addContact.error);
   const back = () => leave(navigation);
-  const openCampaign = (id: string) => navigation.replace('Campaign', { id });
 
   let body;
-  if (inCampaign) {
-    body = (
-      <View style={styles.gap}>
-        <Text>{tx('addCampaign.added', { name: inCampaign.campaignName })}</Text>
-        <Button label={tx('addCampaign.view')} onPress={() => openCampaign(inCampaign.campaignId)} />
-      </View>
-    );
-  } else if (loadingCampaigns) {
+  if (loadingCampaigns) {
     body = <Skeleton height={120} />;
   } else if (campaignsError) {
     body = <ErrorNote error={campaignsError} />;
@@ -185,13 +181,13 @@ export function AddToCampaignScreen({ route, navigation }: AppScreen<'AddToCampa
     );
   }
 
-  const ready = !inCampaign && !!chosenCampaign && (manual ? !!email.trim() : !!chosenRecipient);
+  const ready = !!chosenCampaign && (manual ? !!email.trim() : !!chosenRecipient);
   return (
     <Screen
       preset="form"
       edges={['top', 'bottom']}
       footer={
-        active.length && !inCampaign ? (
+        active.length ? (
           <Button
             label={busy ? tx('addCampaign.adding') : tx('addCampaign.confirm')}
             onPress={submit}

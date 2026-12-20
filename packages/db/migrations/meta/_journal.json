@@ -92,6 +92,20 @@
       "when": 1797712013931,
       "tag": "0012_resumes_per_campaign",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797746423890,
+      "tag": "0013_direct_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797748804700,
+      "tag": "0014_resume_matches",
+      "breakpoints": true
     }
   ]
 }

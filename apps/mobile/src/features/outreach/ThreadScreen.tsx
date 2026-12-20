@@ -18,6 +18,7 @@ import { useCancelEmail, useEmail, useEmails } from '@mobile/features/outreach/a
 import { BackBar } from '@mobile/features/outreach/review/BackBar';
 import { SENT_STATUSES } from '@mobile/features/outreach/review/sent';
 import { groupThreads, stepName } from '@mobile/features/outreach/threads';
+import { SendNowBox } from '@mobile/features/jobs/JobEmails';
 import { tx } from '@mobile/i18n';
 import { dayTime } from '@mobile/lib/format';
 import type { AppScreen } from '@mobile/navigation/types';
@@ -107,6 +108,8 @@ export function ThreadScreen({ route }: AppScreen<'Thread'>) {
             <Text variant="caption" color="textDim" style={styles.hint}>
               {wholeThread ? tx('thread.notSentYet') : tx('thread.followUpsWaiting')}
             </Text>
+            {/* the next email is approved and has a time: it can go now instead */}
+            {target.scheduledAt ? <SendNowBox email={target} /> : null}
             <Button
               label={
                 cancel.isPending
@@ -144,7 +147,7 @@ export function ThreadScreen({ route }: AppScreen<'Thread'>) {
             subtitle={[
               tx('thread.toLine', { who: thread.first.contact?.name ?? thread.first.to }),
               thread.first.job?.title,
-              thread.first.campaign,
+              thread.first.campaign ?? tx('jobTools.direct'),
             ]
               .filter(Boolean)
               .join(' · ')}

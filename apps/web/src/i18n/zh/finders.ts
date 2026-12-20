@@ -25,7 +25,7 @@ export const findersArea = {
   keyImport: {
     button: '导入',
     title: '从 JSON 导入密钥',
-    help: '复制此模板，填入你有的值再粘贴回来。空值会被忽略。之后点击保存即可保留。',
+    help: '一个模板涵盖所有服务商。填入你有的密钥再粘贴回来：缺少或为空的密钥都可以，只有未知的键名会被拒绝。之后点击保存即可保留。',
     field: '密钥（JSON）',
     copy: '复制',
     copied: '已复制',

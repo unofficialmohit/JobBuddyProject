@@ -5,7 +5,7 @@ import { AI_PROVIDERS, PROVIDER_KEYS, SMTP_PRESET_NAMES, type ProviderName } fro
 
 /** Model suggestions per provider for the settings screen; any model id the provider accepts works. */
 export const AI_SUGGESTED_MODELS: Record<(typeof AI_PROVIDERS)[number], string> = {
-  gemini: 'gemini-2.5-flash',
+  gemini: 'gemini-flash-latest',
   claude: 'claude-opus-5-5',
   openai: 'gpt-5-mini',
   groq: 'llama-3.3-70b-versatile',
@@ -24,6 +24,23 @@ export const aiSettingsSchema = z.discriminatedUnion('enabled', [
   }),
 ]);
 export type AiSettingsInput = z.infer<typeof aiSettingsSchema>;
+
+/** Ask the provider which models a key can use; omit apiKey to use the saved key. */
+export const aiModelsQuerySchema = z.object({
+  provider: z.enum(AI_PROVIDERS),
+  apiKey: z.string().trim().min(8).max(500).optional(),
+});
+
+/** Test a provider and model before saving them; omit apiKey to use the saved key. Empty body tests the saved settings. */
+export const aiTestSchema = z
+  .object({
+    provider: z.enum(AI_PROVIDERS),
+    model: z.string().trim().min(1).max(100),
+    apiKey: z.string().trim().min(8).max(500).optional(),
+  })
+  .partial()
+  .refine(b => !b.provider === !b.model, { message: 'Send provider and model together', path: ['model'] });
+export type AiTestInput = z.infer<typeof aiTestSchema>;
 
 /* ---------- SMTP / IMAP ---------- */
 export const smtpSettingsSchema = z.object({

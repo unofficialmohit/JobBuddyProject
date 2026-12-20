@@ -174,3 +174,23 @@ export type AddBoardInput = z.output<typeof addBoardSchema>;
 /** Turn job sources off (or back on). The full list of sources that are off. */
 export const jobSourcesSchema = z.object({ disabled: z.array(z.enum(FETCH_SOURCES)).max(FETCH_SOURCES.length) });
 export type JobSourcesInput = z.infer<typeof jobSourcesSchema>;
+
+/* ---------- resume match (AI) ---------- */
+
+export const resumeMatchSchema = z.object({ resumeId: z.uuid() });
+
+/** What one resume is missing for one job, so the user can tailor it. */
+export type ResumeMatch = {
+  resumeId: string;
+  /** 0–100: how well this resume, as written, covers the posting */
+  score: number;
+  summary: string;
+  /** what the posting asks for that the resume covers well */
+  strengths: string[];
+  /** what to add or change, most important first */
+  gaps: { item: string; why: string; fix: string; importance: 'high' | 'medium' | 'low' }[];
+  /** posting keywords the resume never mentions (ATS filters look for them) */
+  missingKeywords: string[];
+  /** when this result was made (the last successful check is kept) */
+  checkedAt: string;
+};

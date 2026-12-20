@@ -5,10 +5,11 @@ import { toast } from 'sonner-native';
 import { type ContactView, contactInputSchema, splitCompanyInboxes } from '@jobbuddy/shared';
 import { Button, ErrorNote, Row, Section, Skeleton, Text, TextField } from '@mobile/components/ui';
 import { useAddContact } from '@mobile/features/contacts/api';
-import { useDiscoverContacts, useJobContacts, useLookupProgress } from '@mobile/features/jobs/api';
+import { ContactSheet } from '@mobile/features/contacts/ContactSheet';
+import { useDiscoverContacts, useJobContacts, useJobEmailed, useLookupProgress } from '@mobile/features/jobs/api';
 import { tx } from '@mobile/i18n';
 import { mergedErrors, zodErrors } from '@mobile/lib/form';
-import { spacing } from '@mobile/theme';
+import { radius, spacing, useTheme } from '@mobile/theme';
 
 function AddContact({ company, onDone }: { company: string; onDone: () => void }) {
   const add = useAddContact();
@@ -36,7 +37,6 @@ function AddContact({ company, onDone }: { company: string; onDone: () => void }
   const e = mergedErrors(local, add.error);
   return (
     <View style={styles.form}>
-      <Text variant="subheading">{tx('jobDetail.contacts.addTitle')}</Text>
       <TextField
         label={tx('jobDetail.contacts.email')}
         placeholder={tx('placeholders.email')}
@@ -99,13 +99,24 @@ function CompanyInboxes({ inboxes }: { inboxes: ContactView[] }) {
   );
 }
 
+/** Contacts shown before "Show more". */
+const SHOWN = 2;
+
 /** The company's hiring contacts, best first, with a button to look for more. */
 export function JobContacts({ jobId, company }: { jobId: string; company: string }) {
   const { data: contacts, isPending, error } = useJobContacts(jobId);
   const discover = useDiscoverContacts();
   const { step: checking, watch } = useLookupProgress(jobId);
   const [adding, setAdding] = useState(false);
+  const [all, setAll] = useState(false);
+  const { colors } = useTheme();
+  const { data: emailed } = useJobEmailed(jobId);
+  const emailedAt = new Set(emailed?.map(e => e.email) ?? []);
   const { others, inboxes } = splitCompanyInboxes(contacts ?? []);
+  // the best two show at first (people before company inboxes); the rest behind "Show more"
+  const total = others.length + inboxes.length;
+  const shownPeople = all ? others : others.slice(0, SHOWN);
+  const shownInboxes = all ? inboxes : inboxes.slice(0, Math.max(0, SHOWN - shownPeople.length));
   const steps = discover.data?.steps.filter(s => s.status !== 'skipped') ?? [];
 
   return (
@@ -137,13 +148,22 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
         <ErrorNote error={error} />
       ) : contacts?.length ? (
         <View style={styles.list}>
-          {others.map(c => (
+          {shownPeople.map(c => (
             <Row key={c.id}>
               <View style={styles.contact}>
-                <Text variant="bodyMedium" numberOfLines={1}>
-                  {c.name ?? c.email}
-                  {c.role ? <Text color="textDim">{` · ${c.role}`}</Text> : null}
-                </Text>
+                <View style={styles.nameRow}>
+                  <Text variant="bodyMedium" numberOfLines={1} style={styles.shrink}>
+                    {c.name ?? c.email}
+                    {c.role ? <Text color="textDim">{` · ${c.role}`}</Text> : null}
+                  </Text>
+                  {emailedAt.has(c.email) ? (
+                    <View style={[styles.badge, { backgroundColor: colors.fitReview }]}>
+                      <Text variant="caption" color="onPrimary" numberOfLines={1}>
+                        {tx('jobTools.alreadyEmailed')}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
                 <Text variant="small" color="textDim" numberOfLines={2}>
                   {c.name ? `${c.email} · ` : ''}
                   {tx(`jobDetail.contacts.confidence.${c.confidence}`)}
@@ -152,7 +172,17 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
               </View>
             </Row>
           ))}
-          {inboxes.length ? <CompanyInboxes inboxes={inboxes} /> : null}
+          {shownInboxes.length ? <CompanyInboxes inboxes={shownInboxes} /> : null}
+          {total > SHOWN ? (
+            <View style={styles.addRow}>
+              <Button
+                label={all ? tx('jobDetail.showLess') : tx('jobTools.showMoreCount', { n: total - SHOWN })}
+                variant="ghost"
+                size="sm"
+                onPress={() => setAll(v => !v)}
+              />
+            </View>
+          ) : null}
         </View>
       ) : (
         <Text variant="small" color="textDim">
@@ -179,19 +209,19 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
         </Text>
       ) : null}
       <ErrorNote error={discover.error} />
-      {adding ? (
-        <AddContact company={company} onDone={() => setAdding(false)} />
-      ) : (
-        <View style={styles.addRow}>
-          <Button
-            label={tx('jobDetail.contacts.add')}
-            icon={UserPlus}
-            variant="outline"
-            size="sm"
-            onPress={() => setAdding(true)}
-          />
-        </View>
-      )}
+      {/* a sheet, not inline: on Android the page's pull-to-refresh breaks keyboard scrolling for inline fields */}
+      <ContactSheet visible={adding} title={tx('jobDetail.contacts.addTitle')} onClose={() => setAdding(false)}>
+        {adding ? <AddContact company={company} onDone={() => setAdding(false)} /> : null}
+      </ContactSheet>
+      <View style={styles.addRow}>
+        <Button
+          label={tx('jobDetail.contacts.add')}
+          icon={UserPlus}
+          variant="outline"
+          size="sm"
+          onPress={() => setAdding(true)}
+        />
+      </View>
     </Section>
   );
 }
@@ -200,6 +230,9 @@ const styles = StyleSheet.create({
   list: { gap: spacing.xs },
   inboxes: { gap: spacing.sm },
   contact: { gap: 2 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  shrink: { flexShrink: 1 },
+  badge: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 },
   addRow: { alignItems: 'flex-start' },
   form: { gap: spacing.sm },
   buttons: { flexDirection: 'row', gap: spacing.xs },

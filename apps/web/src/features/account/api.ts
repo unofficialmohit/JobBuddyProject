@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  AiProvider,
   AiSettingsInput,
   OnboardingStatus,
   Profile,
@@ -73,6 +74,22 @@ export const useSaveProviders = () => useSave<ProviderKeysInput, SettingsView>(s
 
 export const useTestSmtp = () =>
   useMutation({ mutationFn: () => api<{ ok: true }>('/settings/smtp/test', { method: 'POST' }) });
+
+/** Live model list from the provider, for the typed key or (none typed) the saved one. */
+export const useAiModels = (provider: AiProvider, apiKey: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['ai-models', provider, apiKey],
+    queryFn: async () =>
+      (
+        await api<{ models: string[] }>('/settings/ai/models', {
+          method: 'POST',
+          body: { provider, ...(apiKey ? { apiKey } : {}) },
+        })
+      ).models,
+    enabled,
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+  });
 
 export const useTestAi = () =>
   useMutation({ mutationFn: () => api<{ ok: true; reply: string }>('/settings/ai/test', { method: 'POST' }) });

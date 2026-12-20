@@ -99,11 +99,14 @@ export function ProvidersForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-8" noValidate>
+      {/* one JSON import fills keys for every provider */}
+      <div className="-mb-4 flex justify-end">
+        <KeyImportDialog providers={GROUPS.flatMap(g => g.providers.map(p => p.name))} onImport={fill} />
+      </div>
       {GROUPS.map(group => (
         <fieldset key={group.titleKey} className="flex flex-col gap-4">
           <legend className="flex w-full items-center justify-between gap-3 text-base font-semibold">
             {tx(group.titleKey)}
-            <KeyImportDialog providers={group.providers.map(p => p.name)} onImport={fill} />
           </legend>
           <p className="-mt-2 max-w-[65ch] text-sm text-muted-foreground">{tx(group.noteKey)}</p>
           <div className="divide-y rounded-lg border bg-card">

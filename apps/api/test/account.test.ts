@@ -112,6 +112,19 @@ describe('AI test endpoint', () => {
     expect(calls[0]!.body.model).toBe('llama-x');
   });
 
+  it('tests a provider and model that are not saved yet', async () => {
+    const u = await signup(t, 'ai-draft');
+    aiStatus = 200;
+    calls.length = 0;
+    const res = await t.http
+      .post('/api/v1/settings/ai/test')
+      .set(auth(u.access))
+      .send({ provider: 'groq', model: 'draft-model', apiKey: 'sk-test-draft' });
+    expect(res.status).toBe(200);
+    expect(calls[0]!.body.model).toBe('draft-model');
+    expect((await t.http.get('/api/v1/settings').set(auth(u.access))).body.settings.ai.enabled).toBe(false);
+  });
+
   it('reports a rejected key as AI_FAILED without leaking the key', async () => {
     const u = await signup(t, 'ai-bad');
     await t.http

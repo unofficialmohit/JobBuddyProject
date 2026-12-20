@@ -1,4 +1,5 @@
 import { parseAtsUrl } from '@core/modules/jobs/ats-url';
+import { BOARD_CATALOG } from '@core/modules/jobs/board-catalog-data';
 import { CAREER_PAGES } from '@core/modules/jobs/career-pages-data';
 import { companyKey, simplify } from '@core/modules/jobs/text';
 import type { Board } from '@core/modules/jobs/types';
@@ -6,16 +7,48 @@ import type { Board } from '@core/modules/jobs/types';
 /* Company career pages shipped with the app. A refresh reads only a small, rotating slice of them. */
 
 /** Hard caps per refresh: fast ATS APIs for boards, slower page reads for plain career pages. */
-export const MAX_CATALOG_BOARDS = 25;
+export const MAX_CATALOG_BOARDS = 60;
 export const MAX_CATALOG_PAGES = 10;
 
 type Entry = { name: string; key: string; url: string; host: string; board: Board | null };
 
 let parsed: Entry[] | null = null;
 
-/** The catalogue, with every career page on a known ATS turned into a company board. Computed once. */
+/** The ATS API address of a board, used as its entry URL. */
+const boardUrl = (b: Board) =>
+  b.type === 'lever'
+    ? `https://jobs.lever.co/${b.slug}`
+    : b.type === 'ashby'
+      ? `https://jobs.ashbyhq.com/${b.slug}`
+      : `https://boards.greenhouse.io/${b.slug}`;
+
+/**
+ * The catalogue: career pages (those on a known ATS turned into company boards) plus the shipped board list, one
+ * entry per company. A board's host is the company's own domain when known, so country domains still count as local.
+ */
 function entries(): Entry[] {
-  parsed ??= CAREER_PAGES.flatMap(([name, url]) => {
+  if (!parsed) {
+    const seen = new Set<string>();
+    parsed = [...pageEntries(), ...catalogEntries()].filter(e => !seen.has(e.key) && !!seen.add(e.key));
+  }
+  return parsed;
+}
+
+function catalogEntries(): Entry[] {
+  return BOARD_CATALOG.map(([type, slug, name, domain]) => {
+    const board: Board = { type, slug, company: name, domain };
+    return {
+      name,
+      key: companyKey(name),
+      url: boardUrl(board),
+      host: domain ?? new URL(boardUrl(board)).hostname,
+      board,
+    };
+  });
+}
+
+function pageEntries(): Entry[] {
+  return CAREER_PAGES.flatMap(([name, url]) => {
     let host: string;
     try {
       host = new URL(url).hostname.toLowerCase();
@@ -26,7 +59,6 @@ function entries(): Entry[] {
     const board: Board | null = link ? { type: link.type, slug: link.slug, company: name, domain: null } : null;
     return [{ name, key: companyKey(name), url, host, board }];
   });
-  return parsed;
 }
 
 /** `slice` of `items` starting at a day-based offset, wrapping around, so each day reads the next group. */

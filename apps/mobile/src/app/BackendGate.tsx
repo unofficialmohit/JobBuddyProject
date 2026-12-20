@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, Text } from '@mobile/components/ui';
-import { keepRunningInBackground } from '@mobile/backend/background';
 import { HiddenBrowser } from '@mobile/backend/HiddenBrowser';
 import { startEmbedded } from '@mobile/backend/embedded';
 import { startScraper } from '@mobile/backend/scraper';
@@ -24,10 +23,8 @@ export function BackendGate({ children }: { children: ReactNode }) {
     startScraper()
       .then(scraperEnv => startEmbedded(undefined, scraperEnv))
       .then(
-        () => {
-          setState('ready');
-          void keepRunningInBackground(tx('backend.serviceTitle'), tx('backend.serviceText'));
-        },
+        // the background service starts once emails are waiting (see SendingNotice)
+        () => setState('ready'),
         (e: unknown) => setState(e instanceof Error ? e : new Error(String(e))),
       );
   }, []);

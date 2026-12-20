@@ -15,11 +15,14 @@ export function FormFooter({
   label,
   busy,
   onSubmit,
+  hideSubmit,
   children,
 }: {
   label: string;
   busy?: boolean;
   onSubmit: () => void;
+  /** leave the submit button out until the form can be sent */
+  hideSubmit?: boolean;
   children?: ReactNode;
 }) {
   const back = useContext(FormBackContext);
@@ -28,7 +31,7 @@ export function FormFooter({
       {back ? <Button variant="ghost" label={back.label} onPress={back.onPress} style={styles.back} /> : null}
       <View style={styles.actions}>
         {children}
-        <Button label={label} onPress={onSubmit} busy={busy} />
+        {hideSubmit ? null : <Button label={label} onPress={onSubmit} busy={busy} />}
       </View>
     </View>
   );

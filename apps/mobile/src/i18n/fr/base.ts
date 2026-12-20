@@ -24,6 +24,7 @@ export const base = {
     retry: 'Réessayer',
     loading: 'Chargement…',
     hidePassword: 'Masquer le mot de passe',
+    clearText: 'Effacer le texte',
     showPassword: 'Afficher le mot de passe',
     keySaved: 'Clé enregistrée se terminant par {{hint}}. Laissez vide pour la conserver.',
     keyEncrypted: 'Stockée chiffrée. Elle n’est plus jamais affichée après l’enregistrement.',
@@ -59,6 +60,7 @@ export const base = {
     notifyTitle: '{{sent}} e-mails sur {{limit}} envoyés aujourd’hui',
     notifyQueued: '{{count}} en attente d’envoi · {{replies}} réponses aujourd’hui',
     notifyIdle: 'Rien en attente d’envoi · {{replies}} réponses aujourd’hui',
+    close: 'Fermer',
   },
 
   nav: {
@@ -125,6 +127,10 @@ export const base = {
     provider: 'Fournisseur',
     model: 'Modèle',
     suggested: 'Suggéré : {{model}}',
+    listModels: 'Lister les modèles',
+    pickModel: 'Choisissez un modèle',
+    modelRequired: 'Sélectionnez un modèle',
+    noModels: 'Aucun modèle trouvé pour cette clé.',
     apiKey: 'Clé API',
     saved: 'Fournisseur d’IA enregistré',
     off: 'IA désactivée',

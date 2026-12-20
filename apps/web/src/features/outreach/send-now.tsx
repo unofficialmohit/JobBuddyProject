@@ -1,0 +1,30 @@
+'use client';
+
+import { toast } from 'sonner';
+import { SetupHint } from '@web/features/outreach/setup-hint';
+import { Button } from '@web/components/ui/button';
+import { useSendNow } from '@web/features/outreach/api';
+import { dayTime } from '@web/lib/format';
+import { tx } from '@web/i18n';
+
+/** For an approved email still waiting for its slot: send it now, with a note saying when it would go anyway. */
+export function SendNow({ id, scheduledAt }: { id: string; scheduledAt: string | null }) {
+  const send = useSendNow();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Button
+        variant="outline"
+        size="sm"
+        className="self-start"
+        disabled={send.isPending}
+        onClick={() => send.mutate(id, { onSuccess: () => toast.success(tx('direct.sendNow.sent')) })}
+      >
+        {send.isPending ? tx('direct.sendNow.sending') : tx('direct.sendNow.button')}
+      </Button>
+      <p className="text-sm text-muted-foreground">
+        {scheduledAt ? tx('direct.sendNow.note', { when: dayTime(scheduledAt) }) : tx('direct.sendNow.noteNoTime')}
+      </p>
+      <SetupHint error={send.error} />
+    </div>
+  );
+}

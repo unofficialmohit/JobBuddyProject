@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { ExternalLink, Sparkles } from 'lucide-react-native';
+import { ExternalLink, History, Sparkles } from 'lucide-react-native';
 import { PASTED_JOB_URL, skillLabel, type JobDetail, type MatchReason } from '@jobbuddy/shared';
-import { Button, ErrorNote, FitScore, Section, Skeleton, Text } from '@mobile/components/ui';
-import { useSettings } from '@mobile/features/account/api';
+import { Button, ErrorNote, FitScore, IconButton, Section, Skeleton, Text } from '@mobile/components/ui';
+import { useProfile, useSettings } from '@mobile/features/account/api';
 import { BackBar } from '@mobile/features/jobs/BackBar';
 import { JobCampaignAction } from '@mobile/features/jobs/JobCampaignAction';
 import { JobContacts } from '@mobile/features/jobs/JobContacts';
-import { useAiScore, useJob, useJobAction } from '@mobile/features/jobs/api';
+import { JobEmailsModal } from '@mobile/features/jobs/JobEmails';
+import { ResumeMatch } from '@mobile/features/jobs/ResumeMatch';
+import { useAiScore, useJob, useJobAction, useJobDetails } from '@mobile/features/jobs/api';
 import { sourceName } from '@mobile/features/jobs/labels';
 import { tx } from '@mobile/i18n';
 import { ago, postedOn, salary, WORK_MODE_LABEL } from '@mobile/lib/format';
@@ -121,6 +123,17 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
   const pull = usePullRefresh(refetch);
   const act = useJobAction();
   const [showFull, setShowFull] = useState(false);
+  const [history, setHistory] = useState(false);
+  const { data: profile } = useProfile();
+  const details = useJobDetails();
+  // a job listed without its text (e.g. Wellfound search pages): read its own page once when opened
+  const tried = useRef(false);
+  const needsDetails = !!job && !job.description.trim() && /^https?:\/\//.test(job.url);
+  useEffect(() => {
+    if (!needsDetails || tried.current) return;
+    tried.current = true;
+    details.mutate(id);
+  }, [needsDetails, id, details]);
   const back = () => leave(navigation);
 
   if (!job) {
@@ -147,6 +160,12 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
     salary(job.salary),
     job.postedAt ? tx('jobDetail.posted', { when: `${postedOn(job.postedAt)} · ${ago(job.postedAt)}` }) : null,
   ].filter(Boolean);
+  // a salary in another currency than the user's: their range is not applied to it
+  const jobCurrency = job.salary?.currency?.toUpperCase();
+  const otherCurrency =
+    jobCurrency && profile && jobCurrency !== profile.salaryCurrency
+      ? tx('jobTools.otherCurrency', { job: jobCurrency, mine: profile.salaryCurrency })
+      : null;
   const description = job.description.trim();
   const long = description.length > 1800;
 
@@ -156,14 +175,26 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
       refreshing={pull.isRefreshing}
       onRefresh={pull.onRefresh}
       footer={<JobCampaignAction jobId={job.id} />}
+      header={
+        <BackBar
+          title={job.company}
+          onBack={back}
+          right={<IconButton icon={History} label={tx('jobTools.historyTitle')} onPress={() => setHistory(true)} />}
+        />
+      }
     >
-      <BackBar title={job.company} onBack={back} />
+      <JobEmailsModal jobId={job.id} open={history} onClose={() => setHistory(false)} />
       <View style={styles.head}>
         <Text variant="title">{job.title}</Text>
         <Text color="textDim">
           {job.company}
           {facts.length ? ` · ${facts.join(' · ')}` : ''}
         </Text>
+        {otherCurrency ? (
+          <Text variant="small" color="textDim">
+            {otherCurrency}
+          </Text>
+        ) : null}
         <View style={styles.actions}>
           {match.status === 'new' ? (
             <>
@@ -222,7 +253,33 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
 
       <AiFit job={job} />
 
+      <ResumeMatch jobId={job.id} />
+
       <JobContacts jobId={job.id} company={job.company} />
+
+      {!description && needsDetails ? (
+        <Section title={tx('jobDetail.thePosting')}>
+          {details.isPending ? (
+            <Text variant="small" color="textDim">
+              {tx('jobTools.loadingDetails')}
+            </Text>
+          ) : (
+            <>
+              <Text variant="small" color="textDim">
+                {details.isSuccess ? tx('jobTools.noDetails') : tx('jobTools.detailsMissing')}
+              </Text>
+              <ErrorNote error={details.error} />
+              <Button
+                label={tx('jobTools.loadDetails')}
+                variant="outline"
+                size="sm"
+                onPress={() => details.mutate(id)}
+                style={{ alignSelf: 'flex-start' }}
+              />
+            </>
+          )}
+        </Section>
+      ) : null}
 
       {description ? (
         <Section title={tx('jobDetail.thePosting')}>

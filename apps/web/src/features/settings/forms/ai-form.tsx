@@ -9,7 +9,7 @@ import { NativeSelect } from '@web/components/common/native-select';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { Switch } from '@web/components/ui/switch';
-import { useSaveAi, useSettings, useTestAi } from '@web/features/account/api';
+import { useAiModels, useSaveAi, useSettings, useTestAi } from '@web/features/account/api';
 import { FormActions, FormSkeleton, type FormProps } from '@web/features/settings/forms/form-actions';
 import { fieldErrors } from '@web/lib/api';
 import { tx } from '@web/i18n';
@@ -38,19 +38,34 @@ function AiFormInner({
   const [provider, setProvider] = useState<AiProvider>((saved?.provider as AiProvider | undefined) ?? 'gemini');
   const [model, setModel] = useState(saved?.model ?? AI_SUGGESTED_MODELS.gemini);
   const [apiKey, setApiKey] = useState('');
+  // the key to list models with: set when the key field loses focus, so we don't call on every keystroke
+  const [probeKey, setProbeKey] = useState('');
   const errors = fieldErrors(save.error);
   const keyState = saved && saved.provider === provider ? saved.apiKey : null;
+  const models = useAiModels(provider, probeKey, enabled && (probeKey.length >= 8 || !!keyState?.set));
+  const liveModels = models.data ?? [];
+
+  // the prefilled model was retired: show the provider's current one instead (never replace a model the user typed)
+  const prefilled = !model || model === AI_SUGGESTED_MODELS[provider] || model === saved?.model;
+  const shownModel = prefilled && liveModels.length && !liveModels.includes(model) ? liveModels[0]! : model;
 
   const changeProvider = (next: AiProvider) => {
     setProvider(next);
+    setProbeKey(apiKey.trim());
     // keep a model the user typed; swap only the suggestion for the old provider
-    if (!model || model === AI_SUGGESTED_MODELS[provider]) setModel(AI_SUGGESTED_MODELS[next]);
+    if (!shownModel || shownModel === AI_SUGGESTED_MODELS[provider] || shownModel === liveModels[0])
+      setModel(AI_SUGGESTED_MODELS[next]);
   };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const input = enabled
-      ? { enabled: true as const, provider, model: model.trim(), ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}) }
+      ? {
+          enabled: true as const,
+          provider,
+          model: shownModel.trim(),
+          ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+        }
       : { enabled: false as const };
     save.mutate(input, {
       onSuccess: () => {
@@ -92,15 +107,22 @@ function AiFormInner({
             label={tx('settings.ai.model')}
             htmlFor="ai-model"
             error={errors.model}
-            hint={tx('settings.ai.suggested', { model: AI_SUGGESTED_MODELS[provider] })}
+            hint={tx('settings.ai.suggested', { model: liveModels[0] ?? AI_SUGGESTED_MODELS[provider] })}
           >
             <Input
               placeholder={tx('placeholders.aiModel')}
               id="ai-model"
-              value={model}
+              value={shownModel}
               onChange={e => setModel(e.target.value)}
+              list="ai-model-options"
+              autoComplete="off"
               className="h-9"
             />
+            <datalist id="ai-model-options">
+              {liveModels.map(m => (
+                <option key={m} value={m} />
+              ))}
+            </datalist>
           </Field>
           <Field
             label={tx('settings.apiKey')}
@@ -118,6 +140,7 @@ function AiFormInner({
               autoComplete="off"
               value={apiKey}
               onChange={e => setApiKey(e.target.value)}
+              onBlur={() => setProbeKey(apiKey.trim())}
               className="h-9"
             />
           </Field>

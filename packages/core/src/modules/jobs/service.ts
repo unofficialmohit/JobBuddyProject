@@ -28,7 +28,8 @@ import { AppError } from '@core/errors';
 import { fitPrompt, scoreFit } from '@core/modules/ai/fit';
 import { parseAtsUrl } from '@core/modules/jobs/ats-url';
 import { pickCareerTargets } from '@core/modules/jobs/career-pages';
-import { canonicalJobHash, dedupeBatch } from '@core/modules/jobs/dedupe';
+import { discoverHnBoards, pickHnBoards, type FoundBoard } from '@core/modules/jobs/hn-boards';
+import { canonicalJobHash, dedupeBatch, gapsToFill } from '@core/modules/jobs/dedupe';
 import { createScraperRun } from '@core/modules/jobs/sources/scraper';
 import type { ScraperClient } from '@core/modules/scraper/client';
 import type { Http } from '@core/modules/jobs/http';
@@ -50,6 +51,9 @@ import type { createSettingsService } from '@core/modules/settings/service';
 const REFRESH_LOCK_MS = 90_000;
 const REFRESH_LOCK_RENEW_MS = 30_000;
 const SCORE_BATCH = 200;
+/** Boards found on Hacker News: how long one search is reused, and how many one refresh reads. */
+const HN_BOARDS_TTL_MS = 12 * 60 * 60 * 1000;
+const HN_BOARDS_PER_REFRESH = 40;
 
 type Deps = {
   http: Http;
@@ -135,6 +139,17 @@ export function createJobsService(db: Db, deps: Deps) {
     return scored.map(s => s.result);
   }
 
+  /** Scores these jobs again for the user, where their titles are relevant to them. */
+  async function rescore(userId: string, profile: Profile, jobIds: string[]): Promise<void> {
+    const skills = canonicalSkills(profile.skills);
+    for (let i = 0; i < jobIds.length; i += SCORE_BATCH) {
+      const rows = (await repo.jobsByIds(jobIds.slice(i, i + SCORE_BATCH))).filter(j =>
+        isRelevant(j.title, profile, skills),
+      );
+      if (rows.length) await scoreRows(userId, profile, rows);
+    }
+  }
+
   /** Scores every active job this user has not seen yet whose title is relevant to them. */
   async function scoreNewJobs(userId: string, profile: Profile): Promise<MatchResult[]> {
     const skills = canonicalSkills(profile.skills);
@@ -146,6 +161,23 @@ export function createJobsService(db: Db, deps: Deps) {
       results.push(...(await scoreRows(userId, profile, await repo.jobsByIds(wanted.slice(i, i + SCORE_BATCH)))));
     }
     return results;
+  }
+
+  /** Company boards linked from recent Hacker News posts, searched at most every 12 h (a failed search: none). */
+  let hnBoards: { at: number; boards: FoundBoard[] } | null = null;
+  async function boardsFromHn(): Promise<FoundBoard[]> {
+    const at = now().getTime();
+    if (hnBoards && at - hnBoards.at < HN_BOARDS_TTL_MS) return hnBoards.boards;
+    try {
+      const boards = await discoverHnBoards(deps.http, Math.floor(at / 1000));
+      deps.log(`[jobs] Hacker News: found ${boards.length} company job boards`);
+      hnBoards = { at, boards };
+    } catch (err) {
+      deps.log(`[jobs] Hacker News board search failed: ${err instanceof Error ? err.message : String(err)}`);
+      // try again in an hour rather than on every refresh
+      hnBoards = { at: at - HN_BOARDS_TTL_MS + 3_600_000, boards: hnBoards?.boards ?? [] };
+    }
+    return hnBoards.boards;
   }
 
   /** What every source needs to run for this user: their search, company boards and API keys. */
@@ -165,7 +197,21 @@ export function createJobsService(db: Db, deps: Deps) {
     });
     const boards = await allBoards();
     const have = new Set(boards.map(boardKey));
-    for (const b of picked.boards) if (!have.has(boardKey(b))) boards.push({ ...b, seeded: false });
+    for (const b of picked.boards) {
+      if (have.has(boardKey(b))) continue;
+      have.add(boardKey(b));
+      boards.push({ ...b, seeded: false });
+    }
+    // startups' own Greenhouse, Lever and Ashby boards, linked from Hacker News
+    const fromHn = (await boardsFromHn()).filter(b => !have.has(boardKey(b)));
+    for (const { seenAt: _seenAt, ...b } of pickHnBoards(
+      fromHn,
+      HN_BOARDS_PER_REFRESH,
+      Math.floor(now().getTime() / 86_400_000),
+    )) {
+      have.add(boardKey(b));
+      boards.push({ ...b, seeded: false });
+    }
     const careerPages = deps.scraper ? [...new Set([...(await repo.careerPages()), ...picked.pages])] : [];
     return {
       http: deps.http,
@@ -272,8 +318,10 @@ export function createJobsService(db: Db, deps: Deps) {
         for (const j of batch.values()) kept.set(j.source, (kept.get(j.source) ?? 0) + 1);
         for (const s of stats) s.kept = kept.get(s.source) ?? 0;
 
-        const { added } = await repo.storeJobs(batch);
+        const { added, filled } = await repo.storeJobs(batch);
         const results = await scoreNewJobs(userId, profile);
+        // jobs that just got a description or salary are scored again (status and notes are kept)
+        if (filled.length) await rescore(userId, profile, filled);
         await repo.archiveStale(now());
 
         const buckets = Object.fromEntries(MATCH_BUCKETS.map(b => [b, 0])) as Record<MatchBucket, number>;
@@ -394,6 +442,30 @@ export function createJobsService(db: Db, deps: Deps) {
 
     async act(userId: string, jobId: string, action: MatchAction): Promise<JobDetail> {
       if (!(await repo.setStatus(userId, jobId, action))) throw new AppError('NOT_FOUND', 'Job not found');
+      return this.get(userId, jobId);
+    },
+
+    /**
+     * Reads the job's own posting page now (the detail screen asks when a job has no description) and fills what
+     * the stored copy lacks: description, salary, place, date. The job is then scored again; its status is kept.
+     */
+    async fetchDetails(userId: string, jobId: string): Promise<JobDetail> {
+      const profile = await profileOf(userId);
+      const [row] = await repo.jobsByIds([jobId]);
+      if (!row) throw new AppError('NOT_FOUND', 'Job not found');
+      if (!/^https?:\/\//.test(row.url)) throw new AppError('VALIDATION', 'This job has no posting link to read.');
+      let page: NormalizedJob;
+      try {
+        page = await importJob(deps.http, { url: row.url, company: row.company, title: row.title });
+      } catch (err) {
+        deps.log(`[jobs] could not read ${row.url}: ${err instanceof Error ? err.message : String(err)}`);
+        throw new AppError('IMPORT_FAILED', 'Could not read the posting page. Open it in the browser instead.');
+      }
+      const gaps = gapsToFill(row, page);
+      if (gaps) {
+        await repo.fillJob(jobId, gaps);
+        await scoreRows(userId, profile, await repo.jobsByIds([jobId]));
+      }
       return this.get(userId, jobId);
     },
 

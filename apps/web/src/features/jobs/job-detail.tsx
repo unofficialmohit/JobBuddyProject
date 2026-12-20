@@ -1,7 +1,7 @@
 'use client';
 
-import { ExternalLink, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { ExternalLink, Mail, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from 'cn';
 import { PASTED_JOB_URL, skillLabel, type JobDetail as Job, type MatchReason } from '@jobbuddy/shared';
 import { ErrorNote } from '@web/components/common/empty-state';
@@ -9,10 +9,13 @@ import { FitScore, bucketLabel } from '@web/components/common/status';
 import { Block } from '@web/components/common/workspace';
 import { Button } from '@web/components/ui/button';
 import { Skeleton } from '@web/components/ui/skeleton';
-import { useSettings } from '@web/features/account/api';
-import { useAiScore, useJob, useJobAction } from '@web/features/jobs/api';
+import { useProfile, useSettings } from '@web/features/account/api';
+import { useAiScore, useJob, useJobAction, useJobDetails } from '@web/features/jobs/api';
+import { ResumeMatchBlock } from '@web/features/jobs/resume-match';
+import { SentHistory } from '@web/features/jobs/sent-history';
 import { JobContacts } from '@web/features/jobs/job-contacts';
 import { sourceName } from '@web/features/jobs/labels';
+import { DirectEmailDialog } from '@web/features/outreach/direct-email-dialog';
 import { JobCampaignAction } from '@web/features/outreach/job-campaign-action';
 import { ago, postedOn, salary, workModeLabel } from '@web/lib/format';
 import { tx } from '@web/i18n';
@@ -111,6 +114,18 @@ export function JobDetailView({ id, className }: { id: string; className?: strin
   const { data: job, isPending, error } = useJob(id);
   const act = useJobAction();
   const [showFull, setShowFull] = useState(false);
+  const [composing, setComposing] = useState(false);
+  const { data: profile } = useProfile();
+  const details = useJobDetails();
+  const tried = useRef<string | null>(null);
+  const canRead = !!job && /^https?:\/\//.test(job.url) && job.url !== PASTED_JOB_URL;
+  const empty = !!job && !job.description.trim();
+  // a listing that came without its text: read the posting page once when it is opened
+  useEffect(() => {
+    if (!empty || !canRead || tried.current === id) return;
+    tried.current = id;
+    details.mutate(id);
+  }, [empty, canRead, id, details]);
 
   if (isPending) {
     return (
@@ -130,6 +145,12 @@ export function JobDetailView({ id, className }: { id: string; className?: strin
     salary(job.salary),
     job.postedAt ? tx('jobs.detail.posted', { when: `${postedOn(job.postedAt)} · ${ago(job.postedAt)}` }) : null,
   ].filter(Boolean);
+  // a salary in another currency than the user's: their range is not applied to it
+  const jobCurrency = job.salary?.currency?.toUpperCase();
+  const otherCurrency =
+    jobCurrency && profile && jobCurrency !== profile.salaryCurrency
+      ? tx('direct.otherCurrency', { job: jobCurrency, mine: profile.salaryCurrency })
+      : null;
   const description = job.description.trim();
   const long = description.length > 1800;
 
@@ -144,9 +165,14 @@ export function JobDetailView({ id, className }: { id: string; className?: strin
             {job.company}
             {facts.length ? ` · ${facts.join(' · ')}` : ''}
           </p>
+          {otherCurrency ? <p className="mt-1 text-sm text-muted-foreground">{otherCurrency}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <JobCampaignAction jobId={job.id} company={job.company} />
+          <Button variant="outline" onClick={() => setComposing(true)}>
+            <Mail /> {tx('direct.compose.button')}
+          </Button>
+          <DirectEmailDialog jobId={job.id} open={composing} onOpenChange={setComposing} />
           {match.status === 'new' ? (
             <>
               <Button
@@ -203,6 +229,8 @@ export function JobDetailView({ id, className }: { id: string; className?: strin
 
       <AiFitBlock job={job} />
 
+      <ResumeMatchBlock jobId={job.id} />
+
       <JobContacts jobId={job.id} company={job.company} />
 
       {description ? (
@@ -224,7 +252,25 @@ export function JobDetailView({ id, className }: { id: string; className?: strin
             </Button>
           ) : null}
         </Block>
+      ) : canRead ? (
+        <Block title={tx('jobs.detail.posting')}>
+          {details.isPending ? (
+            <p className="text-sm text-muted-foreground">{tx('direct.loadingDetails')}</p>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">
+                {tx(details.isSuccess ? 'direct.noDetails' : 'direct.detailsMissing')}
+              </p>
+              <ErrorNote error={details.error} />
+              <Button variant="outline" size="sm" className="self-start" onClick={() => details.mutate(job.id)}>
+                {tx('direct.loadDetails')}
+              </Button>
+            </>
+          )}
+        </Block>
       ) : null}
+
+      <SentHistory jobId={job.id} />
     </article>
   );
 }

@@ -190,8 +190,9 @@ export function scoreJob(
   if (job.salaryMin == null && job.salaryMax == null) add('salary', 3, 5, 'Salary not stated');
   else if (profile.salaryMin == null && profile.salaryMax == null)
     add('salary', 3, 5, 'Salary listed; set your range to compare');
+  // another currency: the range is not compared, and the job neither gains nor loses for it
   else if (job.salaryCurrency && job.salaryCurrency !== profile.salaryCurrency)
-    add('salary', 2, 5, `Paid in ${job.salaryCurrency}, your range is in ${profile.salaryCurrency}`);
+    add('salary', 3, 5, `Paid in ${job.salaryCurrency}; your range (${profile.salaryCurrency}) is not applied`);
   else {
     const toYear = (v: number | null, p: 'month' | 'year' | null) => (v == null ? null : p === 'month' ? v * 12 : v);
     const jobHi = toYear(job.salaryMax ?? job.salaryMin, job.salaryPeriod);

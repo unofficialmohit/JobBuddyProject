@@ -24,6 +24,7 @@ export const base = {
     retry: 'Повторить',
     loading: 'Загрузка…',
     hidePassword: 'Скрыть пароль',
+    clearText: 'Очистить текст',
     showPassword: 'Показать пароль',
     keySaved: 'Ключ сохранён, оканчивается на {{hint}}. Оставьте пустым, чтобы сохранить его.',
     keyEncrypted: 'Хранится в зашифрованном виде. После сохранения больше не показывается.',
@@ -64,6 +65,7 @@ export const base = {
     notifyTitle: 'Сегодня отправлено {{sent}} из {{limit}} писем',
     notifyQueued: 'Ждут отправки: {{count}} · ответов сегодня: {{replies}}',
     notifyIdle: 'Нечего отправлять · ответов сегодня: {{replies}}',
+    close: 'Закрыть',
   },
 
   nav: {
@@ -124,6 +126,10 @@ export const base = {
     provider: 'Провайдер',
     model: 'Модель',
     suggested: 'Рекомендуется: {{model}}',
+    listModels: 'Показать модели',
+    pickModel: 'Выберите модель',
+    modelRequired: 'Выберите модель',
+    noModels: 'Для этого ключа модели не найдены.',
     apiKey: 'API-ключ',
     saved: 'ИИ-провайдер сохранён',
     off: 'ИИ отключён',

@@ -10,6 +10,13 @@ import type {
   DiscoveryStepName,
   ImportJobInput,
   JobCampaign,
+  ComposeRequest,
+  RephraseInput,
+  ComposedEmail,
+  DirectSendInput,
+  EmailedAddress,
+  EmailView,
+  ResumeMatch,
   JobDetail,
   JobListResponse,
   JobView,
@@ -95,6 +102,19 @@ export function useImportJob() {
     mutationFn: async (input: ImportJobInput) =>
       (await api<{ job: JobView }>('/jobs/import', { method: 'POST', body: input, timeoutMs: SLOW_TIMEOUT_MS })).job,
     onSuccess: () => client.invalidateQueries({ queryKey: qk.jobs() }),
+  });
+}
+
+/** Reads the job's posting page now and fills a missing description, salary or date. */
+export function useJobDetails() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      (await api<{ job: JobDetail }>(`/jobs/${id}/details`, { method: 'POST', timeoutMs: SLOW_TIMEOUT_MS })).job,
+    onSuccess: (job, id) => {
+      client.setQueryData(qk.job(id), job);
+      return client.invalidateQueries({ queryKey: qk.jobs() });
+    },
   });
 }
 
@@ -229,10 +249,99 @@ export function useSetDisabledSources() {
   });
 }
 
-/** The campaign this job is in (one at most), or null. */
-export const useJobCampaign = (jobId: string | null) =>
+/** The campaigns this job is in (a job may join several), oldest first. */
+export const useJobCampaigns = (jobId: string | null) =>
   useQuery({
-    queryKey: qk.jobCampaign(jobId ?? ''),
+    queryKey: qk.jobCampaigns(jobId ?? ''),
     enabled: !!jobId,
-    queryFn: async () => (await api<{ campaign: JobCampaign | null }>(`/jobs/${jobId}/campaign`)).campaign,
+    queryFn: async () => (await api<{ campaigns: JobCampaign[] }>(`/jobs/${jobId}/campaigns`)).campaigns,
   });
+
+/** Every email about this job, campaign and direct, newest first. */
+export const useJobEmails = (jobId: string) =>
+  useQuery({
+    queryKey: qk.jobEmails(jobId),
+    queryFn: async () => (await api<{ emails: EmailView[] }>(`/jobs/${jobId}/emails`)).emails,
+  });
+
+/** The saved resume matches for this job: the last successful check per resume. */
+export const useResumeMatches = (jobId: string) =>
+  useQuery({
+    queryKey: qk.resumeMatches(jobId),
+    queryFn: async () => (await api<{ matches: ResumeMatch[] }>(`/jobs/${jobId}/resume-matches`)).matches,
+  });
+
+/** AI: what one resume is missing for this job. A successful answer is saved and replaces the earlier one. */
+export function useResumeMatch(jobId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (resumeId: string) =>
+      (
+        await api<{ match: ResumeMatch }>(`/jobs/${jobId}/resume-match`, {
+          method: 'POST',
+          body: { resumeId },
+          timeoutMs: SLOW_TIMEOUT_MS,
+        })
+      ).match,
+    onSuccess: match =>
+      client.setQueryData<ResumeMatch[]>(qk.resumeMatches(jobId), list => [
+        match,
+        ...(list ?? []).filter(m => m.resumeId !== match.resumeId),
+      ]),
+  });
+}
+
+/** Addresses at this job's company that were emailed before, for "already emailed" badges. */
+export const useJobEmailed = (jobId: string) =>
+  useQuery({
+    queryKey: qk.jobEmailed(jobId),
+    queryFn: async () => (await api<{ emailed: EmailedAddress[] }>(`/jobs/${jobId}/emailed`)).emailed,
+  });
+
+/** Prefills a direct email for this job (template + AI opener + warnings). Nothing is saved. */
+export const useComposeJobEmail = (jobId: string) =>
+  useMutation({
+    mutationFn: async (input: ComposeRequest) =>
+      (
+        await api<{ email: ComposedEmail }>(`/jobs/${jobId}/compose`, {
+          method: 'POST',
+          body: input,
+          timeoutMs: SLOW_TIMEOUT_MS,
+        })
+      ).email,
+  });
+
+/** Rewrites a drafted email with the user's AI. */
+export const useRephraseEmail = (jobId: string) =>
+  useMutation({
+    mutationFn: async (input: RephraseInput) =>
+      (
+        await api<{ email: RephraseInput }>(`/jobs/${jobId}/rephrase`, {
+          method: 'POST',
+          body: input,
+          timeoutMs: SLOW_TIMEOUT_MS,
+        })
+      ).email,
+  });
+
+/** Sends one email for this job now, outside any campaign. */
+export function useSendJobEmail(jobId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: DirectSendInput) =>
+      (
+        await api<{ email: EmailView }>(`/jobs/${jobId}/send`, {
+          method: 'POST',
+          body: input,
+          timeoutMs: SLOW_TIMEOUT_MS,
+        })
+      ).email,
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: qk.jobEmails(jobId) }),
+        client.invalidateQueries({ queryKey: qk.jobEmailed(jobId) }),
+        client.invalidateQueries({ queryKey: qk.emails() }),
+        client.invalidateQueries({ queryKey: qk.summary }),
+      ]),
+  });
+}

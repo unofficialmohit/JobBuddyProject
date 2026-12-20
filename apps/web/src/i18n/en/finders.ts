@@ -36,7 +36,7 @@ export const findersArea = {
   keyImport: {
     button: 'Import',
     title: 'Import keys from JSON',
-    help: 'Copy this template, fill in the values you have and paste it back. Empty values are ignored. Press Save afterwards to keep them.',
+    help: 'One template for every provider. Fill in the keys you have and paste it back: missing or empty keys are fine, only unknown key names are refused. Press Save afterwards to keep them.',
     field: 'Keys (JSON)',
     copy: 'Copy',
     copied: 'Copied',

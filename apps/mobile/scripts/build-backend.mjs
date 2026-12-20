@@ -30,6 +30,27 @@ const pgliteStub = {
   },
 };
 
+/**
+ * pdfjs builds two \\p{…} regexes from strings (new RegExp("…", "u")), one at module load. The phone's Node has no
+ * ICU, so they would throw; written as literals instead, Babel below rewrites them like every other.
+ */
+const pdfjsRegexLiterals = {
+  name: 'pdfjs-regex-literals',
+  setup(b) {
+    b.onLoad({ filter: /pdfjs-legacy[\\/]legacy[\\/]build[\\/]pdf(\.worker)?\.js$/ }, args => {
+      let n = 0;
+      const contents = fs
+        .readFileSync(args.path, 'utf8')
+        .replace(/new RegExp\("((?:[^"\\]|\\.)*\\\\p\{(?:[^"\\]|\\.)*)", "u"\)/g, (_, src) => {
+          n++;
+          return `/${JSON.parse(`"${src}"`).replaceAll('/', '\\/')}/u`;
+        });
+      if (args.path.endsWith('worker.js') && n < 2) throw new Error(`pdfjs: expected 2 \\p{} regexes, rewrote ${n}`);
+      return { contents, loader: 'js' };
+    });
+  },
+};
+
 await build({
   entryPoints: [path.join(repo, 'apps/api/src/embedded/main.ts')],
   outfile: tmp,
@@ -40,8 +61,9 @@ await build({
   tsconfig: path.join(repo, 'packages/config/tsconfig.tools.json'),
   // keep \p{…} as regex literals so Babel can rewrite them (no ICU on the phone)
   supported: { 'regexp-unicode-property-escapes': true },
-  external: ['rn-bridge', 'pg-native', ...(pglite ? ['@electric-sql/pglite', '@electric-sql/pglite/*'] : [])],
-  plugins: pglite ? [] : [pgliteStub],
+  // canvas: pdfjs tries it for drawing, and text reading never needs it
+  external: ['rn-bridge', 'pg-native', 'canvas', ...(pglite ? ['@electric-sql/pglite', '@electric-sql/pglite/*'] : [])],
+  plugins: [pdfjsRegexLiterals, ...(pglite ? [] : [pgliteStub])],
   // ESM code reads import.meta.url; in this CommonJS bundle it is the bundle file itself
   banner: {
     js: [

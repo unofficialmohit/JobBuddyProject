@@ -24,6 +24,7 @@ export const base = {
     retry: 'Try again',
     loading: 'Loading…',
     hidePassword: 'Hide password',
+    clearText: 'Clear text',
     showPassword: 'Show password',
     keySaved: 'Saved key ending {{hint}}. Leave empty to keep it.',
     keyEncrypted: 'Stored encrypted. It is never shown again after saving.',
@@ -59,6 +60,7 @@ export const base = {
     notifyTitle: '{{sent}} of {{limit}} emails sent today',
     notifyQueued: '{{count}} waiting to send · {{replies}} replies today',
     notifyIdle: 'Nothing waiting to send · {{replies}} replies today',
+    close: 'Close',
   },
 
   nav: {
@@ -115,6 +117,10 @@ export const base = {
     provider: 'Provider',
     model: 'Model',
     suggested: 'Suggested: {{model}}',
+    listModels: 'List models',
+    pickModel: 'Choose a model',
+    modelRequired: 'Select a model',
+    noModels: 'No models found for this key.',
     apiKey: 'API key',
     saved: 'AI provider saved',
     off: 'AI turned off',

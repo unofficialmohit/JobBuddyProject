@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { View } from 'react-native';
-import { Screen, Text } from '@mobile/components/ui';
+import { FileJson } from 'lucide-react-native';
+import { Button, Screen, Text } from '@mobile/components/ui';
 import { AiForm } from '@mobile/features/settings/forms/AiForm';
 import { ProfileForm } from '@mobile/features/settings/forms/ProfileForm';
 import { ProvidersForm } from '@mobile/features/settings/forms/ProvidersForm';
@@ -15,9 +17,30 @@ import { leave } from '@mobile/navigation/actions';
 export function SettingsFormScreen({ navigation, route }: AppScreen<'SettingsForm'>) {
   const { form } = route.params;
   const done = () => leave(navigation);
+  const [importing, setImporting] = useState(false);
   return (
-    <Screen preset="form" edges={['top', 'bottom']}>
-      <BackBar title={tx(`setup.steps.${form}.title`)} onBack={navigation.goBack} />
+    <Screen
+      preset="form"
+      edges={['top', 'bottom']}
+      // the title row stays at the top while the form scrolls
+      header={
+        <BackBar
+          title={tx(`setup.steps.${form}.title`)}
+          onBack={navigation.goBack}
+          right={
+            form === 'keys' ? (
+              <Button
+                variant="outline"
+                size="sm"
+                icon={FileJson}
+                label={tx('keyImport.button')}
+                onPress={() => setImporting(true)}
+              />
+            ) : undefined
+          }
+        />
+      }
+    >
       <Text color="textDim" style={{ marginBottom: spacing.lg }}>
         {tx(`setup.steps.${form}.intro`)}
       </Text>
@@ -27,7 +50,9 @@ export function SettingsFormScreen({ navigation, route }: AppScreen<'SettingsFor
         {form === 'profile' ? <ProfileForm onDone={done} /> : null}
         {form === 'smtp' ? <SmtpForm onDone={done} /> : null}
         {form === 'sending' ? <SendingForm onDone={done} /> : null}
-        {form === 'keys' ? <ProvidersForm onDone={done} /> : null}
+        {form === 'keys' ? (
+          <ProvidersForm onDone={done} importOpen={importing} onImportClose={() => setImporting(false)} />
+        ) : null}
       </View>
     </Screen>
   );

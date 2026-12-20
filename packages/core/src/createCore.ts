@@ -1,4 +1,5 @@
-import type { Db } from '@jobbuddy/db';
+import { resumeMatches, type Db } from '@jobbuddy/db';
+import { and, desc, eq } from 'drizzle-orm';
 import type { CoreConfig } from '@core/config';
 import { createContactsService } from '@core/modules/contacts/service';
 import { createMxCheck, type MxCheck } from '@core/modules/contacts/website';
@@ -15,8 +16,11 @@ import { createOutreachService } from '@core/modules/outreach/service';
 import { createResumeService } from '@core/modules/profile/resume';
 import { createLocks } from '@core/modules/scheduler/locks';
 import { complete } from '@core/modules/ai/client';
+import { listModels } from '@core/modules/ai/models';
+import { matchResume } from '@core/modules/ai/tailor';
+import type { AiProvider } from '@jobbuddy/shared';
 import { parseResumeWithAi, parseResumeWithPatterns } from '@core/modules/ai/resume';
-import type { ResumeParseResult } from '@jobbuddy/shared';
+import type { DirectSendInput, EmailDetail, ResumeMatch, ResumeParseResult } from '@jobbuddy/shared';
 import { createAuthService } from '@core/modules/auth/service';
 import { createProfileService } from '@core/modules/profile/service';
 import { createSettingsService } from '@core/modules/settings/service';
@@ -104,15 +108,82 @@ export function createCore(db: Db, config: CoreConfig, deps: CoreDeps = {}) {
         : { data: parseResumeWithPatterns(file.text), source: 'patterns' };
     },
     /** Sends a tiny prompt with the saved AI settings; throws AI_FAILED with a readable reason. */
-    async testAi(userId: string): Promise<{ reply: string }> {
-      const creds = await settings.getAiCredentials(userId);
+    /** Sends one prompt with the given provider and model (not yet saved), or the saved settings when none given. */
+    async testAi(
+      userId: string,
+      draft: { provider?: AiProvider; model?: string; apiKey?: string } = {},
+    ): Promise<{ reply: string }> {
+      const saved = await settings.getAiCredentials(userId);
+      let creds = saved;
+      if (draft.provider && draft.model) {
+        const apiKey = draft.apiKey ?? (saved?.provider === draft.provider ? saved.apiKey : undefined);
+        if (!apiKey) throw new AppError('SETUP_REQUIRED', 'Enter an API key for this provider first.');
+        creds = { provider: draft.provider, model: draft.model, apiKey };
+      }
       if (!creds) throw new AppError('SETUP_REQUIRED', 'Turn on AI and save a provider, model and key first.');
       const reply = await complete(http, creds, {
         system: 'You are a connection test. Answer with one short word.',
         prompt: 'Reply with: OK',
         maxTokens: 20,
+        timeoutMs: 30_000,
+        retries: 0,
       });
       return { reply: reply.slice(0, 50) };
+    },
+
+    /** Reads one resume against one job with AI and lists what the resume is missing. Nothing is saved. */
+    async resumeMatch(userId: string, jobId: string, resumeId: string): Promise<ResumeMatch> {
+      const creds = await settings.getAiCredentials(userId);
+      if (!creds) throw new AppError('SETUP_REQUIRED', 'Set up an AI provider in settings first.');
+      const job = await jobs.get(userId, jobId);
+      if (!(await resume.owns(userId, resumeId))) throw new AppError('NOT_FOUND', 'Resume not found');
+      const file = await resume.file(userId, resumeId);
+      if (!file?.text.trim())
+        throw new AppError('VALIDATION', 'This resume has no readable text. Upload it again as a text PDF.');
+      if (!job.description.trim()) throw new AppError('VALIDATION', 'This job has no description to compare against.');
+      const result = await matchResume(http, creds, file.text, {
+        title: job.title,
+        company: job.company,
+        description: job.description,
+      });
+      // only a successful answer gets here: it replaces the saved one for this job and resume
+      const checkedAt = new Date();
+      await db
+        .insert(resumeMatches)
+        .values({ userId, jobId, resumeId, result, checkedAt })
+        .onConflictDoUpdate({
+          target: [resumeMatches.userId, resumeMatches.jobId, resumeMatches.resumeId],
+          set: { result, checkedAt },
+        });
+      return { resumeId, ...result, checkedAt: checkedAt.toISOString() };
+    },
+
+    /** The saved resume matches for one job, one per resume, newest first. */
+    async resumeMatches(userId: string, jobId: string): Promise<ResumeMatch[]> {
+      const rows = await db
+        .select()
+        .from(resumeMatches)
+        .where(and(eq(resumeMatches.userId, userId), eq(resumeMatches.jobId, jobId)))
+        .orderBy(desc(resumeMatches.checkedAt));
+      return rows.map(r => ({ resumeId: r.resumeId, ...r.result, checkedAt: r.checkedAt.toISOString() }));
+    },
+
+    /** Sends one email for a job now, outside any campaign, and returns it as saved. */
+    async sendJobEmail(userId: string, jobId: string, input: DirectSendInput): Promise<EmailDetail> {
+      const { row, attach } = await outreach.directEmail(userId, jobId, input);
+      const id = await engine.sendDirect(userId, row, attach);
+      return outreach.get(userId, id);
+    },
+
+    /** Models the provider offers for this key: the typed one, else the saved one for that provider. */
+    async listAiModels(userId: string, provider: AiProvider, apiKey?: string): Promise<{ models: string[] }> {
+      let key = apiKey;
+      if (!key) {
+        const creds = await settings.getAiCredentials(userId);
+        if (creds?.provider === provider) key = creds.apiKey;
+      }
+      if (!key) return { models: [] };
+      return { models: await listModels(http, provider, key) };
     },
   };
 }

@@ -38,14 +38,17 @@ Every download is the app with its own built-in server: it works with the laptop
 - Several resumes: name them, pick a default, and choose which one each campaign attaches
 
 ### Finding jobs
-- Company job boards (Greenhouse, Lever, Ashby, Workday) plus a catalog of about 580 company career pages, read a few at a time in rotation so a refresh stays quick
+- Company job boards (Greenhouse, Lever, Ashby, Workday): about 80 built-in boards, a catalog of about 1,000 more checked boards from large companies and startups worldwide, and about 940 company career pages, read a few at a time in rotation so a refresh stays quick
+- Finds more startup boards on its own: recent Hacker News posts that link a Lever, Greenhouse or Ashby board add that company to the search
 - Remote boards and feeds: Remotive, RemoteOK, Jobicy, Himalayas, Arbeitnow, We Work Remotely, Hacker News "Who is hiring"
 - Key-based APIs: Adzuna, Jooble, FindWork (enter keys in Settings → API keys)
-- With the optional Python worker: LinkedIn, Wellfound and company career pages; on the phone, Naukri is read through a hidden in-app browser
+- With the optional Python worker: LinkedIn, Wellfound (with each job's full text from its posting page) and company career pages; on the phone, Naukri is read through a hidden in-app browser
 - Turn each source on or off; a source that needs a missing key stays off and says so
 - Polite fetching: timeouts, limited retries, and a source that rate-limits is skipped for the rest of that refresh; one failing source never fails the refresh
 - Duplicates stored once: company names ignore Inc/Ltd/Pvt/GmbH/LLC and punctuation, titles ignore case, a remote copy matches the same role in a city, and a second listing fills in missing salary, text and date
 - Refresh every 6 hours and on demand (with a spinner in the header); add a careers page, or paste a job link or job text
+- A job that came without its text reads its posting page when you open it (or tap Read the posting)
+- A salary in another currency than yours is not filtered by your salary range, and the job says so
 - Posted date and time on every job; search with a 2-second debounce; filters by bucket, status and work mode; sort by match or recency
 
 ### Matching
@@ -59,6 +62,7 @@ Every download is the app with its own built-in server: it works with the laptop
 - Company inboxes (hr@, careers@, sales@ …) are checked and shown on the job only when they are valid
 - Turn each email finder on or off in Settings → Email finders; paid lookups are not repeated for the same company within 30 days
 - Add contacts by hand or import a CSV
+- Email one person from a job in two steps: pick who, then write it from a template, with an optional AI rephrase
 
 ### Writing and sending emails
 - Templates for first emails and follow-ups with variables (`{{firstName}}`, `{{company}}`, `{{role}}`, `{{opener}}`, `{{mySkills}}` …); a line whose variable is empty is dropped
@@ -72,11 +76,12 @@ Every download is the app with its own built-in server: it works with the laptop
 
 ### Mobile app (Android and iPhone)
 - Runs the whole backend inside the phone (embedded Node.js), talking to your Supabase database, so it works with the laptop off
-- Keeps sending in the background (Android) with a foreground service and a live notification ("3 of 8 emails sent today · 4 waiting to send · 1 reply today"); asks to be excluded from battery optimisation
+- Keeps sending in the background (Android) with a foreground service and a live notification ("3 of 8 emails sent today · 4 waiting to send · 1 reply today"); shows only while emails are waiting to send, comes back a moment after it is swiped away, and has a Close button; asks to be excluded from battery optimisation
 - Runs the Python worker on the phone too (job scraping and email finding), on Android and iPhone
 - Live status while jobs refresh (which source is being read) and while looking up who to email (which finder is being checked), streamed from the server
 - Settings → System: status of the built-in server and the Python worker, with live logs you can copy
 - Animated launch screen, light and dark themes, 10 languages (English, Hindi, Punjabi, Chinese, Russian, Japanese, Spanish, French, German, Portuguese)
+- Import every API key from one JSON file in Settings → API keys
 - Tap back twice to exit from the jobs list or the login screen
 
 ### Web app

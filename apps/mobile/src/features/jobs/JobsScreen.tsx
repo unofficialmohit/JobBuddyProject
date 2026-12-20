@@ -178,8 +178,12 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
       <TextField
         label={tx('jobList.search')}
         value={search}
-        onChangeText={setSearch}
+        onChangeText={t => {
+          setSearch(t);
+          if (!t) setQ('');
+        }}
         placeholder={tx('jobList.searchPlaceholder')}
+        clearable
         returnKeyType="search"
         autoCapitalize="none"
         autoCorrect={false}

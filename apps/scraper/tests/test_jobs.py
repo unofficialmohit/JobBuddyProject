@@ -146,6 +146,36 @@ class NaukriApiTests(unittest.TestCase):
 
 
 class WellfoundTests(unittest.TestCase):
+    def test_wellfound_details_fill_description_from_the_job_page(self):
+        page = ('<script type="application/ld+json">{"@type": "JobPosting", "title": "Full Stack Engineer",'
+                ' "description": "<p>Build the <b>whole</b> app.</p>",'
+                ' "hiringOrganization": {"@type": "Organization", "name": "Gains.com", "sameAs": "https://gains.com"},'
+                ' "datePosted": "2026-12-11T17:31:02Z"}</script>')
+
+        class Fake:
+            calls = []
+
+            def get(self, url, headers=None):
+                self.calls.append(url)
+                if url.endswith("/2-b"):
+                    raise wellfound.Blocked("blocked")
+                return page
+
+        jobs = [
+            {"url": "https://wellfound.com/jobs/1-a", "description": None, "company": None, "companyDomain": None,
+             "salary": "$100k", "postedAt": None, "location": None},
+            {"url": "https://wellfound.com/jobs/2-b", "description": None, "company": None},
+            {"url": "https://wellfound.com/jobs/3-c", "description": None, "company": None},
+        ]
+        fake = Fake()
+        wellfound.add_details(fake, jobs)
+        self.assertEqual(jobs[0]["description"], "Build the whole app.")
+        self.assertEqual(jobs[0]["company"], "Gains.com")
+        self.assertEqual(jobs[0]["companyDomain"], "gains.com")
+        self.assertEqual(jobs[0]["salary"], "$100k")  # the listing's own value is kept
+        self.assertIsNone(jobs[2]["description"])  # stopped at the refusal
+        self.assertEqual(len(fake.calls), 2)
+
     def test_next_data(self):
         jobs = wellfound.parse_listing(fixture("wellfound_next.html"), NOW)
         self.assertEqual([j["externalId"] for j in jobs], ["9001", "9002"])

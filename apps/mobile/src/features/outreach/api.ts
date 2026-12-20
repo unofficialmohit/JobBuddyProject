@@ -125,6 +125,14 @@ export const useApprove = () =>
     api<{ approved: number }>('/emails/approve', { method: 'POST', body: input }),
   );
 
+/** Sends an approved (queued) email now instead of at its scheduled time. */
+export const useSendNow = () =>
+  useOutreachMutation(
+    async (id: string) =>
+      (await api<{ email: EmailDetail }>(`/emails/${id}/send-now`, { method: 'POST', timeoutMs: SLOW_TIMEOUT_MS }))
+        .email,
+  );
+
 export const useCancelEmail = () =>
   useOutreachMutation(
     async (id: string) => (await api<{ email: EmailView }>(`/emails/${id}/cancel`, { method: 'POST' })).email,

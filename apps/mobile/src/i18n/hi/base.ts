@@ -24,6 +24,7 @@ export const base = {
     retry: 'फिर कोशिश करें',
     loading: 'लोड हो रहा है…',
     hidePassword: 'पासवर्ड छिपाएँ',
+    clearText: 'टेक्स्ट साफ़ करें',
     showPassword: 'पासवर्ड दिखाएँ',
     keySaved: '{{hint}} पर खत्म होने वाली की सहेजी गई है। रखने के लिए खाली छोड़ें।',
     keyEncrypted: 'एन्क्रिप्ट करके सहेजी गई है। सहेजने के बाद यह दोबारा नहीं दिखाई जाती।',
@@ -59,6 +60,7 @@ export const base = {
     notifyTitle: 'आज {{limit}} में से {{sent}} ईमेल भेजे गए',
     notifyQueued: '{{count}} भेजने के लिए बाकी · आज {{replies}} जवाब',
     notifyIdle: 'भेजने के लिए कुछ बाकी नहीं · आज {{replies}} जवाब',
+    close: 'बंद करें',
   },
 
   nav: {
@@ -115,6 +117,10 @@ export const base = {
     provider: 'प्रदाता',
     model: 'मॉडल',
     suggested: 'सुझाया गया: {{model}}',
+    listModels: 'मॉडल दिखाएँ',
+    pickModel: 'मॉडल चुनें',
+    modelRequired: 'कोई मॉडल चुनें',
+    noModels: 'इस कुंजी के लिए कोई मॉडल नहीं मिला।',
     apiKey: 'API की',
     saved: 'AI प्रदाता सहेजा गया',
     off: 'AI बंद किया गया',

@@ -36,7 +36,7 @@ export const findersArea = {
   keyImport: {
     button: 'Importieren',
     title: 'Schlüssel aus JSON importieren',
-    help: 'Kopiere diese Vorlage, trage die vorhandenen Werte ein und füge sie wieder ein. Leere Werte werden ignoriert. Danach auf Speichern tippen.',
+    help: 'Eine Vorlage für alle Anbieter. Trage die vorhandenen Schlüssel ein und füge sie wieder ein: fehlende oder leere Schlüssel sind in Ordnung, nur unbekannte Namen werden abgelehnt. Danach auf Speichern tippen.',
     field: 'Schlüssel (JSON)',
     copy: 'Kopieren',
     copied: 'Kopiert',

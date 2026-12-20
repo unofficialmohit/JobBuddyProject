@@ -6,7 +6,6 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { cn } from 'cn';
-import { ApiError } from '@web/lib/api';
 import { EmptyState, ErrorNote } from '@web/components/common/empty-state';
 import { NativeSelect } from '@web/components/common/native-select';
 import { Workspace } from '@web/components/common/workspace';
@@ -26,24 +25,11 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@web/components/ui/tabs';
 import { useSettings } from '@web/features/account/api';
 import { useApprove, useCampaigns, useCancelEmail, useEmails } from '@web/features/outreach/api';
+import { SetupHint } from '@web/features/outreach/setup-hint';
 import { DraftEditor } from '@web/features/outreach/draft-editor';
 import { groupThreads, stepName, type Thread } from '@web/features/outreach/threads';
 import { day, plural } from '@web/lib/format';
 import { tx } from '@web/i18n';
-
-export function SetupHint({ error }: { error: unknown }) {
-  if (error instanceof ApiError && error.code === 'SETUP_REQUIRED') {
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {error.message}{' '}
-        <Link className="font-medium underline" href="/settings?section=email">
-          {tx('outreach.review.openEmailSettings')}
-        </Link>
-      </p>
-    );
-  }
-  return <ErrorNote error={error} />;
-}
 
 function ThreadPanel({ thread, onDone, canRewrite }: { thread: Thread; onDone: () => void; canRewrite: boolean }) {
   const approve = useApprove();
@@ -60,7 +46,7 @@ function ThreadPanel({ thread, onDone, canRewrite }: { thread: Thread; onDone: (
         </h2>
         <p className="text-sm text-muted-foreground">
           {tx('outreach.review.to', { who })}
-          {first.contact?.role ? `, ${first.contact.role}` : ''} · {first.campaign}
+          {first.contact?.role ? `, ${first.contact.role}` : ''} · {first.campaign ?? tx('direct.history.direct')}
         </p>
       </header>
 

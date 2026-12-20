@@ -24,6 +24,7 @@ export const base = {
     retry: 'Erneut versuchen',
     loading: 'Lädt…',
     hidePassword: 'Passwort verbergen',
+    clearText: 'Text löschen',
     showPassword: 'Passwort anzeigen',
     keySaved: 'Schlüssel gespeichert, endet auf {{hint}}. Leer lassen, um ihn zu behalten.',
     keyEncrypted: 'Verschlüsselt gespeichert. Nach dem Speichern wird er nie wieder angezeigt.',
@@ -59,6 +60,7 @@ export const base = {
     notifyTitle: 'Heute {{sent}} von {{limit}} E-Mails gesendet',
     notifyQueued: '{{count}} warten auf Versand · heute {{replies}} Antworten',
     notifyIdle: 'Nichts wartet auf Versand · heute {{replies}} Antworten',
+    close: 'Schließen',
   },
 
   nav: {
@@ -119,6 +121,10 @@ export const base = {
     provider: 'Anbieter',
     model: 'Modell',
     suggested: 'Empfohlen: {{model}}',
+    listModels: 'Modelle anzeigen',
+    pickModel: 'Modell wählen',
+    modelRequired: 'Wähle ein Modell',
+    noModels: 'Für diesen Schlüssel wurden keine Modelle gefunden.',
     apiKey: 'API-Schlüssel',
     saved: 'KI-Anbieter gespeichert',
     off: 'KI ausgeschaltet',

@@ -36,7 +36,7 @@ export const findersArea = {
   keyImport: {
     button: 'Importer',
     title: 'Importer des clés depuis JSON',
-    help: 'Copiez ce modèle, remplissez les valeurs que vous avez et collez-le. Les valeurs vides sont ignorées. Appuyez ensuite sur Enregistrer.',
+    help: 'Un seul modèle pour tous les fournisseurs. Remplissez les clés que vous avez et collez-le : les clés absentes ou vides sont acceptées, seuls les noms inconnus sont refusés. Appuyez ensuite sur Enregistrer.',
     field: 'Clés (JSON)',
     copy: 'Copier',
     copied: 'Copié',

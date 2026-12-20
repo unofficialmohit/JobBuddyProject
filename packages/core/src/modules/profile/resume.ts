@@ -2,6 +2,7 @@ import { and, asc, desc, eq, ne } from 'drizzle-orm';
 import { resumes, type Db } from '@jobbuddy/db';
 import type { ResumeCreate, ResumeUpload, ResumeView } from '@jobbuddy/shared';
 import { AppError } from '@core/errors';
+import { pdfText } from '@core/modules/profile/pdf-text';
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_RESUMES = 20;
@@ -14,6 +15,15 @@ export type ResumeFile = {
   text: string;
   publicLink: string | null;
 };
+
+/** The PDF's text, or '' when it has none or cannot be read (a scan, a broken file). */
+async function textOf(bytes: Buffer): Promise<string> {
+  try {
+    return (await pdfText(bytes)).slice(0, 50_000);
+  } catch {
+    return '';
+  }
+}
 
 /** A user's PDF resumes: one is the default, and each campaign may pick its own. */
 export function createResumeService(db: Db) {
@@ -46,7 +56,7 @@ export function createResumeService(db: Db) {
     createdAt: r.createdAt.toISOString(),
   });
 
-  function readPdf(input: ResumeUpload) {
+  async function readPdf(input: ResumeUpload) {
     const bytes = Buffer.from(input.contentBase64, 'base64');
     if (bytes.length > MAX_BYTES) throw new AppError('VALIDATION', 'The resume must be 2 MB or smaller.');
     if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') {
@@ -58,9 +68,22 @@ export function createResumeService(db: Db) {
       mimeType: 'application/pdf',
       sizeBytes: bytes.length,
       contentBase64: bytes.toString('base64'),
-      text: input.text?.trim() ?? '',
+      // the phone sends no text: read it here
+      text: input.text?.trim() || (await textOf(bytes)),
       publicLink: input.publicLink ?? null,
     };
+  }
+
+  /**
+   * A row with its text: resumes uploaded from the phone before the server read PDFs have none, so it is read now
+   * and saved, once.
+   */
+  async function withText(row: typeof resumes.$inferSelect): Promise<typeof resumes.$inferSelect> {
+    if (row.text.trim()) return row;
+    const text = await textOf(Buffer.from(row.contentBase64, 'base64'));
+    if (!text) return row;
+    await db.update(resumes).set({ text }).where(eq(resumes.id, row.id));
+    return { ...row, text };
   }
 
   const fileOf = (r: typeof resumes.$inferSelect): ResumeFile => ({
@@ -79,7 +102,7 @@ export function createResumeService(db: Db) {
         .from(resumes)
         .where(eq(resumes.userId, userId))
         .orderBy(desc(resumes.isPrimary), asc(resumes.createdAt));
-      return rows.map(toView);
+      return (await Promise.all(rows.map(withText))).map(toView);
     },
 
     /** The default resume (what the single-resume screens and the setup wizard show). */
@@ -90,7 +113,7 @@ export function createResumeService(db: Db) {
 
     /** Adds a resume. The first one becomes the default. */
     async add(userId: string, input: ResumeCreate): Promise<ResumeView> {
-      const pdf = readPdf(input);
+      const pdf = await readPdf(input);
       const name = input.name?.trim() || pdf.fileName.replace(/\.pdf$/i, '');
       const row = await db.transaction(async tx => {
         const existing = await tx.select({ id: resumes.id }).from(resumes).where(eq(resumes.userId, userId));
@@ -108,7 +131,7 @@ export function createResumeService(db: Db) {
 
     /** Replaces the default resume's file (or creates it): what the older single-resume endpoint does. */
     async save(userId: string, input: ResumeUpload): Promise<ResumeView> {
-      const pdf = readPdf(input);
+      const pdf = await readPdf(input);
       const current = await defaultRow(userId);
       if (!current) return this.add(userId, input);
       const [saved] = await db.update(resumes).set(pdf).where(owned(userId, current.id)).returning();
@@ -168,10 +191,10 @@ export function createResumeService(db: Db) {
     async file(userId: string, resumeId?: string | null): Promise<ResumeFile | null> {
       if (resumeId) {
         const [row] = await db.select().from(resumes).where(owned(userId, resumeId)).limit(1);
-        if (row) return fileOf(row);
+        if (row) return fileOf(await withText(row));
       }
       const row = await defaultRow(userId);
-      return row ? fileOf(row) : null;
+      return row ? fileOf(await withText(row)) : null;
     },
   };
 }

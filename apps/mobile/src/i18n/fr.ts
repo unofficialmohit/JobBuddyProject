@@ -7,6 +7,7 @@ import { manageArea } from '@mobile/i18n/fr/manageArea';
 import { outreachArea } from '@mobile/i18n/fr/outreachArea';
 import { placeholdersArea } from '@mobile/i18n/fr/placeholders';
 import { resumesArea } from '@mobile/i18n/fr/resumesArea';
+import { jobToolsArea } from '@mobile/i18n/fr/jobTools';
 import { systemArea } from '@mobile/i18n/fr/systemArea';
 import type { Strings } from '@mobile/i18n/types';
 
@@ -22,4 +23,5 @@ export const fr = {
   ...placeholdersArea,
   ...findersArea,
   ...resumesArea,
+  ...jobToolsArea,
 } satisfies Strings;

@@ -2,7 +2,9 @@ import type { Board } from '@core/modules/jobs/types';
 
 /**
  * Company job boards scanned for every user, on top of the boards users add themselves.
- * Picked because each one listed engineering openings in India when it was checked (December 2026).
+ * Picked because each one listed engineering openings when it was checked (December 2026): India-focused boards
+ * first, then large employers worldwide with many open roles. Every board here is read on every refresh, so this list
+ * stays short; the much longer rotating list is in board-catalog-data.ts.
  * A board that disappears just logs an error during refresh; it never fails the run.
  */
 export const SEED_BOARDS: readonly Board[] = [
@@ -28,6 +30,35 @@ export const SEED_BOARDS: readonly Board[] = [
   { type: 'greenhouse', slug: 'groww', company: 'Groww', domain: 'groww.in' },
   { type: 'greenhouse', slug: 'elastic', company: 'Elastic', domain: 'elastic.co' },
   { type: 'greenhouse', slug: 'datadog', company: 'Datadog', domain: 'datadoghq.com' },
+  { type: 'greenhouse', slug: 'spacex', company: 'SpaceX', domain: 'spacex.com' },
+  { type: 'greenhouse', slug: 'anthropic', company: 'Anthropic', domain: 'anthropic.com' },
+  { type: 'greenhouse', slug: 'coupang', company: 'Coupang', domain: 'coupang.com' },
+  { type: 'greenhouse', slug: 'lucidmotors', company: 'Lucid Motors', domain: 'lucidmotors.com' },
+  { type: 'greenhouse', slug: 'cloudflare', company: 'Cloudflare', domain: 'cloudflare.com' },
+  { type: 'greenhouse', slug: 'rocketlab', company: 'Rocket Lab', domain: 'rocketlabusa.com' },
+  { type: 'greenhouse', slug: 'purestorage', company: 'Pure Storage', domain: 'purestorage.com' },
+  { type: 'greenhouse', slug: 'braze', company: 'Braze', domain: 'braze.com' },
+  { type: 'greenhouse', slug: 'verkada', company: 'Verkada', domain: 'verkada.com' },
+  { type: 'greenhouse', slug: 'hellofresh', company: 'HelloFresh', domain: 'hellofresh.com' },
+  { type: 'greenhouse', slug: 'coreweave', company: 'CoreWeave', domain: 'coreweave.com' },
+  { type: 'greenhouse', slug: 'sumup', company: 'SumUp', domain: 'sumup.com' },
+  { type: 'greenhouse', slug: 'waymo', company: 'Waymo', domain: 'waymo.com' },
+  { type: 'greenhouse', slug: 'agoda', company: 'Agoda', domain: 'agoda.com' },
+  { type: 'greenhouse', slug: 'brex', company: 'Brex', domain: 'brex.com' },
+  { type: 'greenhouse', slug: 'roblox', company: 'Roblox', domain: 'roblox.com' },
+  { type: 'greenhouse', slug: 'celonis', company: 'Celonis', domain: 'celonis.com' },
+  { type: 'greenhouse', slug: 'flexport', company: 'Flexport', domain: 'flexport.com' },
+  { type: 'greenhouse', slug: 'affirm', company: 'Affirm', domain: 'affirm.com' },
+  { type: 'greenhouse', slug: 'robinhood', company: 'Robinhood', domain: 'robinhood.com' },
+  { type: 'greenhouse', slug: 'adyen', company: 'Adyen', domain: 'adyen.com' },
+  { type: 'greenhouse', slug: 'riotgames', company: 'Riot Games', domain: 'riotgames.com' },
+  { type: 'greenhouse', slug: 'deliveroo', company: 'Deliveroo', domain: 'deliveroo.com' },
+  { type: 'greenhouse', slug: 'wolt', company: 'Wolt', domain: 'wolt.com' },
+  { type: 'greenhouse', slug: 'reddit', company: 'Reddit', domain: 'reddit.com' },
+  { type: 'greenhouse', slug: 'fivetran', company: 'Fivetran', domain: 'fivetran.com' },
+  { type: 'greenhouse', slug: 'intercom', company: 'Intercom', domain: 'intercom.com' },
+  { type: 'greenhouse', slug: 'figma', company: 'Figma', domain: 'figma.com' },
+  { type: 'greenhouse', slug: 'scaleai', company: 'Scale AI', domain: 'scale.com' },
   // Lever
   { type: 'lever', slug: 'hevodata', company: 'Hevo Data', domain: 'hevodata.com' },
   { type: 'lever', slug: 'paytm', company: 'Paytm', domain: 'paytm.com' },
@@ -36,6 +67,11 @@ export const SEED_BOARDS: readonly Board[] = [
   { type: 'lever', slug: 'netomi', company: 'Netomi', domain: 'netomi.com' },
   { type: 'lever', slug: 'cred', company: 'CRED', domain: 'cred.club' },
   { type: 'lever', slug: 'pocketfm', company: 'Pocket FM', domain: 'pocketfm.com' },
+  { type: 'lever', slug: 'veeva', company: 'Veeva', domain: 'veeva.com' },
+  { type: 'lever', slug: 'lyrahealth', company: 'Lyra Health', domain: 'lyrahealth.com' },
+  { type: 'lever', slug: 'palantir', company: 'Palantir', domain: 'palantir.com' },
+  { type: 'lever', slug: 'zoox', company: 'Zoox', domain: 'zoox.com' },
+  { type: 'lever', slug: 'mobileye', company: 'Mobileye', domain: 'mobileye.com' },
   // Ashby
   { type: 'ashby', slug: 'sarvam', company: 'Sarvam AI', domain: 'sarvam.ai' },
   { type: 'ashby', slug: 'plane', company: 'Plane', domain: 'plane.so' },
@@ -43,6 +79,12 @@ export const SEED_BOARDS: readonly Board[] = [
   { type: 'ashby', slug: 'atlan', company: 'Atlan', domain: 'atlan.com' },
   { type: 'ashby', slug: 'openai', company: 'OpenAI', domain: 'openai.com' },
   { type: 'ashby', slug: 'zapier', company: 'Zapier', domain: 'zapier.com' },
+  { type: 'ashby', slug: 'airwallex', company: 'Airwallex', domain: 'airwallex.com' },
+  { type: 'ashby', slug: 'snowflake', company: 'Snowflake', domain: 'snowflake.com' },
+  { type: 'ashby', slug: 'clickhouse', company: 'ClickHouse', domain: 'clickhouse.com' },
+  { type: 'ashby', slug: 'ramp', company: 'Ramp', domain: 'ramp.com' },
+  { type: 'ashby', slug: 'notion', company: 'Notion', domain: 'notion.so' },
+  { type: 'ashby', slug: 'cognition', company: 'Cognition', domain: 'cognition.ai' },
   // Workday (tenant/wdN/site)
   { type: 'workday', slug: 'adobe/wd5/external_experienced', company: 'Adobe', domain: 'adobe.com' },
   { type: 'workday', slug: 'mastercard/wd1/CorporateCareers', company: 'Mastercard', domain: 'mastercard.com' },

@@ -16,6 +16,8 @@ import { LoginScreen, SignupScreen } from '@mobile/features/auth/AuthScreen';
 import { TodayScreen } from '@mobile/features/dashboard/TodayScreen';
 import { ContactsScreen } from '@mobile/features/contacts/ContactsScreen';
 import { AddToCampaignScreen } from '@mobile/features/jobs/AddToCampaignScreen';
+import { SendEmailComposeScreen } from '@mobile/features/jobs/SendEmailComposeScreen';
+import { SendEmailScreen } from '@mobile/features/jobs/SendEmailScreen';
 import { DraftScreen } from '@mobile/features/jobs/DraftScreen';
 import { ImportJobScreen } from '@mobile/features/jobs/ImportJobScreen';
 import { JobDetailScreen } from '@mobile/features/jobs/JobDetailScreen';
@@ -114,6 +116,8 @@ function SignedIn() {
       />
       <AppStack.Screen name="Draft" component={DraftScreen} />
       <AppStack.Screen name="AddToCampaign" component={AddToCampaignScreen} />
+      <AppStack.Screen name="SendEmail" component={SendEmailScreen} />
+      <AppStack.Screen name="SendEmailCompose" component={SendEmailComposeScreen} />
       <AppStack.Screen name="EmailEdit" component={EmailEditScreen} />
       <AppStack.Screen name="Thread" component={ThreadScreen} />
       <AppStack.Screen name="Campaigns" component={CampaignsScreen} />

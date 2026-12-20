@@ -24,6 +24,7 @@ export const base = {
     retry: 'Tentar novamente',
     loading: 'Carregando…',
     hidePassword: 'Ocultar senha',
+    clearText: 'Limpar texto',
     showPassword: 'Mostrar senha',
     keySaved: 'Chave salva terminando em {{hint}}. Deixe vazio para mantê-la.',
     keyEncrypted: 'Armazenada criptografada. Nunca é exibida de novo após salvar.',
@@ -59,6 +60,7 @@ export const base = {
     notifyTitle: '{{sent}} de {{limit}} e-mails enviados hoje',
     notifyQueued: '{{count}} aguardando envio · {{replies}} respostas hoje',
     notifyIdle: 'Nada aguardando envio · {{replies}} respostas hoje',
+    close: 'Fechar',
   },
 
   nav: {
@@ -116,6 +118,10 @@ export const base = {
     provider: 'Provedor',
     model: 'Modelo',
     suggested: 'Sugerido: {{model}}',
+    listModels: 'Listar modelos',
+    pickModel: 'Escolha um modelo',
+    modelRequired: 'Selecione um modelo',
+    noModels: 'Nenhum modelo encontrado para esta chave.',
     apiKey: 'Chave de API',
     saved: 'Provedor de IA salvo',
     off: 'IA desativada',

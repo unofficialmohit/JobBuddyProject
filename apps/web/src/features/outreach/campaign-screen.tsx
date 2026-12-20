@@ -23,7 +23,7 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import { useApprove, useCampaigns, useEmails, useSaveCampaign, useSummary } from '@web/features/outreach/api';
 import { CampaignForm } from '@web/features/outreach/campaign-form';
 import { Rate } from '@web/features/outreach/campaigns-screen';
-import { SetupHint } from '@web/features/outreach/review-screen';
+import { SetupHint } from '@web/features/outreach/setup-hint';
 import { groupThreads, threadStatus } from '@web/features/outreach/threads';
 import { num, plural } from '@web/lib/format';
 import { tx } from '@web/i18n';

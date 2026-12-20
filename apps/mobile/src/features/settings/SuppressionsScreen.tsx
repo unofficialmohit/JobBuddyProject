@@ -11,6 +11,7 @@ import { zodErrors } from '@mobile/lib/form';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing, useTheme } from '@mobile/theme';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
+import { ContactSheet } from '@mobile/features/contacts/ContactSheet';
 
 /** Addresses that never get an email, whatever campaign or draft asks for them. */
 export function SuppressionsScreen({ navigation }: AppScreen<'Suppressions'>) {
@@ -20,6 +21,7 @@ export function SuppressionsScreen({ navigation }: AppScreen<'Suppressions'>) {
   const suppress = useSuppress();
   const [email, setEmail] = useState('');
   const [problem, setProblem] = useState<string | undefined>();
+  const [adding, setAdding] = useState(false);
 
   const add = () => {
     if (!email.trim()) return;
@@ -32,6 +34,7 @@ export function SuppressionsScreen({ navigation }: AppScreen<'Suppressions'>) {
         onSuccess: () => {
           toast.success(tx('suppressions.added', { email: email.trim() }));
           setEmail('');
+          setAdding(false);
         },
       },
     );
@@ -41,20 +44,7 @@ export function SuppressionsScreen({ navigation }: AppScreen<'Suppressions'>) {
     <View>
       <BackBar title={tx('suppressions.title')} subtitle={tx('suppressions.subtitle')} onBack={navigation.goBack} />
       <View style={styles.add}>
-        <TextField
-          label={tx('suppressions.addLabel')}
-          value={email}
-          onChangeText={setEmail}
-          error={problem}
-          placeholder={tx('suppressions.placeholder')}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="done"
-          onSubmitEditing={add}
-        />
-        <Button label={tx('suppressions.add')} onPress={add} busy={suppress.isPending} disabled={!email.trim()} />
-        <ErrorNote error={suppress.error} />
+        <Button label={tx('suppressions.add')} onPress={() => setAdding(true)} />
       </View>
     </View>
   );
@@ -111,6 +101,24 @@ export function SuppressionsScreen({ navigation }: AppScreen<'Suppressions'>) {
           </Row>
         )}
       />
+      <ContactSheet visible={adding} title={tx('suppressions.addLabel')} onClose={() => setAdding(false)}>
+        <View style={styles.gap}>
+          <TextField
+            label={tx('suppressions.addLabel')}
+            value={email}
+            onChangeText={setEmail}
+            error={problem}
+            placeholder={tx('suppressions.placeholder')}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="done"
+            onSubmitEditing={add}
+          />
+          <Button label={tx('suppressions.add')} onPress={add} busy={suppress.isPending} disabled={!email.trim()} />
+          <ErrorNote error={suppress.error} />
+        </View>
+      </ContactSheet>
     </Screen>
   );
 }

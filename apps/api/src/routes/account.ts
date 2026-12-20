@@ -3,6 +3,8 @@ import { rateLimit } from 'express-rate-limit';
 import { AppError, type Core } from '@jobbuddy/core';
 import {
   aiSettingsSchema,
+  aiModelsQuerySchema,
+  aiTestSchema,
   changePasswordSchema,
   profileSchema,
   type Profile,
@@ -88,8 +90,13 @@ export function accountRoutes(
     res.json({ settings: await core.settings.get(userIdOf(req)) });
   });
 
+  r.post('/settings/ai/models', async (req, res) => {
+    const { provider, apiKey } = bodyOf(req, aiModelsQuerySchema);
+    res.json(await core.listAiModels(userIdOf(req), provider, apiKey));
+  });
+
   r.post('/settings/ai/test', async (req, res) => {
-    res.json({ ok: true, ...(await core.testAi(userIdOf(req))) });
+    res.json({ ok: true, ...(await core.testAi(userIdOf(req), bodyOf(req, aiTestSchema))) });
   });
 
   r.put('/settings/smtp', async (req, res) => {

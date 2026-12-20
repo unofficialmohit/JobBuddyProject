@@ -19,6 +19,7 @@ import {
   type EmailEventType,
   type EmailStatus,
   type JobSource,
+  type ResumeMatch,
   type MatchBucket,
   type MatchReason,
   type MatchStatus,
@@ -293,6 +294,27 @@ export const jobMatches = pgTable(
   ],
 ).enableRLS();
 
+/** The last successful AI resume match per job and resume: what the resume is missing for that posting. */
+export const resumeMatches = pgTable(
+  'resume_matches',
+  {
+    userId: userRef(),
+    jobId: uuid()
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    resumeId: uuid()
+      .notNull()
+      .references(() => resumes.id, { onDelete: 'cascade' }),
+    result: jsonb().$type<Omit<ResumeMatch, 'resumeId' | 'checkedAt'>>().notNull(),
+    checkedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    primaryKey({ columns: [t.userId, t.jobId, t.resumeId] }),
+    index().on(t.jobId), // FK indexes
+    index().on(t.resumeId),
+  ],
+).enableRLS();
+
 /** Background jobs take a lock row so only one runner (laptop, server or phone) does the work. */
 export const schedulerLocks = pgTable('scheduler_locks', {
   name: text().primaryKey(),
@@ -425,9 +447,8 @@ export const outboundEmails = pgTable(
   {
     id: id7(),
     userId: userRef(),
-    campaignId: uuid()
-      .notNull()
-      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    /** null for an email sent straight from a job, outside any campaign */
+    campaignId: uuid().references(() => campaigns.id, { onDelete: 'cascade' }),
     threadId: uuid().notNull(),
     step: integer().notNull().default(0),
     contactId: uuid().references(() => contacts.id, { onDelete: 'set null' }),
@@ -447,15 +468,15 @@ export const outboundEmails = pgTable(
     messageId: text(),
     error: text(),
     attempts: integer().notNull().default(0),
+    /** the resume file attached when it was sent (copied, so it survives the resume being deleted) */
+    attachmentName: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   t => [
     uniqueIndex().on(t.threadId, t.step),
-    // never two live first emails to one address (a failed or cancelled one may be drafted again)
-    uniqueIndex('outbound_emails_one_thread_per_address')
-      .on(t.userId, t.toEmail)
-      .where(sql`${t.step} = 0 and ${t.status} not in ('cancelled', 'failed')`),
+    // an address may be emailed again (the app warns first); this index finds earlier emails to it
+    index('outbound_emails_to').on(t.userId, t.toEmail),
     // the sender's pick: only queued rows are indexed
     index('outbound_emails_due')
       .on(t.scheduledAt)

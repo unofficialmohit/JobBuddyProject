@@ -24,6 +24,7 @@ export const base = {
     retry: '再試行',
     loading: '読み込み中…',
     hidePassword: 'パスワードを非表示',
+    clearText: 'テキストを消去',
     showPassword: 'パスワードを表示',
     keySaved: '末尾が{{hint}}のキーを保存済みです。変更しない場合は空欄のままにしてください。',
     keyEncrypted: '暗号化して保存されます。保存後は再表示されません。',
@@ -59,6 +60,7 @@ export const base = {
     notifyTitle: '本日 {{limit}} 件中 {{sent}} 件送信済み',
     notifyQueued: '送信待ち {{count}} 件 · 本日の返信 {{replies}} 件',
     notifyIdle: '送信待ちはありません · 本日の返信 {{replies}} 件',
+    close: '閉じる',
   },
 
   nav: {
@@ -119,6 +121,10 @@ export const base = {
     provider: 'プロバイダー',
     model: 'モデル',
     suggested: '推奨：{{model}}',
+    listModels: 'モデルを表示',
+    pickModel: 'モデルを選択',
+    modelRequired: 'モデルを選んでください',
+    noModels: 'このキーで使えるモデルが見つかりません。',
     apiKey: 'APIキー',
     saved: 'AIプロバイダーを保存しました',
     off: 'AIをオフにしました',

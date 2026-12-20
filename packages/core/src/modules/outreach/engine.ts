@@ -11,7 +11,9 @@ import {
 import { createOutreachRepository } from '@core/modules/outreach/repository';
 import { dailyCap, followUpAt, gapAfter } from '@core/modules/outreach/schedule';
 import { indexSent, isBounce, isOptOut, isRelevant, matchBounce, matchReply } from '@core/modules/outreach/tracking';
-import type { ResumeService } from '@core/modules/profile/resume';
+import type { ResumeFile, ResumeService } from '@core/modules/profile/resume';
+import { AppError } from '@core/errors';
+import { uuidv7 } from '@jobbuddy/db';
 import type { createSettingsService } from '@core/modules/settings/service';
 
 type Deps = {
@@ -59,8 +61,28 @@ export function createOutreachEngine(db: Db, deps: Deps) {
 
     const email = await repo.nextDue(userId, at);
     if (!email) return 'idle';
+    if (!(await deps.settings.getSmtpCredentials(userId))) return 'idle';
+    return deliver(userId, email, at);
+  }
+
+  type Email = NonNullable<Awaited<ReturnType<typeof repo.email>>>;
+
+  /**
+   * Sends one queued email now: the thread and do-not-email checks, then SMTP, retries, bounces and the next
+   * follow-up. `attach` overrides the campaign's resume (direct emails pick their own; null attaches none).
+   */
+  async function deliver(
+    userId: string,
+    email: Email,
+    at: Date,
+    opts: { attach?: ResumeFile | null; claimed?: boolean } = {},
+  ): Promise<SendOutcome> {
+    const rules = await deps.settings.sendingRules(userId);
     const creds = await deps.settings.getSmtpCredentials(userId);
-    if (!creds) return 'idle';
+    if (!creds) {
+      if (opts.claimed) await repo.setStatus(email.id, { status: 'failed', error: 'Email sending is not set up' });
+      return 'idle';
+    }
 
     const stop = async (reason: string) => {
       const ids = await repo.cancelThread(userId, email.threadId, email.step, reason);
@@ -76,12 +98,15 @@ export function createOutreachEngine(db: Db, deps: Deps) {
     if (earlier.some(s => s.status !== 'sent' || !s.messageId))
       return stop('An earlier email of the thread was not sent');
 
-    if (!(await repo.claim(email.id))) return 'skipped';
-    const attempts = email.attempts + 1;
+    if (!opts.claimed && !(await repo.claim(email.id))) return 'skipped';
+    const attempts = opts.claimed ? 1 : email.attempts + 1;
 
-    const campaign = await repo.campaign(userId, email.campaignId);
-    const resume =
-      email.step === 0 && campaign?.attachResume ? await deps.resume.file(userId, campaign.resumeId) : null;
+    let resume: ResumeFile | null = null;
+    if (opts.attach !== undefined) resume = opts.attach;
+    else if (email.step === 0 && email.campaignId) {
+      const campaign = await repo.campaign(userId, email.campaignId);
+      if (campaign?.attachResume) resume = await deps.resume.file(userId, campaign.resumeId);
+    }
     const references = earlier.map(s => s.messageId!);
     const messageId = messageIdFor(email.id, creds.user);
     const mail: OutgoingMail = {
@@ -101,7 +126,8 @@ export function createOutreachEngine(db: Db, deps: Deps) {
     } catch (err) {
       const kind = classifySendError(err);
       const error = errorText(err);
-      if (kind === 'retry' && attempts < MAX_ATTEMPTS) {
+      // a direct send reports its failure to the user at once instead of retrying later
+      if (kind === 'retry' && attempts < MAX_ATTEMPTS && email.campaignId) {
         const retryAt = new Date(at.getTime() + RETRY_BASE_MS * 2 ** (attempts - 1));
         await repo.setStatus(email.id, { status: 'queued', scheduledAt: retryAt, error });
         await repo.addEvent(userId, email.id, 'retry', { error, retryAt: retryAt.toISOString(), attempts });
@@ -111,15 +137,22 @@ export function createOutreachEngine(db: Db, deps: Deps) {
       const status = kind === 'bounced' ? 'bounced' : 'failed';
       await repo.setStatus(email.id, { status, error, scheduledAt: null });
       await repo.addEvent(userId, email.id, status, { error });
-      if (kind === 'bounced') await repo.suppress(userId, email.toEmail, 'bounced');
       const ids = await repo.cancelThread(userId, email.threadId, email.step + 1, `The email before it ${status}`);
       await repo.addEvents(userId, ids, 'cancelled', { reason: status });
+      if (kind === 'bounced') await suppressBounced(userId, email.toEmail);
       log(`send to ${email.toEmail} ${status}: ${error}`);
       return status;
     }
 
-    await repo.setStatus(email.id, { status: 'sent', sentAt: at, messageId, error: null });
+    await repo.setStatus(email.id, {
+      status: 'sent',
+      sentAt: at,
+      messageId,
+      error: null,
+      attachmentName: resume?.fileName ?? null,
+    });
     await repo.addEvent(userId, email.id, 'sent', { messageId, attachment: !!resume });
+    if (!email.campaignId) return 'sent';
     const next = followUpAt(at, email.step + 1, rules);
     if (next) await repo.scheduleStep(email.threadId, email.step + 1, next);
     else {
@@ -127,6 +160,23 @@ export function createOutreachEngine(db: Db, deps: Deps) {
       await repo.addEvents(userId, ids, 'cancelled', { reason: 'no follow-up gap' });
     }
     return 'sent';
+  }
+
+  /** A bounced address goes on the do-not-email list, and its other unsent emails (other campaigns) are cancelled. */
+  async function suppressBounced(userId: string, address: string): Promise<void> {
+    await repo.suppress(userId, address, 'bounced');
+    const ids = await repo.cancelTo(userId, address, 'The address bounced');
+    await repo.addEvents(userId, ids, 'cancelled', { reason: 'bounced' });
+  }
+
+  /** What a send-now call tells the user. */
+  async function outcomeError(userId: string, emailId: string, outcome: SendOutcome): Promise<void> {
+    if (outcome === 'sent') return;
+    const row = await repo.email(userId, emailId);
+    if (outcome === 'idle') throw new AppError('SETUP_REQUIRED', 'Set up email sending (SMTP) first.');
+    if (outcome === 'skipped')
+      throw new AppError('VALIDATION', row?.error ?? 'The email was not sent: its thread was stopped.');
+    throw new AppError('SMTP_FAILED', row?.error ? `The email was not sent: ${row.error}` : 'The email was not sent.');
   }
 
   /** Reads new inbox mail: replies stop the thread's follow-ups, bounces and "no" replies suppress the address. */
@@ -153,9 +203,9 @@ export function createOutreachEngine(db: Db, deps: Deps) {
         const ids = await repo.closeThread(bounced.threadId, 'bounced');
         if (!ids.length) continue;
         await repo.addEvents(userId, ids, 'bounced', { from: msg.from, subject: msg.subject });
-        await repo.suppress(userId, bounced.toEmail, 'bounced');
         const cancelled = await repo.cancelThread(userId, bounced.threadId, 0, 'The email bounced');
         await repo.addEvents(userId, cancelled, 'cancelled', { reason: 'bounced' });
+        await suppressBounced(userId, bounced.toEmail);
         counts.bounces++;
         continue;
       }
@@ -184,6 +234,41 @@ export function createOutreachEngine(db: Db, deps: Deps) {
   return {
     sendNext,
     checkInbox,
+
+    /**
+     * Sends a queued campaign email now instead of at its scheduled time. The sending window, daily limit and gap
+     * are skipped: the user asked for it.
+     */
+    async sendNow(userId: string, emailId: string): Promise<void> {
+      const email = await repo.email(userId, emailId);
+      if (!email) throw new AppError('NOT_FOUND', 'Email not found');
+      if (email.status !== 'queued')
+        throw new AppError('VALIDATION', 'Only an approved email waiting to go out can be sent now.');
+      await outcomeError(userId, email.id, await deliver(userId, email, now()));
+    },
+
+    /** Sends one email for a job right away, outside any campaign. Returns the new email's id. */
+    async sendDirect(
+      userId: string,
+      row: {
+        companyId: string;
+        jobId: string;
+        contactId: string | null;
+        toEmail: string;
+        subject: string;
+        body: string;
+      },
+      attach: ResumeFile | null,
+    ): Promise<string> {
+      if (!(await deps.settings.getSmtpCredentials(userId)))
+        throw new AppError('SETUP_REQUIRED', 'Set up email sending (SMTP) first.');
+      if ((await repo.suppressed(userId, [row.toEmail])).size)
+        throw new AppError('VALIDATION', 'This address bounced or asked not to be emailed.');
+      const id = uuidv7();
+      const email = await repo.insertSending({ ...row, id, userId, threadId: id, step: 0, campaignId: null });
+      await outcomeError(userId, id, await deliver(userId, email, now(), { attach, claimed: true }));
+      return id;
+    },
 
     /** One pass of the sender: clears dead sends, then sends at most one email per user. */
     async sendTick(): Promise<void> {

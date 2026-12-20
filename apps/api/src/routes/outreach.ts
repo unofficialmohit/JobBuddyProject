@@ -2,6 +2,10 @@ import { Router } from 'express';
 import type { Core } from '@jobbuddy/core';
 import {
   approveSchema,
+  composeRequestSchema,
+  rephraseSchema,
+  directSendSchema,
+  resumeMatchSchema,
   campaignInputSchema,
   campaignUpdateSchema,
   draftRequestSchema,
@@ -113,8 +117,48 @@ export function outreachRoutes(core: Core) {
     res.json({ result: await core.outreach.draft(userIdOf(req), id, bodyOf(req, draftRequestSchema)) });
   });
 
+  r.get('/jobs/:id/campaigns', async (req, res) => {
+    res.json({ campaigns: await core.outreach.jobCampaigns(userIdOf(req), idParam(req, 'Job')) });
+  });
+
+  /** older apps: the first campaign the job joined */
   r.get('/jobs/:id/campaign', async (req, res) => {
-    res.json({ campaign: await core.outreach.jobCampaign(userIdOf(req), idParam(req, 'Job')) });
+    res.json({ campaign: (await core.outreach.jobCampaigns(userIdOf(req), idParam(req, 'Job')))[0] ?? null });
+  });
+
+  /* ---------- one job: history, direct email, resume match ---------- */
+
+  r.get('/jobs/:id/emails', async (req, res) => {
+    res.json({ emails: await core.outreach.jobEmails(userIdOf(req), idParam(req, 'Job')) });
+  });
+
+  r.get('/jobs/:id/emailed', async (req, res) => {
+    res.json({ emailed: await core.outreach.emailedForJob(userIdOf(req), idParam(req, 'Job')) });
+  });
+
+  r.post('/jobs/:id/compose', async (req, res) => {
+    const id = idParam(req, 'Job');
+    res.json({ email: await core.outreach.compose(userIdOf(req), id, bodyOf(req, composeRequestSchema)) });
+  });
+
+  r.post('/jobs/:id/rephrase', async (req, res) => {
+    const id = idParam(req, 'Job');
+    res.json({ email: await core.outreach.rephrase(userIdOf(req), id, bodyOf(req, rephraseSchema)) });
+  });
+
+  r.post('/jobs/:id/send', async (req, res) => {
+    const id = idParam(req, 'Job');
+    res.json({ email: await core.sendJobEmail(userIdOf(req), id, bodyOf(req, directSendSchema)) });
+  });
+
+  r.get('/jobs/:id/resume-matches', async (req, res) => {
+    res.json({ matches: await core.resumeMatches(userIdOf(req), idParam(req, 'Job')) });
+  });
+
+  r.post('/jobs/:id/resume-match', async (req, res) => {
+    const id = idParam(req, 'Job');
+    const { resumeId } = bodyOf(req, resumeMatchSchema);
+    res.json({ match: await core.resumeMatch(userIdOf(req), id, resumeId) });
   });
 
   /* ---------- emails ---------- */
@@ -138,6 +182,12 @@ export function outreachRoutes(core: Core) {
 
   r.post('/emails/:id/rewrite', async (req, res) => {
     res.json({ email: await core.outreach.rewrite(userIdOf(req), idParam(req, 'Email')) });
+  });
+
+  r.post('/emails/:id/send-now', async (req, res) => {
+    const id = idParam(req, 'Email');
+    await core.engine.sendNow(userIdOf(req), id);
+    res.json({ email: await core.outreach.get(userIdOf(req), id) });
   });
 
   r.post('/emails/:id/cancel', async (req, res) => {

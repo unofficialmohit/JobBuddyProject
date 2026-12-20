@@ -28,17 +28,21 @@ export class HttpError extends Error {
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-/** Per-call options: `timeoutMs` overrides the client's timeout for slow APIs. */
-type Init = RequestInit & { timeoutMs?: number };
+/** Per-call options: `timeoutMs` and `retries` override the client's settings. */
+type Init = RequestInit & { timeoutMs?: number; retries?: number };
 
 export function createHttp(opts: HttpOptions = {}) {
   const doFetch = opts.fetch ?? ((url, init) => fetch(url, init));
   const timeoutMs = opts.timeoutMs ?? 20_000;
-  const retries = opts.retries ?? 2;
+  const defaultRetries = opts.retries ?? 2;
   const maxBytes = opts.maxBytes ?? 15 * 1024 * 1024;
   const userAgent = opts.userAgent ?? 'JobBuddy/0.1 (personal job search assistant)';
 
-  async function request(url: string, { timeoutMs: callTimeout, ...init }: Init = {}): Promise<string> {
+  async function request(
+    url: string,
+    { timeoutMs: callTimeout, retries: callRetries, ...init }: Init = {},
+  ): Promise<string> {
+    const retries = callRetries ?? defaultRetries;
     let lastError: unknown;
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {

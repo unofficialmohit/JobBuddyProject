@@ -18,7 +18,7 @@ import { Input } from '@web/components/ui/input';
 import { useAddContact } from '@web/features/contacts/api';
 import { useJobContacts } from '@web/features/jobs/api';
 import { confidenceLabel } from '@web/features/jobs/job-contacts';
-import { useCampaigns, useDraft } from '@web/features/outreach/api';
+import { useCampaigns, useDraft, useJobCampaigns } from '@web/features/outreach/api';
 import { CampaignForm } from '@web/features/outreach/campaign-form';
 import { tx } from '@web/i18n';
 
@@ -71,6 +71,7 @@ export function AddToCampaignDialog({
 }) {
   const { data: campaigns, isPending } = useCampaigns();
   const { data: contacts } = useJobContacts(jobId);
+  const { data: joined } = useJobCampaigns(jobId);
   const draft = useDraft();
   const addContact = useAddContact();
   const [step, setStep] = useState<Step>('campaign');
@@ -80,7 +81,8 @@ export function AddToCampaignDialog({
   const [name, setName] = useState('');
   const [typedError, setTypedError] = useState('');
 
-  const active = campaigns?.filter(c => c.status === 'active') ?? [];
+  const inIds = new Set(joined?.map(j => j.campaignId));
+  const active = campaigns?.filter(c => c.status === 'active' && !inIds.has(c.id)) ?? [];
   const campaign = active.find(c => c.id === (campaignId || active[0]?.id));
   const found = contacts ?? [];
   const chosenContact = contactId || found[0]?.id || NEW_EMAIL;
@@ -129,6 +131,8 @@ export function AddToCampaignDialog({
         onSuccess: r => {
           if (!r.created.length) return;
           toast.success(tx('outreach.addToCampaign.toast', { name: campaign.name }));
+          const note = r.warnings.map(w => w.reason).join(' ');
+          if (note) toast.warning(note);
           close(false);
         },
       },
@@ -168,6 +172,8 @@ export function AddToCampaignDialog({
                 </Choice>
               ))}
             </fieldset>
+          ) : campaigns?.some(c => c.status === 'active') ? (
+            <p className="text-sm">{tx('direct.campaigns.inAll')}</p>
           ) : (
             <div className="flex flex-col gap-4">
               <p className="text-sm">{tx('outreach.addToCampaign.createFirst')}</p>

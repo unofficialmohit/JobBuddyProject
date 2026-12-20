@@ -81,14 +81,15 @@ const emailView = {
   sentAt: outboundEmails.sentAt,
   error: outboundEmails.error,
   attempts: outboundEmails.attempts,
+  attachmentName: outboundEmails.attachmentName,
   createdAt: outboundEmails.createdAt,
 };
 
 type EmailViewRow = {
   id: string;
   threadId: string;
-  campaignId: string;
-  campaign: string;
+  campaignId: string | null;
+  campaign: string | null;
   step: number;
   to: string;
   contactId: string | null;
@@ -105,6 +106,7 @@ type EmailViewRow = {
   sentAt: Date | null;
   error: string | null;
   attempts: number;
+  attachmentName: string | null;
   createdAt: Date;
 };
 
@@ -126,6 +128,7 @@ const toEmailView = (r: EmailViewRow): EmailView => ({
   sentAt: iso(r.sentAt),
   error: r.error,
   attempts: r.attempts,
+  attachmentName: r.attachmentName,
   createdAt: r.createdAt.toISOString(),
 });
 
@@ -135,7 +138,8 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
     db
       .select(emailView)
       .from(outboundEmails)
-      .innerJoin(campaigns, eq(campaigns.id, outboundEmails.campaignId))
+      // direct emails have no campaign
+      .leftJoin(campaigns, eq(campaigns.id, outboundEmails.campaignId))
       .innerJoin(companies, eq(companies.id, outboundEmails.companyId))
       .leftJoin(contacts, eq(contacts.id, outboundEmails.contactId))
       .leftJoin(jobs, eq(jobs.id, outboundEmails.jobId));
@@ -310,11 +314,16 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
       return new Set(rows.map(r => r.email));
     },
 
-    /** Addresses that already have a live first email (any status but cancelled / failed). */
-    async addressesInUse(userId: string, emails: string[]): Promise<Set<string>> {
-      if (!emails.length) return new Set();
+    /** When each address was last emailed (a live first email), for the "emailed before" warning. */
+    async lastEmailedTo(userId: string, emails: string[]): Promise<Map<string, Date>> {
+      if (!emails.length) return new Map();
       const rows = await db
-        .select({ email: outboundEmails.toEmail })
+        .select({
+          email: outboundEmails.toEmail,
+          at: sql<Date>`max(coalesce(${outboundEmails.sentAt}, ${outboundEmails.createdAt}))`.mapWith(
+            (v: string | Date) => new Date(v),
+          ),
+        })
         .from(outboundEmails)
         .where(
           and(
@@ -323,8 +332,38 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
             inArray(outboundEmails.toEmail, emails),
             notInArray(outboundEmails.status, DEAD),
           ),
-        );
-      return new Set(rows.map(r => r.email));
+        )
+        .groupBy(outboundEmails.toEmail);
+      return new Map(rows.map(r => [r.email, r.at]));
+    },
+
+    /** Every address at a company that got a live first email, with when it last did, newest first. */
+    async emailedAtCompany(userId: string, companyId: string): Promise<{ email: string; at: Date }[]> {
+      const at = sql<Date>`max(coalesce(${outboundEmails.sentAt}, ${outboundEmails.createdAt}))`.mapWith(
+        (v: string | Date) => new Date(v),
+      );
+      const rows = await db
+        .select({ email: outboundEmails.toEmail, at })
+        .from(outboundEmails)
+        .where(
+          and(
+            eq(outboundEmails.userId, userId),
+            eq(outboundEmails.companyId, companyId),
+            eq(outboundEmails.step, 0),
+            notInArray(outboundEmails.status, DEAD),
+          ),
+        )
+        .groupBy(outboundEmails.toEmail)
+        .orderBy(desc(at));
+      return rows;
+    },
+
+    /** Every email about one job, newest first: campaign and direct, follow-ups included. */
+    async jobEmails(userId: string, jobId: string): Promise<EmailView[]> {
+      const rows = await selectEmails()
+        .where(and(eq(outboundEmails.userId, userId), eq(outboundEmails.jobId, jobId)))
+        .orderBy(desc(outboundEmails.createdAt), asc(outboundEmails.step));
+      return rows.map(toEmailView);
     },
 
     /** Companies with a live first email made since `since`. */
@@ -345,10 +384,7 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
       return new Set(rows.map(r => r.companyId));
     },
 
-    /**
-     * Saves a thread (first email + follow-up drafts) in one transaction. Returns false when another live email
-     * to the same address got there first (the partial unique index).
-     */
+    /** Saves a thread (first email + follow-up drafts) in one transaction. Returns false on a duplicate. */
     async insertThread(rows: NewEmail[]): Promise<boolean> {
       try {
         await db.transaction(async tx => {
@@ -548,8 +584,8 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
       return row?.sentAt ?? null;
     },
 
-    /** The campaign each job is in: its live first email (not cancelled or failed). */
-    async jobCampaigns(userId: string, jobIds: string[]): Promise<Map<string, JobCampaign>> {
+    /** The campaigns each job is in, oldest first: its live first emails (not cancelled or failed). */
+    async jobCampaigns(userId: string, jobIds: string[]): Promise<Map<string, JobCampaign[]>> {
       if (!jobIds.length) return new Map();
       const rows = await db
         .select({
@@ -569,8 +605,11 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
             inArray(outboundEmails.jobId, jobIds),
             notInArray(outboundEmails.status, DEAD),
           ),
-        );
-      return new Map(rows.flatMap(({ jobId, ...r }) => (jobId ? [[jobId, r] as const] : [])));
+        )
+        .orderBy(asc(outboundEmails.createdAt));
+      const out = new Map<string, JobCampaign[]>();
+      for (const { jobId, ...r } of rows) if (jobId) out.set(jobId, [...(out.get(jobId) ?? []), r]);
+      return out;
     },
 
     async lastSent(userId: string): Promise<{ id: string; sentAt: Date } | null> {
@@ -593,6 +632,15 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
     },
 
     /** Takes a queued email for sending; false when another runner took it first. */
+    /** Saves one email that goes out right away (already "sending"); returns its row. */
+    async insertSending(row: NewEmail): Promise<EmailRow> {
+      const [saved] = await db
+        .insert(outboundEmails)
+        .values({ ...row, status: 'sending', attempts: 1 })
+        .returning();
+      return saved!;
+    },
+
     async claim(id: string): Promise<boolean> {
       const rows = await db
         .update(outboundEmails)
@@ -604,7 +652,7 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
 
     async setStatus(
       id: string,
-      values: Partial<Pick<EmailRow, 'status' | 'sentAt' | 'messageId' | 'error' | 'scheduledAt'>>,
+      values: Partial<Pick<EmailRow, 'status' | 'sentAt' | 'messageId' | 'error' | 'scheduledAt' | 'attachmentName'>>,
     ): Promise<void> {
       await db.update(outboundEmails).set(values).where(eq(outboundEmails.id, id));
     },

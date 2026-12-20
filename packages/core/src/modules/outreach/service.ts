@@ -1,6 +1,8 @@
 import { uuidv7, type Db } from '@jobbuddy/db';
 import {
   localTime,
+  rephraseSchema,
+  type RephraseInput,
   templateInputSchema,
   type ApproveInput,
   type CampaignInput,
@@ -12,6 +14,11 @@ import {
   type EmailDetail,
   type EmailListQuery,
   type EmailListResponse,
+  type EmailView,
+  type ComposeRequest,
+  type ComposedEmail,
+  type EmailedAddress,
+  type DirectSendInput,
   type EmailUpdate,
   type JobCampaign,
   type MatchReason,
@@ -22,6 +29,7 @@ import {
 } from '@jobbuddy/shared';
 import { AppError } from '@core/errors';
 import { complete } from '@core/modules/ai/client';
+import { aiJsonError, completeJson, schemaIssues } from '@core/modules/ai/json';
 import { cleanOpener, OPENER_SYSTEM, openerPrompt, ruleOpener } from '@core/modules/ai/prompts';
 import { contactRank } from '@core/modules/contacts/emails';
 import { createContactsRepository } from '@core/modules/contacts/repository';
@@ -50,6 +58,9 @@ type Deps = {
 
 type DraftJob = NonNullable<Awaited<ReturnType<ReturnType<typeof createOutreachRepository>['jobForDraft']>>>;
 type DraftContact = { id: string; name: string | null; role: string | null; email: string };
+
+const day = (d: Date) => d.toISOString().slice(0, 10);
+const emailedBefore = (email: string, at: Date) => `You already emailed ${email} on ${day(at)}.`;
 
 const topReasons = (reasons: MatchReason[]) =>
   reasons
@@ -255,19 +266,18 @@ export function createOutreachService(db: Db, deps: Deps) {
         }
       }
 
-      // a job joins one campaign only
+      // a job joins each campaign once (it may be in other campaigns too)
       const joined = await repo.jobCampaigns(
         userId,
         candidates.map(c => c.job.id),
       );
       for (let i = candidates.length - 1; i >= 0; i--) {
         const c = candidates[i]!;
-        const inCampaign = joined.get(c.job.id);
-        if (!inCampaign) continue;
+        if (!joined.get(c.job.id)?.some(j => j.campaignId === campaignId)) continue;
         skipped.push({
           jobId: c.job.id,
           ...(c.contactId ? { contactId: c.contactId } : {}),
-          reason: `This job is already in the campaign "${inCampaign.campaignName}".`,
+          reason: 'This job is already in this campaign.',
         });
         candidates.splice(i, 1);
       }
@@ -275,7 +285,7 @@ export function createOutreachService(db: Db, deps: Deps) {
       const allEmails = [...new Set(candidates.flatMap(c => c.options.map(o => o.email)))];
       const [suppressed, inUse, recent] = await Promise.all([
         repo.suppressed(userId, allEmails),
-        repo.addressesInUse(userId, allEmails),
+        repo.lastEmailedTo(userId, allEmails),
         rules.companyCooldownDays
           ? repo.companiesContactedSince(
               userId,
@@ -286,23 +296,33 @@ export function createOutreachService(db: Db, deps: Deps) {
       ]);
 
       const created: string[] = [];
+      const warnings: DraftResult['warnings'] = [];
       let aiFallbacks = 0;
       const batchCompanies = new Set<string>();
       for (const { job, options, contactId } of candidates) {
         const skip = (reason: string) => skipped.push({ jobId: job.id, ...(contactId ? { contactId } : {}), reason });
-        if (recent.has(job.companyId) || (rules.companyCooldownDays && batchCompanies.has(job.companyId))) {
+        const cooling = recent.has(job.companyId) || (rules.companyCooldownDays && batchCompanies.has(job.companyId));
+        // the cooldown keeps you from emailing several people at one company; the same job in another campaign
+        // is a deliberate second try, so it only warns
+        const sameJobBefore = !!joined.get(job.id)?.length;
+        if (cooling && !sameJobBefore) {
           skip(`${job.company} was contacted in the last ${rules.companyCooldownDays} days.`);
           continue;
         }
-        const contact = options.find(o => !suppressed.has(o.email) && !inUse.has(o.email));
+        // an address not emailed before is preferred; an emailed one is still used, with a warning
+        const usable = options.filter(o => !suppressed.has(o.email));
+        const contact = usable.find(o => !inUse.has(o.email)) ?? usable[0];
         if (!contact) {
-          skip(
-            options.some(o => suppressed.has(o.email))
-              ? 'The contact asked not to be emailed or the address bounced.'
-              : 'This address was already emailed.',
-          );
+          skip('The contact asked not to be emailed or the address bounced.');
           continue;
         }
+        const before = inUse.get(contact.email);
+        if (before) warnings.push({ jobId: job.id, reason: emailedBefore(contact.email, before) });
+        else if (cooling)
+          warnings.push({
+            jobId: job.id,
+            reason: `You emailed someone at ${job.company} in the last ${rules.companyCooldownDays} days.`,
+          });
 
         const { opener, aiFailed } = await openerFor(
           userId,
@@ -331,7 +351,7 @@ export function createOutreachService(db: Db, deps: Deps) {
           skip('This address was already emailed.');
           continue;
         }
-        inUse.add(contact.email);
+        inUse.set(contact.email, now());
         batchCompanies.add(job.companyId);
         created.push(threadId);
       }
@@ -343,12 +363,135 @@ export function createOutreachService(db: Db, deps: Deps) {
       const made = new Map(created.map((id, i) => [id, i]));
       const views = await repo.views(userId, created);
       views.sort((a, b) => (made.get(a.id) ?? 0) - (made.get(b.id) ?? 0));
-      return { created: views, skipped, aiFallbacks };
+      return { created: views, skipped, warnings, aiFallbacks };
     },
 
-    /** The campaign a job is in, or null. */
-    async jobCampaign(userId: string, jobId: string): Promise<JobCampaign | null> {
-      return (await repo.jobCampaigns(userId, [jobId])).get(jobId) ?? null;
+    /** The campaigns a job is in, oldest first. */
+    async jobCampaigns(userId: string, jobId: string): Promise<JobCampaign[]> {
+      return (await repo.jobCampaigns(userId, [jobId])).get(jobId) ?? [];
+    },
+
+    /** Every email about one job, campaign and direct, newest first. */
+    async jobEmails(userId: string, jobId: string): Promise<EmailView[]> {
+      return repo.jobEmails(userId, jobId);
+    },
+
+    /**
+     * Prefills an email for one job, sent outside a campaign: a template filled in for the contact (AI opener when
+     * AI is set up), and warnings when the address or company was emailed before. Nothing is saved.
+     */
+    async compose(userId: string, jobId: string, req: ComposeRequest): Promise<ComposedEmail> {
+      const job = await repo.jobForDraft(userId, jobId);
+      if (!job) throw new AppError('NOT_FOUND', 'Job not found');
+      const profile = await requireProfile(userId);
+      let contact: DraftContact;
+      if (req.contactId) {
+        const c = await repo.contact(userId, req.contactId);
+        if (!c) throw new AppError('NOT_FOUND', 'Contact not found');
+        contact = c;
+      } else {
+        contact = { id: '', name: null, role: null, email: req.to! };
+      }
+      await checkResume(userId, req.resumeId);
+      const resume = await deps.resume.file(userId, req.resumeId);
+      const templates = (await repo.templates(userId)).filter(t => t.kind === 'initial');
+      const template = req.templateId ? templates.find(t => t.id === req.templateId) : templates[0];
+      if (!template) throw new AppError('VALIDATION', 'Create an email template first.');
+
+      const aiOn = !!(await deps.settings.getAiCredentials(userId));
+      const { opener, aiFailed } = await openerFor(userId, aiOn, profile, resume?.text || null, job, contact);
+      const values = valuesFor(profile, job, contact, opener, resume, !!resume);
+      return {
+        to: contact.email,
+        contactId: req.contactId ?? null,
+        subject: render(template.subject, values),
+        body: render(template.body, values),
+        resumeId: resume?.id ?? null,
+        warnings: await this.sendWarnings(userId, contact.email, job.companyId, job.company),
+        aiFallback: aiOn && aiFailed,
+      };
+    },
+
+    /** Rewrites a drafted email with the user's AI: same facts, links and names; clearer and more natural. */
+    async rephrase(userId: string, jobId: string, input: RephraseInput): Promise<RephraseInput> {
+      const job = await repo.jobForDraft(userId, jobId);
+      if (!job) throw new AppError('NOT_FOUND', 'Job not found');
+      const creds = await deps.settings.getAiCredentials(userId);
+      if (!creds) throw new AppError('VALIDATION', 'Set up an AI provider in Settings first.');
+      const raw = await completeJson(deps.http, creds, {
+        system:
+          'You rewrite job-application emails. Reply with ONLY one JSON object, no prose, no code fences: ' +
+          '{"subject": string, "body": string}. Keep every fact, name, link, number and the sign-off; do not invent ' +
+          'anything. Make it clear, warm, confident and concise; keep plain-text line breaks. Same language as the input. ' +
+          'If you cannot do it, reply {"error": "why"}.',
+        prompt: `Job: ${job.title} at ${job.company}\n\nSubject: ${input.subject}\n\nBody:\n${input.body}`,
+        maxTokens: 3000,
+      });
+      const parsed = rephraseSchema.safeParse(raw);
+      if (!parsed.success) {
+        throw aiJsonError(
+          { kind: 'schema', reason: 'answer is not {subject, body}', issues: schemaIssues(parsed.error.issues) },
+          JSON.stringify(raw),
+        );
+      }
+      return parsed.data;
+    },
+
+    /** Why sending to this address might be a second email: the address or the company was emailed before. */
+    async sendWarnings(userId: string, email: string, companyId: string, company: string): Promise<string[]> {
+      const rules = await deps.settings.sendingRules(userId);
+      const [before, atCompany] = await Promise.all([
+        repo.lastEmailedTo(userId, [email]),
+        repo.emailedAtCompany(userId, companyId),
+      ]);
+      const at = before.get(email);
+      if (at) return [emailedBefore(email, at)];
+      // someone else at the company: name who, when it is within the cooldown
+      const since = now().getTime() - rules.companyCooldownDays * 86_400_000;
+      const recent = rules.companyCooldownDays ? atCompany.filter(e => e.at.getTime() >= since) : [];
+      if (!recent.length) return [];
+      const who = recent
+        .slice(0, 3)
+        .map(e => `${e.email} on ${day(e.at)}`)
+        .join(', ');
+      const more = recent.length > 3 ? ` and ${recent.length - 3} more` : '';
+      return [
+        `You already emailed someone at ${company} in the last ${rules.companyCooldownDays} days: ${who}${more}.`,
+      ];
+    },
+
+    /** Addresses at this job's company that were emailed before, newest first (for "already emailed" badges). */
+    async emailedForJob(userId: string, jobId: string): Promise<EmailedAddress[]> {
+      const job = await repo.jobForDraft(userId, jobId);
+      if (!job) throw new AppError('NOT_FOUND', 'Job not found');
+      return (await repo.emailedAtCompany(userId, job.companyId)).map(e => ({
+        email: e.email,
+        at: e.at.toISOString(),
+      }));
+    },
+
+    /** Checks a direct email before it is sent: the job, contact and resume must be the user's. */
+    async directEmail(userId: string, jobId: string, input: DirectSendInput) {
+      const job = await repo.jobForDraft(userId, jobId);
+      if (!job) throw new AppError('NOT_FOUND', 'Job not found');
+      if (input.contactId && !(await repo.contact(userId, input.contactId)))
+        throw new AppError('NOT_FOUND', 'Contact not found');
+      let attach = null;
+      if (input.resumeId) {
+        await checkResume(userId, input.resumeId);
+        attach = await deps.resume.file(userId, input.resumeId);
+      }
+      return {
+        row: {
+          companyId: job.companyId,
+          jobId: job.id,
+          contactId: input.contactId ?? null,
+          toEmail: input.to,
+          subject: input.subject,
+          body: input.body,
+        },
+        attach,
+      };
     },
 
     /** Writes the opener again with AI and re-renders a first-email draft (manual edits to it are replaced). */
@@ -361,6 +504,7 @@ export function createOutreachService(db: Db, deps: Deps) {
       if (!(await deps.settings.getAiCredentials(userId))) {
         throw new AppError('SETUP_REQUIRED', 'Set up an AI provider in settings first.');
       }
+      if (!email.campaignId) throw new AppError('VALIDATION', 'Only a campaign draft can be rewritten.');
       const campaign = await requireCampaign(userId, email.campaignId);
       const profile = await requireProfile(userId);
       const job = email.jobId ? await repo.jobForDraft(userId, email.jobId) : null;

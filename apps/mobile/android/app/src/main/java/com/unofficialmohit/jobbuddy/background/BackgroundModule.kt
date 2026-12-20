@@ -15,6 +15,25 @@ import com.facebook.react.bridge.ReactMethod
 class BackgroundModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
   override fun getName() = "JobBuddyBackground"
 
+  /** The Close button's text, in the app's language. */
+  @ReactMethod
+  fun setCloseLabel(label: String, promise: Promise) {
+    SendingService.closeText = label
+    promise.resolve(true)
+  }
+
+  /** True after the user tapped Close on the notification (until the service is started again). */
+  @ReactMethod
+  fun wasClosed(promise: Promise) {
+    promise.resolve(SendingService.closedByUser)
+  }
+
+  /** Whether the service (and its notification) is running now. */
+  @ReactMethod
+  fun isRunning(promise: Promise) {
+    promise.resolve(SendingService.running)
+  }
+
   @ReactMethod
   fun start(title: String, text: String, promise: Promise) {
     try {

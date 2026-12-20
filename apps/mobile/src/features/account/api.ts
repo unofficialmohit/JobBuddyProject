@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  AiProvider,
   AiSettingsInput,
+  AiTestInput,
   AuthResponse,
   LoginInput,
   OnboardingStatus,
@@ -77,10 +79,28 @@ export const useTestSmtp = () =>
     mutationFn: () => api<{ ok: true }>('/settings/smtp/test', { method: 'POST', timeoutMs: SLOW_TIMEOUT_MS }),
   });
 
+/** Asks the provider which models a key can use (the typed key, or the saved one when none is typed). */
+export const useListAiModels = () =>
+  useMutation({
+    mutationFn: async ({ provider, apiKey }: { provider: AiProvider; apiKey: string }) =>
+      (
+        await api<{ models: string[] }>('/settings/ai/models', {
+          method: 'POST',
+          body: { provider, ...(apiKey ? { apiKey } : {}) },
+          timeoutMs: SLOW_TIMEOUT_MS,
+        })
+      ).models,
+  });
+
+/** Tests the provider, model and key on screen, before they are saved. */
 export const useTestAi = () =>
   useMutation({
-    mutationFn: () =>
-      api<{ ok: true; reply: string }>('/settings/ai/test', { method: 'POST', timeoutMs: SLOW_TIMEOUT_MS }),
+    mutationFn: (input: AiTestInput) =>
+      api<{ ok: true; reply: string }>('/settings/ai/test', {
+        method: 'POST',
+        body: input,
+        timeoutMs: SLOW_TIMEOUT_MS,
+      }),
   });
 
 export const useUploadResume = () =>

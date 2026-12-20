@@ -7,6 +7,7 @@ import { manageArea } from '@mobile/i18n/en/manageArea';
 import { outreachArea } from '@mobile/i18n/en/outreachArea';
 import { placeholdersArea } from '@mobile/i18n/en/placeholders';
 import { resumesArea } from '@mobile/i18n/en/resumesArea';
+import { jobToolsArea } from '@mobile/i18n/en/jobTools';
 import { systemArea } from '@mobile/i18n/en/systemArea';
 
 /** English strings. Each screen area keeps its own namespace in i18n/en/. */
@@ -21,4 +22,5 @@ export const en = {
   ...placeholdersArea,
   ...findersArea,
   ...resumesArea,
+  ...jobToolsArea,
 };

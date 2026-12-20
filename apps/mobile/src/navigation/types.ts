@@ -20,6 +20,9 @@ export type AppStackParams = {
   JobDetail: { id: string };
   ImportJob: undefined;
   AddToCampaign: { jobId: string };
+  SendEmail: { jobId: string };
+  /** a saved contact, or a typed address */
+  SendEmailCompose: { jobId: string; contactId?: string; to?: string };
   Draft: { jobId: string; contactId?: string };
   EmailEdit: { id: string };
   Thread: { threadId: string };

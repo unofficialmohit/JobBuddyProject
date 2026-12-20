@@ -8,6 +8,7 @@ import { Button } from '@web/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@web/components/ui/sheet';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { useCancelEmail, useEmail } from '@web/features/outreach/api';
+import { SendNow } from '@web/features/outreach/send-now';
 import { stepName, type Thread } from '@web/features/outreach/threads';
 import { dayTime } from '@web/lib/format';
 import { tx } from '@web/i18n';
@@ -34,6 +35,7 @@ function StepDetail({ id }: { id: string }) {
         <p className="mt-3 leading-relaxed whitespace-pre-line">{email.body}</p>
       </div>
       {email.error ? <p className="text-sm text-destructive">{email.error}</p> : null}
+      {email.status === 'queued' ? <SendNow id={email.id} scheduledAt={email.scheduledAt} /> : null}
       {email.events.length ? (
         <ol className="flex flex-col gap-1 text-sm">
           {email.events.map((ev, i) => (
@@ -70,7 +72,8 @@ export function ThreadSheet({
               <SheetTitle>{thread.first.company}</SheetTitle>
               <SheetDescription>
                 {tx('outreach.review.to', { who: thread.first.contact?.name ?? thread.first.to })}
-                {thread.first.job ? ` · ${thread.first.job.title}` : ''} · {thread.first.campaign}
+                {thread.first.job ? ` · ${thread.first.job.title}` : ''} ·{' '}
+                {thread.first.campaign ?? tx('direct.history.direct')}
               </SheetDescription>
             </SheetHeader>
             <div className="flex flex-col gap-6 px-4 pb-6">

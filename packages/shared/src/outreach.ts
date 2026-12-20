@@ -142,7 +142,7 @@ export const emailUpdateSchema = z
 export type EmailUpdate = z.infer<typeof emailUpdateSchema>;
 
 /** Approve drafts by id (an initial email approves its follow-ups too) or every draft of a campaign. */
-/** The campaign a job is in: a job joins one campaign only, through its first email that is not cancelled or failed. */
+/** A campaign a job is in, through a first email that is not cancelled or failed. A job may be in several. */
 export type JobCampaign = {
   campaignId: string;
   campaignName: string;
@@ -226,8 +226,9 @@ export type CampaignView = {
 export type EmailView = {
   id: string;
   threadId: string;
-  campaignId: string;
-  campaign: string;
+  /** null for an email sent straight from a job */
+  campaignId: string | null;
+  campaign: string | null;
   step: number;
   to: string;
   contact: { id: string; name: string | null; role: string | null } | null;
@@ -241,6 +242,8 @@ export type EmailView = {
   sentAt: string | null;
   error: string | null;
   attempts: number;
+  /** the resume file attached when it was sent */
+  attachmentName: string | null;
   createdAt: string;
 };
 
@@ -253,6 +256,8 @@ export type DraftResult = {
   /** initial drafts made (their follow-ups are drafted with them) */
   created: EmailView[];
   skipped: { jobId: string; contactId?: string; reason: string }[];
+  /** drafted anyway, but worth a look (the address was emailed before) */
+  warnings: { jobId: string; reason: string }[];
   /** the AI could not write an opener for these, so the built-in opener was used */
   aiFallbacks: number;
 };
@@ -298,3 +303,51 @@ export type DashboardSummary = {
   queued: number;
   campaigns: { id: string; name: string; drafted: number; sent: number; replied: number; bounced: number }[];
 };
+
+/* ---------- emails sent straight from a job ---------- */
+
+/** Prefill an email for one job: to a saved contact or any address, with a resume and a template. */
+export const composeRequestSchema = z
+  .object({
+    contactId: z.uuid().optional(),
+    to: z.email().trim().toLowerCase().optional(),
+    /** omit for the default resume */
+    resumeId: z.uuid().optional(),
+    /** omit for the first initial-email template */
+    templateId: z.uuid().optional(),
+  })
+  .refine(r => !!r.contactId !== !!r.to, { message: 'Pick a contact or type an address', path: ['to'] });
+export type ComposeRequest = z.infer<typeof composeRequestSchema>;
+
+export type ComposedEmail = {
+  to: string;
+  contactId: string | null;
+  subject: string;
+  body: string;
+  resumeId: string | null;
+  /** things to know before sending: the address or company was emailed before */
+  warnings: string[];
+  /** the AI could not write the opener, so the built-in one was used */
+  aiFallback: boolean;
+};
+
+/** Rewrite a drafted email with AI: clearer and more natural, same facts. */
+export const rephraseSchema = z.object({
+  subject: z.string().trim().min(1).max(300),
+  body: z.string().trim().min(1).max(10000),
+});
+export type RephraseInput = z.infer<typeof rephraseSchema>;
+
+/** An address that already got an email (the latest first email to it). */
+export type EmailedAddress = { email: string; at: string };
+
+/** Send one email for a job right now, outside any campaign. */
+export const directSendSchema = z.object({
+  to: z.email().trim().toLowerCase(),
+  contactId: z.uuid().optional(),
+  subject: z.string().trim().min(1).max(200),
+  body: z.string().trim().min(1).max(10_000),
+  /** the resume to attach; null sends no attachment */
+  resumeId: z.uuid().nullable(),
+});
+export type DirectSendInput = z.infer<typeof directSendSchema>;

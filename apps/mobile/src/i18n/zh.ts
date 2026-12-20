@@ -7,6 +7,7 @@ import { manageArea } from '@mobile/i18n/zh/manageArea';
 import { outreachArea } from '@mobile/i18n/zh/outreachArea';
 import { placeholdersArea } from '@mobile/i18n/zh/placeholders';
 import { resumesArea } from '@mobile/i18n/zh/resumesArea';
+import { jobToolsArea } from '@mobile/i18n/zh/jobTools';
 import { systemArea } from '@mobile/i18n/zh/systemArea';
 import type { Strings } from '@mobile/i18n/types';
 
@@ -22,4 +23,5 @@ export const zh = {
   ...placeholdersArea,
   ...findersArea,
   ...resumesArea,
+  ...jobToolsArea,
 } satisfies Strings;

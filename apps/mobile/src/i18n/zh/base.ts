@@ -24,6 +24,7 @@ export const base = {
     retry: '重试',
     loading: '加载中…',
     hidePassword: '隐藏密码',
+    clearText: '清除文本',
     showPassword: '显示密码',
     keySaved: '已保存的密钥，尾号 {{hint}}。留空则保留。',
     keyEncrypted: '已加密存储，保存后不再显示。',
@@ -59,6 +60,7 @@ export const base = {
     notifyTitle: '今天已发送 {{sent}}/{{limit}} 封邮件',
     notifyQueued: '{{count}} 封待发送 · 今天 {{replies}} 封回复',
     notifyIdle: '没有待发送的邮件 · 今天 {{replies}} 封回复',
+    close: '关闭',
   },
 
   nav: {
@@ -114,6 +116,10 @@ export const base = {
     provider: '服务商',
     model: '模型',
     suggested: '建议：{{model}}',
+    listModels: '列出模型',
+    pickModel: '选择模型',
+    modelRequired: '请选择一个模型',
+    noModels: '此密钥没有可用的模型。',
     apiKey: 'API 密钥',
     saved: 'AI 服务商已保存',
     off: 'AI 已关闭',

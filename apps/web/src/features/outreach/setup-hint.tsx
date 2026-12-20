@@ -1,0 +1,18 @@
+import Link from 'next/link';
+import { ApiError } from '@web/lib/api';
+import { ErrorNote } from '@web/components/common/empty-state';
+import { tx } from '@web/i18n';
+
+export function SetupHint({ error }: { error: unknown }) {
+  if (error instanceof ApiError && error.code === 'SETUP_REQUIRED') {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {error.message}{' '}
+        <Link className="font-medium underline" href="/settings?section=email">
+          {tx('outreach.review.openEmailSettings')}
+        </Link>
+      </p>
+    );
+  }
+  return <ErrorNote error={error} />;
+}

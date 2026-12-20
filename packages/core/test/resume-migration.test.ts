@@ -9,12 +9,13 @@ const MIGRATIONS = path.resolve(__dirname, '../../db/migrations');
 
 describe('resumes_per_campaign migration', () => {
   it('keeps the existing single resume as the default and names it after its file', async () => {
-    // a copy of the migrations without the last one, to build the old database first
+    // a copy of the migrations up to (not including) 0012, to build the old database first
     const old = fs.mkdtempSync(path.join(os.tmpdir(), 'jb-migrations-'));
     fs.cpSync(MIGRATIONS, old, { recursive: true });
     const journalPath = path.join(old, 'meta/_journal.json');
     const journal = JSON.parse(fs.readFileSync(journalPath, 'utf8')) as { entries: { tag: string }[] };
-    journal.entries = journal.entries.filter(e => e.tag !== '0012_resumes_per_campaign');
+    const cut = journal.entries.findIndex(e => e.tag === '0012_resumes_per_campaign');
+    journal.entries = journal.entries.slice(0, cut);
     fs.writeFileSync(journalPath, JSON.stringify(journal));
 
     const handle = createDb('pglite:memory');
@@ -27,7 +28,7 @@ describe('resumes_per_campaign migration', () => {
         sql`insert into resumes (user_id, file_name, size_bytes, content_base64) values ('11111111-1111-4111-8111-111111111111', 'Asha CV.pdf', 5, 'JVBERi0=')`,
       );
 
-      await runMigrations(handle); // the real folder: applies 0012 on top
+      await runMigrations(handle); // the real folder: applies 0012 (and later ones) on top
       const rows = await handle.db
         .select({ name: resumes.name, fileName: resumes.fileName, isPrimary: resumes.isPrimary })
         .from(resumes);

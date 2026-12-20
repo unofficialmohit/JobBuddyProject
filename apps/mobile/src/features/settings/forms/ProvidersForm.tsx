@@ -44,18 +44,30 @@ function stateText(s: SecretState | undefined): string {
 /** Only what changed is sent: a value sets or replaces, null clears the user's own key. */
 type Draft = Partial<Record<ProviderName, Record<string, string | null>>>;
 
+/** Every provider with keys: one JSON import fills any of them. */
+const ALL_PROVIDERS = GROUPS.flatMap(g => g.providers.map(p => p.name));
+
+/**
+ * `importOpen`/`onImportClose`: the screen shows the Import button (in its header) and opens the sheet. Without
+ * them (setup flow) the form shows its own Import button above the groups.
+ */
 export function ProvidersForm({
   onDone,
   submitLabel = tx('common.save'),
   skippable,
-}: FormProps & { skippable?: boolean }) {
+  importOpen,
+  onImportClose,
+}: FormProps & { skippable?: boolean; importOpen?: boolean; onImportClose?: () => void }) {
   const { colors } = useTheme();
   const { data: settings } = useSettings();
   const save = useSaveProviders();
   const [draft, setDraft] = useState<Draft>({});
   const set = (p: ProviderName, field: string, value: string | null) =>
     setDraft(d => ({ ...d, [p]: { ...d[p], [field]: value } }));
-  const [importing, setImporting] = useState<'sources' | 'finders' | null>(null);
+  const [ownImport, setOwnImport] = useState(false);
+  const controlled = importOpen !== undefined;
+  const importing = controlled ? importOpen : ownImport;
+  const closeImport = () => (controlled ? onImportClose?.() : setOwnImport(false));
   /** Imported values fill the fields; they are saved with the Save button like typed ones. */
   const fill = (values: KeyValues) =>
     setDraft(d => {
@@ -88,24 +100,21 @@ export function ProvidersForm({
 
   return (
     <View style={gap.form}>
+      {controlled ? null : (
+        <Button
+          variant="outline"
+          size="sm"
+          label={tx('keyImport.button')}
+          onPress={() => setOwnImport(true)}
+          style={{ alignSelf: 'flex-start' }}
+        />
+      )}
+      <KeyImportModal providers={ALL_PROVIDERS} visible={importing} onClose={closeImport} onImport={fill} />
       {GROUPS.map(group => (
         <Section key={group.key} title={tx(`keys.${group.key}`)} style={{ marginTop: 0 }}>
           <Text variant="small" color="textDim">
             {tx(`keys.${group.key}Note`)}
           </Text>
-          <Button
-            variant="outline"
-            size="sm"
-            label={tx('keyImport.button')}
-            onPress={() => setImporting(group.key)}
-            style={{ alignSelf: 'flex-start' }}
-          />
-          <KeyImportModal
-            providers={group.providers.map(p => p.name)}
-            visible={importing === group.key}
-            onClose={() => setImporting(null)}
-            onImport={fill}
-          />
           {group.providers.map(({ name, label, url }) => (
             <View key={name} style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]}>
               <Text variant="bodyMedium">{label}</Text>

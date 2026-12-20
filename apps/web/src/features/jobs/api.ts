@@ -102,6 +102,18 @@ export function useAiScore() {
   });
 }
 
+/** Reads the job's posting page again and fills what the stored copy lacks (a description, salary…). */
+export function useJobDetails() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => (await api<{ job: JobDetail }>(`/jobs/${id}/details`, { method: 'POST' })).job,
+    onSuccess: (job, id) => {
+      client.setQueryData<JobDetail>(qk.job(id), job);
+      return client.invalidateQueries({ queryKey: qk.jobs() });
+    },
+  });
+}
+
 export const useJobContacts = (jobId: string | null) =>
   useQuery({
     queryKey: qk.jobContacts(jobId ?? ''),

@@ -5,6 +5,8 @@ import {
   type DraftResult,
   type EmailDetail,
   type EmailView,
+  type JobCampaign,
+  type ResumeMatch,
   type TemplateView,
 } from '@jobbuddy/shared';
 import { createTestApp, signup, type TestApp } from '@api-test/helpers';
@@ -49,11 +51,29 @@ const fetch: NonNullable<CoreDeps['fetch']> = (url, init) => {
   if (url === 'https://api.openai.com/v1/chat/completions') {
     const body = JSON.parse(init!.body as string) as { messages: { content: string }[] };
     const system = body.messages[0]!.content;
-    const content = system.includes('judge how well')
-      ? '{"score": 4.4, "reason": "React Native and TypeScript match; no native Kotlin."}'
-      : system.includes('You read a resume')
-        ? JSON.stringify({ name: 'Asha Rao', email: 'asha@mail.com', designations: ['React Native Developer'] })
-        : 'I have shipped React Native apps used by thousands of riders, in the TypeScript stack this role uses.';
+    const content = system.includes('rewrite job-application emails')
+      ? JSON.stringify({ subject: 'Polished subject', body: 'Polished body' })
+      : system.includes('tailor one resume')
+        ? JSON.stringify({
+            score: 64,
+            summary: 'Good React Native base; no Kotlin shown.',
+            strengths: ['React Native', 'TypeScript'],
+            gaps: [
+              { item: 'Native Android', why: 'Low priority', fix: 'Add if true', importance: 'low' },
+              {
+                item: 'Kotlin',
+                why: 'The posting asks for native modules',
+                fix: 'Add a Kotlin project',
+                importance: 'high',
+              },
+            ],
+            missingKeywords: ['Kotlin', 'Kotlin'],
+          })
+        : system.includes('judge how well')
+          ? '{"score": 4.4, "reason": "React Native and TypeScript match; no native Kotlin."}'
+          : system.includes('You read a resume')
+            ? JSON.stringify({ name: 'Asha Rao', email: 'asha@mail.com', designations: ['React Native Developer'] })
+            : 'I have shipped React Native apps used by thousands of riders, in the TypeScript stack this role uses.';
     return Promise.resolve(json({ choices: [{ message: { content } }] }));
   }
   return Promise.resolve(new Response('', { status: 404 }));
@@ -79,8 +99,9 @@ const emails = async (q: string): Promise<EmailView[]> => {
   expect(res.status).toBe(200);
   return res.body.emails as EmailView[];
 };
+/** The main campaign's thread to an address (the "Second" campaign also drafts to one of them). */
 const thread = async (to: string) =>
-  (await emails('limit=100')).filter(e => e.to === to).sort((a, b) => a.step - b.step);
+  (await emails('limit=100')).filter(e => e.to === to && e.campaign !== 'Second').sort((a, b) => a.step - b.step);
 
 beforeAll(async () => {
   t = await createTestApp({}, { fetch, mailer, inbox, now: () => clock });
@@ -179,14 +200,14 @@ describe.skipIf(onRealDb)('cold email: draft, review, send, track', () => {
     const listed = await t.http.get('/api/v1/campaigns').set(auth(u.access));
     expect(listed.body.campaigns[0]).toMatchObject({ counts: { draft: 9 }, threads: { draft: 3 } });
 
-    // drafting the same job again is refused: the address already has a thread
+    // drafting the same job into the same campaign again is refused
     const again = await t.http
       .post(`/api/v1/campaigns/${campaign.id}/drafts`)
       .set(auth(u.access))
       .send({ items: [{ jobId: jobs.beta }] });
     expect((again.body.result as DraftResult).created).toHaveLength(0);
 
-    // a job belongs to one campaign: the job page can show which, and another campaign refuses it
+    // a job may join other campaigns too: the second draft goes to the same address, with a warning
     const member = await t.http.get(`/api/v1/jobs/${jobs.beta}/campaign`).set(auth(u.access));
     expect(member.body.campaign).toMatchObject({
       campaignId: campaign.id,
@@ -203,9 +224,14 @@ describe.skipIf(onRealDb)('cold email: draft, review, send, track', () => {
       .post(`/api/v1/campaigns/${other.body.campaign.id}/drafts`)
       .set(auth(u.access))
       .send({ items: [{ jobId: jobs.beta }] });
-    expect((moved.body.result as DraftResult).skipped).toEqual([
-      { jobId: jobs.beta, reason: `This job is already in the campaign "${campaign.name}".` },
+    const second = moved.body.result as DraftResult;
+    expect(second.skipped).toEqual([]);
+    expect(second.created.map(e => e.to)).toEqual(['raj@betalabs.io']);
+    expect(second.warnings).toEqual([
+      { jobId: jobs.beta, reason: expect.stringMatching(/already emailed raj@betalabs.io/) },
     ]);
+    const both = await t.http.get(`/api/v1/jobs/${jobs.beta}/campaigns`).set(auth(u.access));
+    expect((both.body.campaigns as JobCampaign[]).map(c => c.campaignName)).toEqual([campaign.name, 'Second']);
   });
 
   it('edits a draft; approval needs an email account', async () => {
@@ -422,5 +448,102 @@ describe.skipIf(onRealDb)('cold email: draft, review, send, track', () => {
     expect(list.body.suppressions[0]).toMatchObject({ email: 'someone@x.com', reason: 'manual' });
     const del = await t.http.delete('/api/v1/suppressions/someone@x.com').set(auth(u.access));
     expect(del.status).toBe(204);
+  });
+
+  it('from a job: resume match, a direct email (twice to one address, with a warning), history and send now', async () => {
+    const resumeId = ((await t.http.get('/api/v1/resumes').set(auth(u.access))).body.resumes[0] as { id: string }).id;
+
+    const match = await t.http.post(`/api/v1/jobs/${jobs.gamma}/resume-match`).set(auth(u.access)).send({ resumeId });
+    expect(match.status).toBe(200);
+    expect(match.body.match).toMatchObject({ resumeId, score: 64, missingKeywords: ['Kotlin'] });
+    expect((match.body.match as ResumeMatch).gaps.map(g => g.item)).toEqual(['Kotlin', 'Native Android']);
+    // the successful answer is saved; the job page reads it back
+    const saved = await t.http.get(`/api/v1/jobs/${jobs.gamma}/resume-matches`).set(auth(u.access));
+    expect(saved.body.matches).toEqual([match.body.match]);
+
+    // rephrase: the AI's {subject, body}
+    const reph = await t.http
+      .post(`/api/v1/jobs/${jobs.gamma}/rephrase`)
+      .set(auth(u.access))
+      .send({ subject: 'hi', body: 'rough body' });
+    expect(reph.status).toBe(200);
+    expect(reph.body.email).toEqual({ subject: 'Polished subject', body: 'Polished body' });
+
+    // compose: prefilled from the template, warns that the company was emailed before
+    const composed = await t.http
+      .post(`/api/v1/jobs/${jobs.gamma}/compose`)
+      .set(auth(u.access))
+      .send({ to: 'HR@gamma.dev', resumeId });
+    expect(composed.status).toBe(200);
+    expect(composed.body.email).toMatchObject({ to: 'hr@gamma.dev', resumeId, contactId: null });
+    expect(composed.body.email.body).not.toContain('{{');
+    expect(composed.body.email.warnings).toEqual([
+      expect.stringMatching(/already emailed someone at Gamma .*careers@gamma\.dev on \d{4}-\d{2}-\d{2}/i),
+    ]);
+
+    const before = sent.length;
+    const send = (subject: string) =>
+      t.http
+        .post(`/api/v1/jobs/${jobs.gamma}/send`)
+        .set(auth(u.access))
+        .send({ to: 'hr@gamma.dev', subject, body: 'Hello', resumeId });
+    const first = await send('First try');
+    expect(first.status).toBe(200);
+    expect(first.body.email).toMatchObject({ status: 'sent', campaignId: null, attachmentName: 'Asha Rao CV.pdf' });
+    expect(sent[before]).toMatchObject({ to: 'hr@gamma.dev', subject: 'First try' });
+    expect(sent[before]!.attachment?.fileName).toBe('Asha Rao CV.pdf');
+
+    // the same address again: allowed, and compose says so first
+    const again = await t.http
+      .post(`/api/v1/jobs/${jobs.gamma}/compose`)
+      .set(auth(u.access))
+      .send({ to: 'hr@gamma.dev' });
+    expect(again.body.email.warnings).toEqual([expect.stringMatching(/already emailed hr@gamma.dev/)]);
+    expect((await send('Second try')).body.email.status).toBe('sent');
+    // the recipient list can badge addresses that were emailed before
+    const emailed = await t.http.get(`/api/v1/jobs/${jobs.gamma}/emailed`).set(auth(u.access));
+    expect((emailed.body.emailed as { email: string }[]).map(e => e.email)).toEqual(
+      expect.arrayContaining(['hr@gamma.dev', 'careers@gamma.dev']),
+    );
+
+    // a suppressed address is refused
+    await t.http.post('/api/v1/suppressions').set(auth(u.access)).send({ email: 'no@gamma.dev' });
+    const refused = await t.http
+      .post(`/api/v1/jobs/${jobs.gamma}/send`)
+      .set(auth(u.access))
+      .send({ to: 'no@gamma.dev', subject: 's', body: 'b', resumeId: null });
+    expect(refused.status).toBe(400);
+
+    // history: both direct emails and the campaign thread, newest first
+    const history = await t.http.get(`/api/v1/jobs/${jobs.gamma}/emails`).set(auth(u.access));
+    const rows = history.body.emails as EmailView[];
+    expect(rows.slice(0, 2).map(e => [e.subject, e.campaign])).toEqual([
+      ['Second try', null],
+      ['First try', null],
+    ]);
+    expect(rows.some(e => e.to === 'careers@gamma.dev' && e.campaign === campaign.name)).toBe(true);
+
+    // send now: a queued campaign email goes out at once, outside the sending window
+    const extra = await t.http
+      .post('/api/v1/campaigns')
+      .set(auth(u.access))
+      .send({ name: 'Urgent', templateId: campaign.templateId });
+    const drafted = await t.http
+      .post(`/api/v1/campaigns/${extra.body.campaign.id}/drafts`)
+      .set(auth(u.access))
+      .send({ items: [{ jobId: jobs.acme }] });
+    const result = drafted.body.result as DraftResult;
+    expect(result.skipped).toEqual([]);
+    const draft = result.created[0]!;
+    await t.http
+      .post('/api/v1/emails/approve')
+      .set(auth(u.access))
+      .send({ ids: [draft.id] });
+    clock = new Date('2026-12-26T20:00:00Z'); // Saturday night: outside the window
+    const now = await t.http.post(`/api/v1/emails/${draft.id}/send-now`).set(auth(u.access));
+    expect(now.status).toBe(200);
+    expect(now.body.email.status).toBe('sent');
+    const twice = await t.http.post(`/api/v1/emails/${draft.id}/send-now`).set(auth(u.access));
+    expect(twice.status).toBe(400);
   });
 });

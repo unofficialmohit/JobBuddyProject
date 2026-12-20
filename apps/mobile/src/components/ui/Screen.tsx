@@ -11,6 +11,8 @@ type Props = {
   edges?: Edge[];
   padded?: boolean;
   footer?: ReactNode;
+  /** stays at the top while the page scrolls (a back bar) */
+  header?: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
   contentStyle?: ViewStyle;
@@ -23,6 +25,7 @@ export function Screen({
   edges = ['top'],
   padded = true,
   footer,
+  header,
   refreshing,
   onRefresh,
   contentStyle,
@@ -45,6 +48,7 @@ export function Screen({
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }, pad]}>
+      {header ? <View style={[styles.header, { backgroundColor: colors.background }]}>{header}</View> : null}
       {preset === 'fixed' ? (
         <View style={[styles.root, padded && styles.padded, contentStyle]}>{children}</View>
       ) : (
@@ -71,6 +75,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   grow: { flexGrow: 1, paddingBottom: spacing.xxl },
   padded: { paddingHorizontal: spacing.md },
+  header: { paddingHorizontal: spacing.md, paddingBottom: spacing.xs },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: spacing.md,

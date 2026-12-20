@@ -1,6 +1,6 @@
 import { forwardRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
-import { Eye, EyeOff } from 'lucide-react-native';
+import { Eye, EyeOff, X } from 'lucide-react-native';
 import { Field } from '@mobile/components/ui/Field';
 import { Text } from '@mobile/components/ui/Text';
 import { tx } from '@mobile/i18n';
@@ -13,10 +13,12 @@ type Props = TextInputProps & {
   optional?: boolean;
   secret?: boolean;
   suffix?: string;
+  /** shows an × at the end while there is text; tapping it empties the field */
+  clearable?: boolean;
 };
 
 export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(function TextField(
-  { label, hint, error, optional, secret, suffix, multiline, style, ...input },
+  { label, hint, error, optional, secret, suffix, clearable, multiline, style, ...input },
   ref,
 ) {
   const { colors } = useTheme();
@@ -57,6 +59,17 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(funct
           <Text variant="small" color="textDim" style={styles.suffix}>
             {suffix}
           </Text>
+        ) : null}
+        {clearable && input.value ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={tx('common.clearText')}
+            onPress={() => input.onChangeText?.('')}
+            hitSlop={8}
+            style={styles.eye}
+          >
+            <X size={20} color={colors.textDim} />
+          </Pressable>
         ) : null}
         {secret ? (
           <Pressable

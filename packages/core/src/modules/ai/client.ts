@@ -8,7 +8,16 @@ import { HttpError, type Http } from '@core/modules/jobs/http';
  */
 
 export type AiCredentials = { provider: AiProvider; model: string; apiKey: string };
-export type CompletionRequest = { system: string; prompt: string; maxTokens?: number };
+export type CompletionRequest = {
+  system: string;
+  prompt: string;
+  maxTokens?: number;
+  /** ask the provider for a JSON-only answer (JSON mode) where its API has one */
+  json?: boolean;
+  /** give up sooner than the default (connection test) */
+  timeoutMs?: number;
+  retries?: number;
+};
 
 /** OpenAI-style chat completion endpoints */
 const CHAT_URLS: Partial<Record<AiProvider, string>> = {
@@ -30,7 +39,7 @@ const CLAUDE_FALLBACK_MODELS = new Set([
 
 const AI_TIMEOUT_MS = 60_000;
 
-type ChatResponse = { choices?: { message?: { content?: string | null } }[] };
+type ChatResponse = { choices?: { message?: { content?: string | null }; finish_reason?: string | null }[] };
 type GeminiResponse = {
   candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
   promptFeedback?: { blockReason?: string };
@@ -40,9 +49,15 @@ type ClaudeResponse = {
   stop_reason?: string;
 };
 
-async function call(http: Http, creds: AiCredentials, req: CompletionRequest): Promise<string> {
+/** The answer, and whether the provider stopped it at the token limit (cut off mid-way). */
+type Answer = { text: string; cutOff: boolean };
+
+async function call(http: Http, creds: AiCredentials, req: CompletionRequest): Promise<Answer> {
   const maxTokens = req.maxTokens ?? 400;
-  const init = { timeoutMs: AI_TIMEOUT_MS };
+  const init = {
+    timeoutMs: req.timeoutMs ?? AI_TIMEOUT_MS,
+    ...(req.retries !== undefined ? { retries: req.retries } : {}),
+  };
 
   if (creds.provider === 'claude') {
     const body: Record<string, unknown> = {
@@ -63,10 +78,11 @@ async function call(http: Http, creds: AiCredentials, req: CompletionRequest): P
       headers,
     });
     if (res.stop_reason === 'refusal') throw new AppError('AI_FAILED', 'The AI declined to write this text.');
-    return (res.content ?? [])
+    const text = (res.content ?? [])
       .filter(b => b.type === 'text')
       .map(b => b.text ?? '')
       .join('');
+    return { text, cutOff: res.stop_reason === 'max_tokens' };
   }
 
   if (creds.provider === 'gemini') {
@@ -75,12 +91,19 @@ async function call(http: Http, creds: AiCredentials, req: CompletionRequest): P
       {
         systemInstruction: { parts: [{ text: req.system }] },
         contents: [{ role: 'user', parts: [{ text: req.prompt }] }],
-        generationConfig: { maxOutputTokens: Math.max(maxTokens, 1000) },
+        generationConfig: {
+          maxOutputTokens: Math.max(maxTokens, 1000),
+          ...(req.json ? { responseMimeType: 'application/json' } : {}),
+        },
       },
       { ...init, headers: { 'x-goog-api-key': creds.apiKey } },
     );
     if (res.promptFeedback?.blockReason) throw new AppError('AI_FAILED', 'The AI declined to write this text.');
-    return (res.candidates?.[0]?.content?.parts ?? []).map(p => p.text ?? '').join('');
+    const c = res.candidates?.[0];
+    return {
+      text: (c?.content?.parts ?? []).map(p => p.text ?? '').join(''),
+      cutOff: c?.finishReason === 'MAX_TOKENS',
+    };
   }
 
   const url = CHAT_URLS[creds.provider];
@@ -95,10 +118,25 @@ async function call(http: Http, creds: AiCredentials, req: CompletionRequest): P
       ],
       // OpenAI's newer models only take max_completion_tokens; the others take max_tokens
       ...(creds.provider === 'openai' ? { max_completion_tokens: maxTokens * 4 } : { max_tokens: maxTokens }),
+      // JSON mode: every OpenAI-style API here takes it (OpenRouter drops it for models that do not)
+      ...(req.json ? { response_format: { type: 'json_object' } } : {}),
     },
     { ...init, headers: { authorization: `Bearer ${creds.apiKey}` } },
   );
-  return res.choices?.[0]?.message?.content ?? '';
+  const choice = res.choices?.[0];
+  return { text: choice?.message?.content ?? '', cutOff: choice?.finish_reason === 'length' };
+}
+
+/** The provider's own explanation from an error body ({"error": {"message": "..."}} on every supported API). */
+function providerReason(detail: string | undefined): string | null {
+  if (!detail) return null;
+  try {
+    const body = JSON.parse(detail) as { error?: { message?: unknown } | string; message?: unknown };
+    const msg = typeof body.error === 'string' ? body.error : (body.error?.message ?? body.message);
+    return typeof msg === 'string' && msg.trim() ? msg.trim().slice(0, 300) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Maps a failed AI call to an AI_FAILED error with a readable message. */
@@ -110,11 +148,16 @@ export function aiError(err: unknown, creds: AiCredentials): AppError {
         ? 'The AI provider rejected the API key.'
         : err.status === 404
           ? `The AI provider does not know the model "${creds.model}".`
-          : err.status === 429
-            ? 'The AI provider is rate limiting this key. Try again later.'
-            : `The AI provider answered HTTP ${err.status}.`;
-    return new AppError('AI_FAILED', hint, undefined, { status: err.status });
+          : err.status === 402
+            ? 'The AI provider says this account is out of credit for this request. Add credit, or pick a cheaper or free model in Settings → AI.'
+            : err.status === 429
+              ? 'The AI provider is rate limiting this key. Try again later.'
+              : `The AI provider answered HTTP ${err.status}.`;
+    const reason = providerReason(err.detail);
+    return new AppError('AI_FAILED', reason ? `${hint} (${reason})` : hint, undefined, { status: err.status });
   }
+  if (err instanceof Error && err.name === 'TimeoutError')
+    return new AppError('AI_FAILED', `The model "${creds.model}" did not answer in time. Try another model.`);
   return new AppError('AI_FAILED', 'Could not reach the AI provider.', undefined, {
     reason: err instanceof Error ? err.message.slice(0, 200) : String(err),
   });
@@ -122,11 +165,25 @@ export function aiError(err: unknown, creds: AiCredentials): AppError {
 
 /** Sends one prompt and returns the reply text. Errors come back as AI_FAILED with a readable message. */
 export async function complete(http: Http, creds: AiCredentials, req: CompletionRequest): Promise<string> {
+  return (await completeAnswer(http, creds, req)).text;
+}
+
+/** Like complete(), and also says whether the answer was cut off at the token limit. */
+export async function completeAnswer(http: Http, creds: AiCredentials, req: CompletionRequest): Promise<Answer> {
+  const started = Date.now();
+  const tag = `[ai] ${creds.provider}/${creds.model}`;
   try {
-    const text = (await call(http, creds, req)).trim();
+    const answer = await call(http, creds, req);
+    const text = answer.text.trim();
+    // the whole reply goes to Settings → System logs, so the user can see what each request answered
+    console.log(
+      `${tag} ${Date.now() - started} ms${answer.cutOff ? ' (cut off at the token limit)' : ''} → ${text || '(empty answer)'}`,
+    );
     if (!text) throw new AppError('AI_FAILED', 'The AI returned an empty answer.');
-    return text;
+    return { text, cutOff: answer.cutOff };
   } catch (err) {
-    throw aiError(err, creds);
+    const failed = aiError(err, creds);
+    if (!(err instanceof AppError)) console.warn(`${tag} ${Date.now() - started} ms → failed: ${failed.message}`);
+    throw failed;
   }
 }
