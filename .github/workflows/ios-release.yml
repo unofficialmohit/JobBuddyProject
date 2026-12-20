@@ -106,3 +106,30 @@ jobs:
             sleep 30
           done
           exit 1
+
+      - name: Point the README at this release
+        run: |
+          git fetch origin main
+          git checkout -B main origin/main
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/JobBuddy-${GITHUB_REF_NAME}-unsigned.ipa"
+          line="**[Download JobBuddy ${GITHUB_REF_NAME} for iPhone (unsigned .ipa)](${url})** · [all releases](https://github.com/${GITHUB_REPOSITORY}/releases)"
+          LINE="$line" python3 - <<'PY'
+          import os, re
+          p = 'README.md'
+          s = open(p, encoding='utf-8').read()
+          new = '<!-- ios-download:start -->\n' + os.environ['LINE'] + '\n<!-- ios-download:end -->'
+          s, n = re.subn(r'<!-- ios-download:start -->.*?<!-- ios-download:end -->', new, s, flags=re.S)
+          if n != 1: raise SystemExit('README download markers not found')
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+          if git diff --quiet README.md; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "README: iPhone app ${GITHUB_REF_NAME}" README.md
+          # the Android build may push its link at the same moment: rebase and retry
+          for i in 1 2 3 4 5; do
+            git push origin main && exit 0
+            sleep 10
+            git pull --rebase origin main
+          done
+          exit 1

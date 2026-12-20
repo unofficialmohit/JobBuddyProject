@@ -2,7 +2,7 @@
 
 JobBuddy is a personal job-search assistant. It collects job listings, ranks them against your skills and preferences, finds the hiring contact at each company, and sends personalized cold emails from your own mailbox at a safe pace, tracking replies.
 
-It runs as a **web app**, an **Android app**, and an **API**. The Android app can run the whole backend **inside the phone**, so it works with no server at all.
+It runs as a **web app**, an **Android app**, an **iPhone app**, and an **API**. The mobile apps can run the whole backend **inside the phone**, so they work with no server at all.
 
 > **Status:** API, web app and mobile app (with its own built-in server) are complete.
 
@@ -12,7 +12,14 @@ It runs as a **web app**, an **Android app**, and an **API**. The Android app ca
 The Android app is published on the [releases page](https://github.com/unofficialmohit/JobBuddyProject/releases) once the first version is tagged.
 <!-- android-download:end -->
 
-The download is the app with its own built-in server: it works with the laptop off.
+<!-- ios-download:start -->
+The iPhone app is published on the [releases page](https://github.com/unofficialmohit/JobBuddyProject/releases) once the first version is tagged.
+<!-- ios-download:end -->
+
+Both downloads are the app with its own built-in server: it works with the laptop off.
+
+- **Android:** open the APK on the phone and allow installing from your browser. The universal APK works on every supported phone; the `arm64-v8a` one is smaller and fits most phones from 2017 on. 32-bit phones are not supported.
+- **iPhone:** the IPA is unsigned. Install it with a sideloading tool (for example Sideloadly or AltStore), which signs it with your Apple ID. With a free Apple ID the app must be re-signed every 7 days.
 
 ## Features
 
@@ -60,9 +67,11 @@ The download is the app with its own built-in server: it works with the laptop o
 - Today screen: drafts waiting for review, queued emails, today's sends and replies, new qualified jobs and per-campaign results
 - Outbox: every thread with its steps, status and when the next email goes out
 
-### Android app
+### Mobile app (Android and iPhone)
 - Runs the whole backend inside the phone (embedded Node.js), talking to your Supabase database, so it works with the laptop off
-- Keeps sending in the background with a foreground service and a live notification ("3 of 8 emails sent today · 4 waiting to send · 1 reply today"); asks to be excluded from battery optimisation
+- Keeps sending in the background (Android) with a foreground service and a live notification ("3 of 8 emails sent today · 4 waiting to send · 1 reply today"); asks to be excluded from battery optimisation
+- Runs the Python worker on the phone too (job scraping and email finding), on Android and iPhone
+- Live status while jobs refresh (which source is being read) and while looking up who to email (which finder is being checked), streamed from the server
 - Settings → System: status of the built-in server and the Python worker, with live logs you can copy
 - Animated launch screen, light and dark themes, 10 languages (English, Hindi, Punjabi, Chinese, Russian, Japanese, Spanish, French, German, Portuguese)
 - Tap back twice to exit from the jobs list or the login screen
@@ -82,7 +91,7 @@ jobbuddy/
 ├─ apps/
 │  ├─ api/              Express 5 HTTP API (thin layer over packages/core)
 │  ├─ web/              Next.js web app (talks to the API through its own server routes)
-│  ├─ mobile/           React Native Android app (embeds the API with nodejs-mobile)
+│  ├─ mobile/           React Native app for Android and iPhone (embeds the API with nodejs-mobile)
 │  └─ scraper/          Optional Python worker (job scraping, email finder)
 ├─ packages/
 │  ├─ shared/           zod schemas + types shared by api, web and mobile
@@ -92,7 +101,7 @@ jobbuddy/
 └─ docs/DEPLOY.md       hosting guide
 ```
 
-`apps/mobile` is the React Native Android app; see [apps/mobile/CODE_GUIDE.md](apps/mobile/CODE_GUIDE.md).
+`apps/mobile` is the React Native app for Android and iPhone; see [apps/mobile/CODE_GUIDE.md](apps/mobile/CODE_GUIDE.md).
 
 | Part | Technology |
 |---|---|
@@ -102,7 +111,7 @@ jobbuddy/
 | Database | PostgreSQL (Supabase) in production; PGlite (Postgres in WebAssembly) for local development and tests |
 | ORM | Drizzle |
 | Email | nodemailer (SMTP), imapflow (IMAP) |
-| Mobile | React Native 0.89 (Android), React Navigation, TanStack Query, zustand + MMKV, Reanimated; nodejs-mobile runs the backend on the device |
+| Mobile | React Native 0.89 (Android and iOS), React Navigation, TanStack Query, zustand + MMKV, Reanimated; nodejs-mobile runs the backend on the device |
 | Scraper | Python 3.10+ standard library server, BeautifulSoup, dnspython |
 | Web | Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn/ui, TanStack Query, react-hook-form |
 | Quality | ESLint, Prettier, Vitest, dependency-cruiser, knip |
@@ -273,7 +282,7 @@ To run the API tests against a real Postgres database, set `TEST_DATABASE_URL`. 
 - Request and response types come from `packages/shared`; don't hand-copy types.
 - A pre-commit hook lints and formats staged files.
 
-## Android app modes
+## Mobile app modes
 
 The mobile app is built in one of two modes, chosen at build time from `LOCAL_API_URL` and `LIVE_API_URL`:
 
@@ -282,15 +291,20 @@ The mobile app is built in one of two modes, chosen at build time from `LOCAL_AP
 | **local** | Runs inside the app (embedded Node.js) at `127.0.0.1` | Supabase in release builds, on-device PGlite in debug builds |
 | **live** | A hosted API at `LIVE_API_URL`; no Node.js in the app | Whatever the hosted API uses |
 
-### Releasing the Android app
+### Releasing the apps
 
-Push a version tag and GitHub Actions builds the app with the built-in server, publishes it on the releases page and updates the download link above:
+Push a version tag and GitHub Actions builds both apps with the built-in server, publishes them on the releases page and updates the download links above:
+
+- **Android:** a universal APK plus one per architecture (`arm64-v8a`, `x86_64`)
+- **iPhone:** an unsigned IPA with the Python worker
 
 ```sh
 git tag v1.0.0 && git push origin v1.0.0
 ```
 
-The build reads the app's settings from the `MOBILE_ENV` repository secret (the contents of `apps/mobile/.env`).
+The builds read the app's settings from the `MOBILE_ENV` repository secret (the contents of `apps/mobile/.env`). The iPhone build also needs the `PYTHON_APPLE_SUPPORT_URL` secret (the Python for iOS archive).
+
+To run the iPhone app from Xcode instead: `yarn workspace @jobbuddy/mobile ios:release` (see [apps/mobile/CODE_GUIDE.md](apps/mobile/CODE_GUIDE.md)).
 
 ## License
 
