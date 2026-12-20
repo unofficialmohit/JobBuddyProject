@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { RefreshControl, StyleSheet, View, type ViewStyle } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { spacing, useTheme } from '@mobile/theme';
@@ -47,18 +47,16 @@ export function Screen({
     <View style={[styles.root, { backgroundColor: colors.background }, pad]}>
       {preset === 'fixed' ? (
         <View style={[styles.root, padded && styles.padded, contentStyle]}>{children}</View>
-      ) : preset === 'form' ? (
+      ) : (
+        // every scrolling screen keeps a focused field above the keyboard (forms and inline fields alike)
         <KeyboardAwareScrollView
           bottomOffset={spacing.xl}
           contentContainerStyle={inner}
           keyboardShouldPersistTaps="handled"
+          refreshControl={preset === 'form' ? undefined : refresh}
         >
           {children}
         </KeyboardAwareScrollView>
-      ) : (
-        <ScrollView contentContainerStyle={inner} keyboardShouldPersistTaps="handled" refreshControl={refresh}>
-          {children}
-        </ScrollView>
       )}
       {footer ? (
         <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.background }]}>

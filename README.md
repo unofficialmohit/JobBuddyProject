@@ -312,4 +312,3 @@ To run the iPhone app from Xcode instead: `yarn workspace @jobbuddy/mobile ios:r
 ## License
 
 JobBuddy is free software under the [GNU Affero General Public License v3.0 only](LICENSE).
-It builds on open-source work, which will be credited in `THIRD_PARTY_NOTICES.md`.

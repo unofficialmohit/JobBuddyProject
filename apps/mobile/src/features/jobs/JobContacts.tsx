@@ -186,7 +186,7 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
           <Button
             label={tx('jobDetail.contacts.add')}
             icon={UserPlus}
-            variant={contacts?.length ? 'ghost' : 'outline'}
+            variant="outline"
             size="sm"
             onPress={() => setAdding(true)}
           />
