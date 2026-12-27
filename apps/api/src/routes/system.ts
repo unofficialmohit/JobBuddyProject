@@ -36,6 +36,7 @@ export function systemRoutes(core: Core, opts: SystemOptions) {
           ...(info.startedAt ? { startedAt: info.startedAt } : {}),
           ...(info.python ? { version: info.python } : {}),
           ...(info.version ? { workerVersion: info.version } : {}),
+          ...(info.scrapyVersion ? { scrapyVersion: info.scrapyVersion } : {}),
         };
       } catch (err) {
         python = { status: 'down', error: reason(err) };

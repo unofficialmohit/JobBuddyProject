@@ -37,7 +37,16 @@ type SearchQuery = {
 /** A company job board on an ATS. slug: greenhouse/lever/ashby board token; workday "tenant/wdN/site". */
 export type Board = { type: AtsType; slug: string; company: string; domain: string | null };
 
-export type AtsType = 'greenhouse' | 'lever' | 'ashby' | 'workday';
+export type AtsType =
+  | 'greenhouse'
+  | 'lever'
+  | 'ashby'
+  | 'workday'
+  | 'workable'
+  | 'pinpoint'
+  | 'recruitee'
+  | 'smartrecruiters'
+  | 'teamtailor';
 
 /** A real browser the host can lend (the phone app's hidden web view). */
 export type BrowserBridge = {
@@ -54,7 +63,7 @@ export type SourceContext = {
   boards: Board[];
   /** the optional scraper worker; null when SCRAPER_URL is not set */
   scraper: ScraperClient | null;
-  /** non-ATS company career pages the worker may read */
+  /** the company career page the worker reads now (the background scan passes one at a time; a refresh none) */
   careerPages: string[];
   /** set per refresh: one shared worker call for all enabled worker sources */
   scraperRun?: ScraperRun;

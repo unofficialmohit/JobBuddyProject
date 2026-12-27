@@ -59,7 +59,6 @@ export const base = {
     serviceText: 'Sends your approved emails on schedule and checks for replies.',
     notifyTitle: '{{sent}} of {{limit}} emails sent today',
     notifyQueued: '{{count}} waiting to send · {{replies}} replies today',
-    notifyIdle: 'Nothing waiting to send · {{replies}} replies today',
     close: 'Close',
   },
 

@@ -38,15 +38,17 @@ Every download is the app with its own built-in server: it works with the laptop
 - Several resumes: name them, pick a default, and choose which one each campaign attaches
 
 ### Finding jobs
-- Company job boards (Greenhouse, Lever, Ashby, Workday): about 80 built-in boards, a catalog of about 1,000 more checked boards from large companies and startups worldwide, and about 940 company career pages, read a few at a time in rotation so a refresh stays quick
+- Company job boards (Greenhouse, Lever, Ashby, Workday, Workable, Pinpoint, Recruitee, SmartRecruiters, Teamtailor): about 80 built-in boards, a catalog of about 1,000 more checked boards from large companies and startups worldwide, and about 900 company career pages
+- Background check of every company website (about 1,900): after a refresh, each site is read one at a time while you keep using the app; it carries on where it stopped after a restart, and each site ends as read or failed with the reason
 - Finds more startup boards on its own: recent Hacker News posts that link a Lever, Greenhouse or Ashby board add that company to the search
 - Remote boards and feeds: Remotive, RemoteOK, Jobicy, Himalayas, Arbeitnow, We Work Remotely, Hacker News "Who is hiring"
+- Regional job sites, used when your country matches: Get on Board (Latin America), MyCareersFuture (Singapore), and with the Python worker Built In (US), Job Bank (Canada), Jobberman (Nigeria, Ghana) and BrighterMonday (Kenya, Uganda, Tanzania)
 - Key-based APIs: Adzuna, Jooble, FindWork (enter keys in Settings → API keys)
 - With the optional Python worker: LinkedIn, Wellfound (with each job's full text from its posting page) and company career pages; on the phone, Naukri is read through a hidden in-app browser
 - Turn each source on or off; a source that needs a missing key stays off and says so
 - Polite fetching: timeouts, limited retries, and a source that rate-limits is skipped for the rest of that refresh; one failing source never fails the refresh
 - Duplicates stored once: company names ignore Inc/Ltd/Pvt/GmbH/LLC and punctuation, titles ignore case, a remote copy matches the same role in a city, and a second listing fills in missing salary, text and date
-- Refresh every 6 hours and on demand (with a spinner in the header); add a careers page, or paste a job link or job text
+- Refresh every 6 hours and on demand (with a spinner in the header); a refresh also starts the website check when the last full one is more than 6 hours old (24 hours for the automatic refresh); add a careers page, or paste a job link or job text
 - A job that came without its text reads its posting page when you open it (or tap Read the posting)
 - A salary in another currency than yours is not filtered by your salary range, and the job says so
 - Posted date and time on every job; search with a 2-second debounce; filters by bucket, status and work mode; sort by match or recency
@@ -60,6 +62,7 @@ Every download is the app with its own built-in server: it works with the laptop
 - A discovery waterfall that stops at the first confident contact: emails in the job post, the company website (robots.txt respected), the Python finder, Hunter, Tomba, Snov, Apollo, GetProspect, Skrap, LeadMagic, Prospeo, AI lookup (only addresses the AI quotes verbatim from the web), then guessed inboxes marked unverified
 - The Python finder crawls the company site, learns the address pattern from public sources, checks MX records with DNS, verifies over SMTP where allowed and scores each address
 - Company inboxes (hr@, careers@, sales@ …) are checked and shown on the job only when they are valid
+- The Python finder looks in the company site, web search, map listings, archived pages, GitHub, Hacker News hiring posts, npm, Packagist, Google Play app pages and research papers, all at the same time; addresses of package maintainers and paper authors only teach it the company's address format and are not offered as contacts
 - Turn each email finder on or off in Settings → Email finders; paid lookups are not repeated for the same company within 30 days
 - Add contacts by hand or import a CSV
 - Email one person from a job in two steps: pick who, then write it from a template, with an optional AI rephrase
@@ -75,11 +78,13 @@ Every download is the app with its own built-in server: it works with the laptop
 - Outbox: every thread with its steps, status and when the next email goes out
 
 ### Mobile app (Android and iPhone)
+- Website check button on the Jobs screen: a spinner while it runs and a tick when every site was checked; tap it for the progress, the time of the last full check and the status of each site
 - Runs the whole backend inside the phone (embedded Node.js), talking to your Supabase database, so it works with the laptop off
 - Keeps sending in the background (Android) with a foreground service and a live notification ("3 of 8 emails sent today · 4 waiting to send · 1 reply today"); shows only while emails are waiting to send, comes back a moment after it is swiped away, and has a Close button; asks to be excluded from battery optimisation
 - Runs the Python worker on the phone too (job scraping and email finding), on Android and iPhone
 - Live status while jobs refresh (which source is being read) and while looking up who to email (which finder is being checked), streamed from the server
 - Settings → System: status of the built-in server and the Python worker, with live logs you can copy
+- Settings → About app: version, build time and commit, and the React Native, Node.js, Python and Scrapy versions inside; checks GitHub for a newer build (also one replaced under the same version), downloads it with a progress bar, verifies it and opens Android's installer (on iPhone it opens the download page)
 - Animated launch screen, light and dark themes, 10 languages (English, Hindi, Punjabi, Chinese, Russian, Japanese, Spanish, French, German, Portuguese)
 - Import every API key from one JSON file in Settings → API keys
 - Tap back twice to exit from the jobs list or the login screen
@@ -169,9 +174,9 @@ The web app finds the API through `API_URL` (default `http://localhost:4000`). T
 
 ### Running the scraper (optional)
 
-The scraper is a small Python worker in `apps/scraper` that reads LinkedIn, Naukri, Wellfound and company career pages, and scrapes company sites for HR emails. The TypeScript API stays the only backend: it calls the worker, merges the results with its own, and works unchanged when the worker is off.
+The scraper is a small Python worker in `apps/scraper` that reads LinkedIn, Naukri, Wellfound, company career pages and the regional job sites (Built In, Job Bank, Jobberman, BrighterMonday), and scrapes company sites for HR emails. The TypeScript API stays the only backend: it calls the worker, merges the results with its own, and works unchanged when the worker is off.
 
-- Prerequisites: Python 3.10+ and `pip install -r apps/scraper/requirements.txt`.
+- Prerequisites: Python 3.10+ and `pip install -r apps/scraper/requirements.txt`. Career pages, Built In, Job Bank, Jobberman, BrighterMonday and the Python email finder fetch with [Scrapy](https://scrapy.org) (robots.txt respected on site crawls, one request at a time per site), and Settings says so under each of them; without Scrapy installed the worker falls back to its built-in fetcher.
 - Development: set `SCRAPER_URL=http://127.0.0.1:4100` in `apps/api/.env` (see `.env.example`) and run `yarn dev`; it starts the API, the web app and the worker. If Python is not installed the worker prints a notice and the rest keeps running.
 - Worker tests (offline): `yarn workspace @jobbuddy/scraper test:py`. They are not part of `yarn test`, so machines without Python are not affected.
 - Hosted API: run the worker on the same host (it listens on `127.0.0.1`, port `SCRAPER_PORT`, default 4100), then set `SCRAPER_URL` and the same `SCRAPER_TOKEN` for both the API and the worker. Do not expose the worker publicly.
@@ -243,6 +248,9 @@ All routes are under `/api/v1`. Everything except `/auth/*` needs `Authorization
 | GET | `/jobs/:id` | One job with its description and match reasons |
 | POST | `/jobs/refresh` | Fetch all sources now and score new jobs (one refresh per user at a time) |
 | GET | `/jobs/refresh/last` | Result of the last refresh |
+| GET / POST | `/jobs/site-scan` | Status of the company website check / check all sites again |
+| GET | `/jobs/site-scan/sites` | Every company site with its last result |
+| GET | `/jobs/site-scan/stream` | Live progress (server-sent events) |
 | PATCH | `/jobs/:id/match` | `{ "action": "shortlist" \| "dismiss" \| "undo" }` |
 | POST | `/jobs/:id/ai-score` | AI fit score for one job (needs an AI provider) |
 | POST | `/jobs/import` | Add a job from a link or pasted text |
@@ -309,6 +317,8 @@ Push a version tag and GitHub Actions builds both apps with the built-in server,
 ```sh
 git tag v1.0.0 && git push origin v1.0.0
 ```
+
+Installed apps find the new build in Settings → About app → Check for updates. Running a tag's build again replaces its files; the app sees that as an update too, because it compares the files' SHA-256 and upload time, not the version. The Android version code is the build time in minutes, so a newer build always installs over an older one.
 
 The builds read the app's settings from the `MOBILE_ENV` repository secret (the contents of `apps/mobile/.env`). The iPhone build also needs the `PYTHON_APPLE_SUPPORT_URL` secret (the Python for iOS archive).
 

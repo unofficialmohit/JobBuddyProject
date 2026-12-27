@@ -134,6 +134,8 @@ export type EmailFinderStatus = {
   enabled: boolean;
   ready: boolean;
   needs: 'key' | 'ai' | 'scraper' | null;
+  /** it fetches with Scrapy: the worker reads its pages, and Scrapy runs there */
+  scrapy: boolean;
 };
 
 /* ---------- company inboxes ---------- */

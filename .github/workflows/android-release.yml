@@ -30,6 +30,11 @@ jobs:
           java-version: 17
           cache: gradle
 
+      # Chaquopy runs pip with the same Python minor version as the app's (3.13, for Scrapy's Android packages)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
       - name: Install dependencies
         run: |
           corepack enable
@@ -46,9 +51,7 @@ jobs:
       - name: Version from the tag
         id: version
         run: |
-          name="${GITHUB_REF_NAME#v}"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "code=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
       - name: Build the APK (built-in server)
         working-directory: apps/mobile
@@ -60,8 +63,7 @@ jobs:
             ENVFILE=.env.build ./gradlew assembleRelease \
               -PreactNativeArchitectures=arm64-v8a,x86_64 \
               -PsplitApks=true \
-              -PappVersionName='${{ steps.version.outputs.name }}' \
-              -PappVersionCode='${{ steps.version.outputs.code }}' && exit 0
+              -PappVersionName='${{ steps.version.outputs.name }}' && exit 0
             echo "::warning::Gradle build failed (attempt $attempt), retrying in 30 s"
             sleep 30
           done

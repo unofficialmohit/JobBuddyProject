@@ -37,6 +37,7 @@ export type AppStackParams = {
   EmailFinders: undefined;
   RuntimeLogs: { runtime: 'node' | 'python' };
   ChangePassword: undefined;
+  About: undefined;
 };
 
 export type AppScreen<K extends keyof AppStackParams> = NativeStackScreenProps<AppStackParams, K>;

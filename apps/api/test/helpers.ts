@@ -29,7 +29,8 @@ export async function createTestApp(
       providerKeys: envProviderKeys,
       ...(scraper ? { scraper } : {}),
     },
-    { log: () => {}, ...deps },
+    // a refresh starts the scan of every company site: tests that want one pass their own few sites
+    { log: () => {}, companySites: [], ...deps },
   );
   const app = createApp(core, { webOrigin: 'http://localhost:3000', rateLimit: false, log: () => {}, ...appOptions });
   const prefix = `test-${crypto.randomBytes(4).toString('hex')}-`;

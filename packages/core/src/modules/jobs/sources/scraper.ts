@@ -2,11 +2,21 @@ import { SCRAPER_SOURCES, type ScraperSource } from '@jobbuddy/shared';
 import { parseSalaryText } from '@core/modules/jobs/infer';
 import { compact, makeJob } from '@core/modules/jobs/sources/common';
 import type { JobSourceAdapter, NormalizedJob, ScraperRun, SourceContext } from '@core/modules/jobs/types';
+import { servesCountry } from '@core/modules/jobs/sources/regional';
 import type { ScraperClient } from '@core/modules/scraper/client';
 
 /* Sources read by the optional scraper worker. One worker call per refresh serves all of them. */
 
 const PER_SOURCE_LIMIT = 50;
+
+/** The worker sources read with Scrapy where it runs; the others keep the worker's plain fetcher. */
+export const SCRAPY_SOURCES: readonly string[] = [
+  'careers',
+  'builtin',
+  'jobbank',
+  'jobberman',
+  'brightermonday',
+] satisfies ScraperSource[];
 
 /** Starts one worker call (made on first use) for every enabled worker source and hands each adapter its slice. */
 export function createScraperRun(
@@ -25,6 +35,7 @@ export function createScraperRun(
       remote: ctx.query.workModes.includes('remote') && !ctx.query.workModes.some(m => m !== 'remote'),
       limit: PER_SOURCE_LIMIT,
       careerPages: ctx.careerPages,
+      country: ctx.query.country,
     });
     const out = new Map<string, NormalizedJob[] | Error>();
     for (const r of results) {
@@ -68,10 +79,16 @@ export function createScraperRun(
 
 const workerAdapter = (name: ScraperSource): JobSourceAdapter => ({
   name,
-  enabled: ctx => !!ctx.scraper && (name !== 'careers' || ctx.careerPages.length > 0),
+  // the regional sites run only for users in their countries
+  enabled: ctx => !!ctx.scraper && servesCountry(name, ctx),
   fetchJobs: ctx => (ctx.scraperRun ? ctx.scraperRun.search(name) : Promise.resolve([])),
 });
 
 export const linkedin = workerAdapter('linkedin');
 export const wellfound = workerAdapter('wellfound');
 export const careers = workerAdapter('careers');
+/* Regional job sites the worker reads with Scrapy (urllib where Scrapy is not installed) */
+export const builtin = workerAdapter('builtin');
+export const jobbank = workerAdapter('jobbank');
+export const jobberman = workerAdapter('jobberman');
+export const brightermonday = workerAdapter('brightermonday');

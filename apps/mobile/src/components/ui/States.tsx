@@ -35,6 +35,23 @@ export function ErrorNote({ error }: { error: unknown }) {
   );
 }
 
+/** How far a long task is, from 0 to 1. */
+export function ProgressBar({ value, label }: { value: number; label: string }) {
+  const { colors } = useTheme();
+  const percent = Math.round(100 * Math.min(1, Math.max(0, value)));
+  return (
+    <View
+      style={[styles.track, { backgroundColor: colors.muted }]}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: 100, now: percent }}
+    >
+      <View style={[styles.bar, { backgroundColor: colors.primary, width: `${percent}%` }]} />
+    </View>
+  );
+}
+
 /** A soft pulsing block that keeps the layout's shape while data loads (still under reduced motion). */
 export function Skeleton({ height = 16, width = '100%' }: { height?: number; width?: DimensionValue }) {
   const { colors } = useTheme();
@@ -65,4 +82,6 @@ const styles = StyleSheet.create({
   action: { marginTop: spacing.xs, alignItems: 'flex-start' },
   list: { gap: spacing.md, paddingVertical: spacing.md },
   item: { gap: spacing.xs },
+  track: { height: 6, borderRadius: radius.pill, overflow: 'hidden' },
+  bar: { height: '100%' },
 });

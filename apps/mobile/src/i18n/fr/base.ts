@@ -59,7 +59,6 @@ export const base = {
     serviceText: 'Envoie vos e-mails approuvés à l’heure prévue et vérifie les réponses.',
     notifyTitle: '{{sent}} e-mails sur {{limit}} envoyés aujourd’hui',
     notifyQueued: '{{count}} en attente d’envoi · {{replies}} réponses aujourd’hui',
-    notifyIdle: 'Rien en attente d’envoi · {{replies}} réponses aujourd’hui',
     close: 'Fermer',
   },
 

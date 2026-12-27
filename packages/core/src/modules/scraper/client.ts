@@ -44,7 +44,7 @@ const workerEmail = z.object({
   role: nullable(z.string()),
   confidence: z.enum(['high', 'medium', 'low']).catch('low'),
   foundOn: nullable(z.string()),
-  /** 'smtp-verified' = a guessed address the mail server accepted, 'search' = seen in web search results or a map listing, 'commoncrawl' = seen in an archived copy of the site; older workers send nothing (scraped) */
+  /** 'smtp-verified' = a guessed address the mail server accepted, 'search' = published outside the company's site (web search, a map listing, a hiring post, an app page ...), 'commoncrawl' = seen in an archived copy of the site; older workers send nothing (scraped) */
   method: z.enum(['scraped', 'smtp-verified', 'search', 'commoncrawl']).catch('scraped'),
   verified: z.boolean().catch(false),
   /** the address's domain can receive mail: 'ok' (MX or A/AAAA), 'unknown' (DNS did not answer); older workers send nothing */
@@ -79,6 +79,9 @@ const healthResponse = z.object({
   version: z.string().optional(),
   startedAt: z.string().optional(),
   python: z.string().optional(),
+  /** true once Scrapy runs in the worker; null while it starts, false where it cannot (older workers send nothing) */
+  scrapy: z.boolean().nullish(),
+  scrapyVersion: z.string().optional(),
 });
 
 const logsResponse = z.object({
@@ -96,7 +99,7 @@ const logsResponse = z.object({
 export type WorkerLogs = z.output<typeof logsResponse>;
 
 /** What the worker says about itself (fresh, never cached). */
-export type WorkerInfo = { startedAt?: string; python?: string; version?: string };
+export type WorkerInfo = { startedAt?: string; python?: string; version?: string; scrapyVersion?: string };
 
 type JobsSearchRequest = {
   sources: string[];
@@ -105,6 +108,8 @@ type JobsSearchRequest = {
   remote: boolean;
   limit: number;
   careerPages: string[];
+  /** the profile's country (ISO code): regional sites pick their national domain from it */
+  country?: string;
 };
 
 export type ScraperConfig = { url: string; token?: string; searxngUrl?: string; githubToken?: string };
@@ -112,6 +117,8 @@ export type ScraperConfig = { url: string; token?: string; searxngUrl?: string; 
 export type ScraperClient = {
   /** true when the worker answered /v1/health recently (cached for 30 s) */
   healthy: () => Promise<boolean>;
+  /** true when the worker answered and Scrapy runs in it (same 30 s cache) */
+  usesScrapy: () => Promise<boolean>;
   /** asks /v1/health now (no cache); throws when the worker does not answer */
   info: () => Promise<WorkerInfo>;
   /** log lines after the cursor (needs the token); throws when the worker does not answer */
@@ -141,25 +148,30 @@ export function createScraperClient(
   const now = deps.now ?? Date.now;
   const base = config.url.replace(/\/+$/, '');
   const headers: Record<string, string> = config.token ? { 'x-scraper-token': config.token } : {};
-  let health: { at: number; ok: boolean } | null = null;
+  let health: { at: number; ok: boolean; scrapy: boolean } | null = null;
+
+  const checkHealth = async () => {
+    if (health && now() - health.at < HEALTH_TTL_MS) return health;
+    const body = await http
+      .json(`${base}/v1/health`, { timeoutMs: HEALTH_TIMEOUT_MS })
+      .then(b => healthResponse.safeParse(b).data)
+      .catch(() => undefined);
+    const ok = body?.ok === true;
+    health = { at: now(), ok, scrapy: ok && body.scrapy === true };
+    return health;
+  };
 
   return {
-    async healthy() {
-      if (health && now() - health.at < HEALTH_TTL_MS) return health.ok;
-      const ok = await http
-        .json(`${base}/v1/health`, { timeoutMs: HEALTH_TIMEOUT_MS })
-        .then(body => healthResponse.safeParse(body).data?.ok === true)
-        .catch(() => false);
-      health = { at: now(), ok };
-      return ok;
-    },
+    healthy: async () => (await checkHealth()).ok,
+
+    usesScrapy: async () => (await checkHealth()).scrapy,
 
     async info() {
       const body = await http.json(`${base}/v1/health`, { timeoutMs: HEALTH_TIMEOUT_MS });
       const parsed = healthResponse.safeParse(body);
       if (!parsed.success || !parsed.data.ok) throw new Error('The worker answered, but not as a healthy worker.');
-      const { startedAt, python, version } = parsed.data;
-      return { startedAt, python, version };
+      const { startedAt, python, version, scrapyVersion } = parsed.data;
+      return { startedAt, python, version, scrapyVersion };
     },
 
     async logs(after) {

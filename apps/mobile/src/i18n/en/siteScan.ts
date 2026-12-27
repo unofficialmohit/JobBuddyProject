@@ -1,0 +1,32 @@
+/** The background check of every company website: its header button, list and notification. */
+export const siteScanArea = {
+  siteScan: {
+    title: 'Company websites',
+    labelRunning: 'Company websites, checking {{done}} of {{total}}',
+    labelDone: 'Company websites, all checked',
+    reading: 'Checking {{name}} · {{done}} of {{total}} done',
+    starting: 'Starts after the refresh · {{done}} of {{total}} done',
+    paused: 'Paused at {{done}} of {{total}}. It continues by itself when JobBuddy is online.',
+    finished: 'All {{total}} websites checked',
+    never: 'Not checked yet. After a refresh, JobBuddy reads them one by one in the background.',
+    counts: '{{ok}} read · {{failed}} failed · {{added}}',
+    last: 'Last full check: {{when}}',
+    filter: {
+      all: 'All',
+      ok: 'Read',
+      failed: 'Failed',
+      waiting: 'Waiting',
+    },
+    found: 'Matching jobs: {{count}}',
+    noJobs: 'No matching jobs',
+    readingNow: 'Checking now…',
+    waiting: 'Waiting',
+    waitingSince: 'Waiting · last checked {{when}}',
+    now: 'Check all now',
+    again: 'Check all again',
+    resume: 'Continue now',
+    empty: 'No websites here',
+    notifyTitle: 'Checking company websites',
+    notifyText: '{{done}} of {{total}} done',
+  },
+};

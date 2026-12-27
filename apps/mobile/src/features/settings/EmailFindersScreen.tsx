@@ -82,6 +82,11 @@ export function EmailFindersScreen({ navigation }: AppScreen<'EmailFinders'>) {
                 <Text variant="small" color="textDim">
                   {text}
                 </Text>
+                {f.scrapy ? (
+                  <Text variant="small" color="textDim">
+                    {tx('finders.usesScrapy')}
+                  </Text>
+                ) : null}
               </View>
               <Switch
                 value={on}

@@ -64,7 +64,6 @@ export const base = {
     serviceText: 'Отправляет одобренные письма по расписанию и проверяет ответы.',
     notifyTitle: 'Сегодня отправлено {{sent}} из {{limit}} писем',
     notifyQueued: 'Ждут отправки: {{count}} · ответов сегодня: {{replies}}',
-    notifyIdle: 'Нечего отправлять · ответов сегодня: {{replies}}',
     close: 'Закрыть',
   },
 

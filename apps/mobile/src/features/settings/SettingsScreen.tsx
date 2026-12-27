@@ -3,6 +3,7 @@ import {
   Ban,
   Bot,
   FileText,
+  Info,
   KeyRound,
   LockKeyhole,
   LogOut,
@@ -111,6 +112,14 @@ export function SettingsScreen({ navigation }: TabScreen<'Settings'>) {
         </View>
       </Section>
       <SystemSection />
+      <View style={styles.about}>
+        <NavRow
+          icon={Info}
+          title={tx('about.title')}
+          hint={tx('about.rowHint')}
+          onPress={() => navigation.navigate('About')}
+        />
+      </View>
       <View style={styles.logout}>
         <Button variant="outline" icon={LogOut} label={tx('auth.logout')} onPress={confirmLogout} block />
       </View>
@@ -121,5 +130,6 @@ export function SettingsScreen({ navigation }: TabScreen<'Settings'>) {
 const styles = StyleSheet.create({
   app: { gap: spacing.md },
   list: { gap: spacing.xs },
+  about: { marginTop: spacing.xs },
   logout: { marginTop: spacing.xl },
 });

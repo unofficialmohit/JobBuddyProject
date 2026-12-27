@@ -32,6 +32,7 @@ import { TemplatesScreen } from '@mobile/features/outreach/TemplatesScreen';
 import { ThreadScreen } from '@mobile/features/outreach/ThreadScreen';
 import { ChangePasswordScreen } from '@mobile/features/settings/ChangePasswordScreen';
 import { EmailFindersScreen } from '@mobile/features/settings/EmailFindersScreen';
+import { AboutScreen } from '@mobile/features/settings/about/AboutScreen';
 import { JobSourcesScreen } from '@mobile/features/settings/JobSourcesScreen';
 import { SettingsFormScreen } from '@mobile/features/settings/SettingsFormScreen';
 import { SettingsScreen } from '@mobile/features/settings/SettingsScreen';
@@ -130,6 +131,7 @@ function SignedIn() {
       <AppStack.Screen name="JobSources" component={JobSourcesScreen} />
       <AppStack.Screen name="EmailFinders" component={EmailFindersScreen} />
       <AppStack.Screen name="RuntimeLogs" component={RuntimeLogsScreen} />
+      <AppStack.Screen name="About" component={AboutScreen} />
       <AppStack.Screen name="ChangePassword" component={ChangePasswordScreen} />
     </AppStack.Navigator>
   );

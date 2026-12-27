@@ -13,6 +13,7 @@ export const findersArea = {
       scraper: 'Nécessite le worker de scraping.',
     },
     ready: 'Prêt',
+    usesScrapy: 'Utilise Scrapy',
     addKey: 'Ajoutez-la dans Clés d’API',
     on: 'activé',
     offState: 'désactivé',
@@ -28,7 +29,7 @@ export const findersArea = {
     about: {
       website: 'Lit les adresses publiées sur le site de l’entreprise.',
       scraper:
-        'Notre propre logique : parcourt le site et le web, devine des boîtes courantes et les vérifie auprès du serveur de messagerie.',
+        'Lit le site de l’entreprise, la recherche web, les fiches cartographiques, les pages archivées, GitHub, les offres sur Hacker News, npm, Packagist, Google Play et les articles scientifiques, puis devine des boîtes courantes et les vérifie auprès du serveur de messagerie.',
       ai: 'Utilise votre fournisseur d’IA pour trouver les RH et le format d’adresse de l’entreprise.',
       pattern: 'Devine des boîtes comme careers@ quand rien de réel n’est trouvé.',
     },

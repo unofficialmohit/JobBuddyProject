@@ -8,9 +8,10 @@ import sys
 import threading
 import time
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import __version__, emails, logs
+from . import __version__, crawler, emails, logs
 from .http import Fetcher, HttpError
 from .jobs import SOURCE_NAMES, SOURCES
 from .normalize import bare_domain
@@ -60,11 +61,11 @@ def run_jobs_search(body, fetcher):
         "remote": bool(body.get("remote")),
         "limit": max(1, min(limit, 100)),
         "careerPages": _str_list(body.get("careerPages"), "careerPages"),
+        "country": body.get("country").strip().lower() if isinstance(body.get("country"), str) else None,
     }
-    results = []
-    for name in names:
-        if name == "careers" and not params["careerPages"]:
-            continue
+    names = [n for n in names if n != "careers" or params["careerPages"]]
+
+    def run(name):
         started = time.monotonic()
         jobs, error = [], None
         try:
@@ -73,10 +74,12 @@ def run_jobs_search(body, fetcher):
             error = str(exc)
         except Exception as exc:  # one broken parser must not take the run down
             error = "%s failed: %s" % (name, exc)
-        results.append({
-            "source": name, "jobs": jobs, "error": error,
-            "durationMs": int((time.monotonic() - started) * 1000),
-        })
+        return {"source": name, "jobs": jobs, "error": error,
+                "durationMs": int((time.monotonic() - started) * 1000)}
+
+    # the sources read different sites: run them side by side (the fetcher keeps one request at a time per host)
+    with ThreadPoolExecutor(max_workers=max(1, len(names))) as pool:
+        results = list(pool.map(run, names))
     return {"results": results}
 
 
@@ -102,7 +105,9 @@ def run_emails_scrape(body, fetcher):
     if token is not None and not isinstance(token, str):
         raise BadRequest("githubToken must be a string")
     token = token or os.environ.get("GITHUB_TOKEN") or None
-    return emails.scrape(fetcher, company, domain, pages, max_pages, names, searxng_url=searxng, github_token=token)
+    # every page the finder reads goes through Scrapy where it runs: the site, web search, GitHub, Common Crawl
+    with crawler.scrapy_requests(fetcher) as web:
+        return emails.scrape(web, company, domain, pages, max_pages, names, searxng_url=searxng, github_token=token)
 
 
 def make_handler(token, fetcher_factory):
@@ -152,7 +157,9 @@ def make_handler(token, fetcher_factory):
             if path == "/v1/health":
                 return self._send(200, {
                     "ok": True, "version": __version__, "sources": SOURCE_NAMES,
+                    "emailSources": emails.SOURCE_NAMES,
                     "startedAt": STARTED_AT, "python": platform.python_version(),
+                    **crawler.status(),
                 })
             if not self._authorized():
                 return self._error(401, "UNAUTHORIZED", "Missing or invalid X-Scraper-Token")
@@ -202,6 +209,7 @@ def start(port=4100, token=None, fetcher_factory=None):
     port 0 to pick a free port, then read ``thread.server.server_address[1]``.
     """
     server = make_server(port, token, fetcher_factory)
+    crawler.warm_up()
     thread = threading.Thread(target=server.serve_forever, name="jobbuddy-scraper", daemon=True)
     thread.server = server
     thread.start()
@@ -212,6 +220,7 @@ def main():
     port = int(os.environ.get("SCRAPER_PORT") or 4100)
     token = os.environ.get("SCRAPER_TOKEN") or None
     server = make_server(port, token)
+    crawler.warm_up()
     print("JobBuddy scraper %s listening on 127.0.0.1:%d%s" % (
         __version__, server.server_address[1], " (token required)" if token else ""), flush=True)
     try:

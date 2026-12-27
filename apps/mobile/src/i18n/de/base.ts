@@ -59,7 +59,6 @@ export const base = {
     serviceText: 'Sendet deine freigegebenen E-Mails planmäßig und prüft auf Antworten.',
     notifyTitle: 'Heute {{sent}} von {{limit}} E-Mails gesendet',
     notifyQueued: '{{count}} warten auf Versand · heute {{replies}} Antworten',
-    notifyIdle: 'Nichts wartet auf Versand · heute {{replies}} Antworten',
     close: 'Schließen',
   },
 

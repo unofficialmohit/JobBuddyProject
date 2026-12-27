@@ -48,6 +48,31 @@ export function jobRoutes(core: Core) {
     res.json({ last: await core.jobs.lastRun(userIdOf(req)) });
   });
 
+  /** The background scan of every company site: where it stands, and when the last complete one ended. */
+  r.get('/site-scan', async (req, res) => {
+    res.json({ scan: await core.jobs.siteScan.status(userIdOf(req)) });
+  });
+
+  /** Starts a full scan now, however recent the last one is (a running or unfinished one just goes on). */
+  r.post('/site-scan', (req, res) => {
+    core.jobs.siteScan.start(userIdOf(req), 0);
+    res.status(202).json({ started: true });
+  });
+
+  r.get('/site-scan/sites', async (req, res) => {
+    res.json({ sites: await core.jobs.siteScan.sites(userIdOf(req)) });
+  });
+
+  /** Live progress of the scan, one event per site: the same stream shape as a refresh. */
+  r.get('/site-scan/stream', (req, res) => {
+    const userId = userIdOf(req);
+    streamProgress(req, res, {
+      field: 'scan',
+      current: () => core.jobs.siteScan.progress(userId),
+      subscribe: fn => core.jobs.siteScan.onProgress(userId, fn),
+    });
+  });
+
   /** Each job source: on/off, whether it can run, and how its latest run went. */
   r.get('/sources', async (req, res) => {
     res.json({ sources: await core.jobs.sources(userIdOf(req)) });

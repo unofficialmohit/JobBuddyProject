@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useInfiniteQuery, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useInfiniteQuery,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type {
   JobSource,
   JobSourcesInput,
@@ -24,6 +31,9 @@ import type {
   MatchBucket,
   MatchStatus,
   RefreshResult,
+  SiteCheck,
+  SiteScanEvent,
+  SiteScanStatus,
   WorkMode,
 } from '@jobbuddy/shared';
 import { api, openEventStream, SLOW_TIMEOUT_MS } from '@mobile/api/client';
@@ -220,6 +230,102 @@ export function useDiscoverContacts() {
       client.setQueryData(qk.jobContacts(jobId), result.contacts);
       return client.invalidateQueries({ queryKey: qk.contacts() });
     },
+  });
+}
+
+/** Where the background scan of every company website stands. */
+export const siteScanQuery = queryOptions({
+  queryKey: qk.siteScan,
+  queryFn: async () => (await api<{ scan: SiteScanStatus }>('/jobs/site-scan')).scan,
+});
+
+export const isScanning = (scan: SiteScanStatus | undefined) => scan?.state === 'running' || scan?.state === 'paused';
+
+/** Every company website with how its latest read went. */
+export const useSiteChecks = () =>
+  useQuery({
+    queryKey: qk.siteChecks,
+    queryFn: async () => (await api<{ sites: SiteCheck[] }>('/jobs/site-scan/sites')).sites,
+  });
+
+/** How long the server holds the stream open for a scan to start: one cut short goes on ~30 s after app start. */
+const SCAN_WAIT_MS = 40_000;
+const SCAN_REOPEN_MS = 3000;
+/** The stream's text stays in memory while it is open, so a long scan opens a new one every so many events. */
+const SCAN_EVENTS_PER_STREAM = 300;
+
+/**
+ * The scan's status, kept live by a stream while it is unfinished or a refresh (which starts it) runs. Each site's
+ * result goes straight into the loaded list. When the scan ends, the job list reloads.
+ */
+export function useSiteScan(refreshing: boolean) {
+  const client = useQueryClient();
+  const { data: scan } = useQuery(siteScanQuery);
+  const follow = isScanning(scan) || refreshing;
+
+  useEffect(() => {
+    if (!follow) return;
+    let stopped = false;
+    let close: () => void = () => {};
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const open = () => {
+      let events = 0;
+      let replaced = false;
+      close = openEventStream(`/jobs/site-scan/stream?wait=${SCAN_WAIT_MS}`, {
+        onData: data => {
+          if (replaced) return;
+          const { status, site } = (data as { scan: SiteScanEvent }).scan;
+          const before = client.getQueryData<SiteScanStatus>(qk.siteScan);
+          client.setQueryData(qk.siteScan, status);
+          // a new scan: every site is waiting again
+          if (before?.startedAt !== status.startedAt) void client.invalidateQueries({ queryKey: qk.siteChecks });
+          else if (site)
+            client.setQueryData<SiteCheck[]>(qk.siteChecks, list => list?.map(s => (s.id === site.id ? site : s)));
+          if (++events >= SCAN_EVENTS_PER_STREAM) {
+            replaced = true;
+            close();
+            open();
+            void client.invalidateQueries({ queryKey: qk.siteChecks });
+          }
+        },
+        onDone: () => void next(),
+      });
+    };
+    /** The stream closed: the scan ended, or the connection did (then follow it again). */
+    const next = async () => {
+      const now = await client.fetchQuery({ ...siteScanQuery, staleTime: 0 }).catch(() => null);
+      if (stopped) return;
+      if (now?.state !== 'done') timer = setTimeout(open, SCAN_REOPEN_MS);
+      else for (const queryKey of [qk.siteChecks, qk.jobs()]) void client.invalidateQueries({ queryKey });
+    };
+    open();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      close();
+    };
+  }, [client, follow]);
+
+  return scan;
+}
+
+/** Scans every website now, or goes on with an unfinished scan. */
+export function useStartSiteScan() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api('/jobs/site-scan', { method: 'POST' }),
+    onSuccess: () =>
+      client.setQueryData<SiteScanStatus>(
+        qk.siteScan,
+        s =>
+          s && {
+            ...s,
+            state: 'running',
+            current: null,
+            ...(s.state === 'paused' ? {} : { done: 0, failed: 0, added: 0 }),
+          },
+      ),
   });
 }
 

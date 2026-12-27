@@ -337,6 +337,37 @@ export const refreshRuns = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * The user's latest scan of every company website (one row, reused). It is unfinished while `finishedAt` is empty
+ * or older than `startedAt`; `finishedAt` keeps the time of the last complete scan meanwhile.
+ */
+export const siteScans = pgTable('site_scans', {
+  userId: userRef().primaryKey(),
+  startedAt: timestamp({ withTimezone: true }).notNull(),
+  finishedAt: timestamp({ withTimezone: true }),
+  total: integer().notNull(),
+  /** jobs new to the database in this scan */
+  added: integer().notNull().default(0),
+}).enableRLS();
+
+/** How the latest read of each company website went. Read in the current scan when newer than its start. */
+export const siteChecks = pgTable(
+  'site_checks',
+  {
+    userId: userRef(),
+    /** normalized company name (see companies.key) */
+    site: text().notNull(),
+    status: text().$type<'ok' | 'failed'>().notNull(),
+    jobs: integer().notNull(),
+    error: text(),
+    checkedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  t => [
+    primaryKey({ columns: [t.userId, t.site] }),
+    check('site_checks_status_check', sql`${t.status} in ('ok', 'failed')`),
+  ],
+).enableRLS();
+
 /* ---------- contacts ---------- */
 
 /** People and inboxes to email about a company's jobs. Private to the user who found or added them. */

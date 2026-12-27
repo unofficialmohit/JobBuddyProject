@@ -13,6 +13,7 @@ export const findersArea = {
       scraper: 'Needs the scraper worker.',
     },
     ready: 'Ready',
+    usesScrapy: 'Uses Scrapy',
     addKey: 'Add it in API keys',
     on: 'on',
     offState: 'off',
@@ -28,7 +29,7 @@ export const findersArea = {
     about: {
       website: 'Reads the company website for published addresses.',
       scraper:
-        'Our own logic: crawls the site and the web, guesses common inboxes and checks them with the mail server.',
+        'Reads the company site, web search, map listings, archived pages, GitHub, Hacker News hiring posts, npm, Packagist, Google Play and research papers, then guesses common inboxes and checks them with the mail server.',
       ai: "Uses your AI provider to find HR people and the company's address format.",
       pattern: 'Guesses inboxes like careers@ when nothing real was found.',
     },

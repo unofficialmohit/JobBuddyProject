@@ -43,10 +43,11 @@ else
 fi
 
 # certifi supplies the CA bundle (iOS Python has no system one); the bridge points SSL_CERT_FILE at it.
-# Pure-Python dependencies only: no native wheels are needed (beautifulsoup4 + soupsieve, html.parser).
+# Pure-Python dependencies only (requirements-base.txt): Scrapy needs lxml, which has no iOS build yet, so the
+# iPhone worker crawls with its urllib fetcher (jobbuddy_scraper/crawler.py falls back on its own).
 rm -rf "$out/app_packages"
 python3 -m pip install --quiet --disable-pip-version-check --no-compile --target "$out/app_packages" \
-  -r "$scraper/requirements.txt" certifi
+  -r "$scraper/requirements-base.txt" certifi
 if find "$out/app_packages" -name '*.so' | grep -q .; then
   echo "✖ A dependency ships native code; only pure-Python packages are supported here." >&2
   exit 1

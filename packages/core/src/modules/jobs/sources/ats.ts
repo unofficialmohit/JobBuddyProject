@@ -1,6 +1,6 @@
 import { HttpError, mapLimit, type Http } from '@core/modules/jobs/http';
 import { salaryFrom, type Salary } from '@core/modules/jobs/infer';
-import { compact, makeJob, relativePosted } from '@core/modules/jobs/sources/common';
+import { compact, makeJob, parseRssItems, relativePosted } from '@core/modules/jobs/sources/common';
 import { htmlToText } from '@core/modules/jobs/text';
 import type { AtsType, Board, JobSourceAdapter, NormalizedJob, SourceContext } from '@core/modules/jobs/types';
 import { countryName } from '@core/modules/matching/location';
@@ -10,14 +10,18 @@ import { countryName } from '@core/modules/matching/location';
 /** Boards read at once per type. Workday shares one rate limit across every company, so it goes gently. */
 const BOARD_CONCURRENCY: Partial<Record<AtsType, number>> = { workday: 2 };
 
+type FetchBoard = (ctx: SourceContext, board: Board) => Promise<NormalizedJob[]>;
+const boardFetchers = {} as Record<AtsType, FetchBoard>;
+
+/** Reads one company's board. Throws when it cannot be read (a refresh logs and skips such boards). */
+export const fetchBoard: FetchBoard = (ctx, board) => boardFetchers[board.type](ctx, board);
+
 /**
  * Runs one board fetcher over every board of its type. A failing board is logged and skipped;
  * once the host answers 429 the remaining boards of that type are skipped for this refresh.
  */
-function boardAdapter(
-  type: AtsType,
-  fetchBoard: (ctx: SourceContext, board: Board) => Promise<NormalizedJob[]>,
-): JobSourceAdapter {
+function boardAdapter(type: AtsType, fetchOne: FetchBoard): JobSourceAdapter {
+  boardFetchers[type] = fetchOne;
   return {
     name: type,
     enabled: ctx => ctx.boards.some(b => b.type === type),
@@ -27,7 +31,7 @@ function boardAdapter(
       const results = await mapLimit(boards, BOARD_CONCURRENCY[type] ?? 4, async board => {
         if (limited) return [];
         try {
-          return await fetchBoard(ctx, board);
+          return await fetchOne(ctx, board);
         } catch (err) {
           if (err instanceof HttpError && err.status === 429) {
             if (!limited) ctx.log(`${type}: rate-limited, skipping the rest of its boards this time`);
@@ -363,6 +367,262 @@ export const workday = boardAdapter('workday', async (ctx, board) => {
   );
 });
 
+/* ---------------- Workable ---------------- */
+
+type WorkableJob = {
+  title?: string;
+  shortcode?: string;
+  url?: string;
+  telecommuting?: boolean;
+  published_on?: string;
+  created_at?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  locations?: { city?: string; region?: string; country?: string; hidden?: boolean }[];
+  description?: string;
+};
+
+function mapWorkable(board: Board, j: WorkableJob): NormalizedJob | null {
+  const place = (...bits: (string | undefined)[]) => [...new Set(bits.filter(Boolean))].join(', ');
+  const listed = (j.locations ?? []).filter(l => !l.hidden).map(l => place(l.city, l.region, l.country));
+  const places = listed.length ? listed : [place(j.city, j.state, j.country)];
+  return makeJob({
+    source: 'workable',
+    externalId: j.shortcode,
+    company: board.company,
+    title: j.title,
+    location: [...new Set(places.filter(Boolean))].join('; '),
+    declaredMode: j.telecommuting ? 'remote' : null,
+    description: htmlToText(j.description),
+    url: j.url ?? (j.shortcode ? `https://apply.workable.com/j/${j.shortcode}` : ''),
+    postedAt: j.published_on ?? j.created_at,
+    ...ats(board),
+  });
+}
+
+/** Every open job of a Workable account, with descriptions, in one request. */
+const workableBoard = (http: Http, slug: string) =>
+  http.json<{ jobs?: WorkableJob[] }>(
+    `https://apply.workable.com/api/v1/widget/accounts/${slugPart(slug)}?details=true`,
+  );
+
+export const workable = boardAdapter('workable', async (ctx, board) => {
+  const data = await workableBoard(ctx.http, board.slug);
+  return compact((data.jobs ?? []).filter(j => ctx.relevant(j.title ?? '')).map(j => mapWorkable(board, j)));
+});
+
+/* ---------------- Pinpoint ---------------- */
+
+type PinpointJob = {
+  id?: string | number;
+  title?: string;
+  url?: string;
+  workplace_type?: string;
+  location?: { city?: string; province?: string; name?: string } | null;
+  description?: string;
+  key_responsibilities?: string;
+  key_responsibilities_header?: string;
+  skills_knowledge_expertise?: string;
+  skills_knowledge_expertise_header?: string;
+  benefits?: string;
+  benefits_header?: string;
+  compensation_visible?: boolean;
+  compensation_minimum?: number | null;
+  compensation_maximum?: number | null;
+  compensation_currency?: string | null;
+  compensation_frequency?: string | null;
+};
+
+function mapPinpoint(board: Board, j: PinpointJob): NormalizedJob | null {
+  const section = (header: string | undefined, body: string | undefined) =>
+    body ? [header, htmlToText(body)].filter(Boolean).join('\n') : '';
+  const l = j.location;
+  return makeJob({
+    source: 'pinpoint',
+    externalId: j.id,
+    company: board.company,
+    title: j.title,
+    location: l ? [...new Set([l.city, l.province, l.name].filter(Boolean))].join(', ') : '',
+    declaredMode: j.workplace_type,
+    description: [
+      htmlToText(j.description),
+      section(j.key_responsibilities_header, j.key_responsibilities),
+      section(j.skills_knowledge_expertise_header, j.skills_knowledge_expertise),
+      section(j.benefits_header, j.benefits),
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
+    url: j.url,
+    salary: j.compensation_visible
+      ? salaryFrom(j.compensation_minimum, j.compensation_maximum, j.compensation_currency, j.compensation_frequency)
+      : null,
+    ...ats(board),
+  });
+}
+
+/** Every open job of a Pinpoint site (slug = the "acme" of acme.pinpointhq.com), with descriptions. */
+const pinpointBoard = (http: Http, slug: string) =>
+  http.json<{ data?: PinpointJob[] }>(`https://${slugPart(slug)}.pinpointhq.com/postings.json`);
+
+export const pinpoint = boardAdapter('pinpoint', async (ctx, board) => {
+  const data = await pinpointBoard(ctx.http, board.slug);
+  return compact((data.data ?? []).filter(j => ctx.relevant(j.title ?? '')).map(j => mapPinpoint(board, j)));
+});
+
+/* ---------------- Recruitee ---------------- */
+
+type RecruiteeOffer = {
+  id?: number;
+  title?: string;
+  careers_url?: string;
+  location?: string;
+  city?: string;
+  country?: string;
+  remote?: boolean;
+  hybrid?: boolean;
+  on_site?: boolean;
+  published_at?: string;
+  created_at?: string;
+  description?: string;
+  requirements?: string;
+  company_name?: string;
+  salary?: {
+    min?: string | number | null;
+    max?: string | number | null;
+    currency?: string | null;
+    period?: string | null;
+  };
+};
+
+function mapRecruitee(board: Board, j: RecruiteeOffer): NormalizedJob | null {
+  const s = j.salary;
+  return makeJob({
+    source: 'recruitee',
+    externalId: j.id,
+    company: j.company_name || board.company,
+    title: j.title,
+    location: j.location || [j.city, j.country].filter(Boolean).join(', '),
+    declaredMode: j.remote ? 'remote' : j.hybrid ? 'hybrid' : j.on_site ? 'onsite' : null,
+    description: [htmlToText(j.description), htmlToText(j.requirements)].filter(Boolean).join('\n\n'),
+    url: j.careers_url,
+    postedAt: j.published_at ?? j.created_at,
+    salary: s ? salaryFrom(Number(s.min) || null, Number(s.max) || null, s.currency, s.period) : null,
+    ...ats(board),
+  });
+}
+
+/** Every open offer of a Recruitee company (slug = the "acme" of acme.recruitee.com), with descriptions. */
+const recruiteeBoard = (http: Http, slug: string) =>
+  http.json<{ offers?: RecruiteeOffer[] }>(`https://${slugPart(slug)}.recruitee.com/api/offers/`);
+
+export const recruitee = boardAdapter('recruitee', async (ctx, board) => {
+  const data = await recruiteeBoard(ctx.http, board.slug);
+  return compact((data.offers ?? []).filter(j => ctx.relevant(j.title ?? '')).map(j => mapRecruitee(board, j)));
+});
+
+/* ---------------- SmartRecruiters ---------------- */
+
+type SmartPosting = {
+  id: string;
+  name?: string;
+  releasedDate?: string;
+  company?: { name?: string; identifier?: string };
+  location?: {
+    city?: string;
+    region?: string;
+    country?: string;
+    remote?: boolean;
+    hybrid?: boolean;
+    fullLocation?: string;
+  };
+  postingUrl?: string;
+  jobAd?: { sections?: Record<string, { title?: string; text?: string } | undefined> };
+};
+
+/** Big employers list thousands of postings: read the newest pages only, and details for relevant titles. */
+const SMART_PAGE = 100;
+const SMART_MAX_PAGES = 3;
+const SMART_MAX_DETAILS = 30;
+const smartBase = (slug: string) => `https://api.smartrecruiters.com/v1/companies/${slugPart(slug)}/postings`;
+
+/** "de" → "Germany" for display; the code itself (upper-cased) when the runtime has no region names. */
+function regionName(code: string): string {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'region' }).of(code.toUpperCase()) ?? code.toUpperCase();
+  } catch {
+    return code.toUpperCase();
+  }
+}
+
+function mapSmart(board: Board, j: SmartPosting): NormalizedJob | null {
+  const l = j.location;
+  const sections = j.jobAd?.sections ?? {};
+  const description = ['jobDescription', 'qualifications', 'additionalInformation', 'companyDescription']
+    .map(k => sections[k])
+    .filter(x => x?.text)
+    .map(x => [x!.title, htmlToText(x!.text)].filter(Boolean).join('\n'))
+    .join('\n\n');
+  return makeJob({
+    source: 'smartrecruiters',
+    externalId: j.id,
+    company: j.company?.name || board.company,
+    title: j.name,
+    location:
+      l?.fullLocation || [l?.city, l?.region, l?.country ? regionName(l.country) : null].filter(Boolean).join(', '),
+    declaredMode: l?.remote ? 'remote' : l?.hybrid ? 'hybrid' : null,
+    description,
+    url:
+      j.postingUrl || `https://jobs.smartrecruiters.com/${encodeURIComponent(board.slug)}/${encodeURIComponent(j.id)}`,
+    postedAt: j.releasedDate,
+    ...ats(board),
+  });
+}
+
+export const smartrecruiters = boardAdapter('smartrecruiters', async (ctx, board) => {
+  const base = smartBase(board.slug);
+  const listed: SmartPosting[] = [];
+  for (let page = 0; page < SMART_MAX_PAGES; page++) {
+    const data = await ctx.http.json<{ content?: SmartPosting[]; totalFound?: number }>(
+      `${base}?limit=${SMART_PAGE}&offset=${page * SMART_PAGE}`,
+    );
+    listed.push(...(data.content ?? []));
+    if ((data.content ?? []).length < SMART_PAGE || listed.length >= (data.totalFound ?? 0)) break;
+  }
+  // the list has no description: fetch details only for relevant titles
+  const wanted = listed.filter(j => ctx.relevant(j.name ?? '')).slice(0, SMART_MAX_DETAILS);
+  const details = await mapLimit(wanted, 3, j => ctx.http.json<SmartPosting>(`${base}/${encodeURIComponent(j.id)}`));
+  return compact(
+    wanted.map((j, i) => mapSmart(board, details[i]?.status === 'fulfilled' ? { ...j, ...details[i].value } : j)),
+  );
+});
+
+/* ---------------- Teamtailor ---------------- */
+
+/** Teamtailor's public feed is RSS (its JSON API needs a key): acme.teamtailor.com/jobs.rss */
+const teamtailorFeed = (http: Http, slug: string) => http.text(`https://${slugPart(slug)}.teamtailor.com/jobs.rss`);
+
+function mapTeamtailor(board: Board, item: Record<string, string>): NormalizedJob | null {
+  const status = (item.remotestatus ?? '').toLowerCase();
+  return makeJob({
+    source: 'teamtailor',
+    externalId: item.guid || item.link,
+    company: board.company,
+    title: item.title,
+    location: [item['tt:city'] || item['tt:name'], item['tt:country']].filter(Boolean).join(', '),
+    declaredMode: status === 'fully' || status === 'remote' ? 'remote' : status === 'hybrid' ? 'hybrid' : null,
+    description: htmlToText(item.description),
+    url: item.link,
+    postedAt: item.pubdate,
+    ...ats(board),
+  });
+}
+
+export const teamtailor = boardAdapter('teamtailor', async (ctx, board) => {
+  const items = parseRssItems(await teamtailorFeed(ctx.http, board.slug));
+  return compact(items.filter(i => ctx.relevant(i.title ?? '')).map(i => mapTeamtailor(board, i)));
+});
+
 /* ---------------- one posting (paste-link import) ---------------- */
 
 /** Fetches a single posting from its board API. `jobId` is the posting id, or the "/job/…" path on Workday. */
@@ -381,6 +641,26 @@ export async function fetchPosting(http: Http, board: Board, jobId: string): Pro
       if (!bases || !jobId.startsWith('/job/')) return null;
       const detail = await http.json<WorkdayDetail>(`${bases.api}${jobId}`, { headers: bases.headers });
       return mapWorkday(board, bases.site, jobId, detail);
+    }
+    case 'workable': {
+      const job = (await workableBoard(http, board.slug)).jobs?.find(j => j.shortcode === jobId);
+      return job ? mapWorkable(board, job) : null;
+    }
+    case 'pinpoint': {
+      const job = (await pinpointBoard(http, board.slug)).data?.find(j => j.url?.includes(`/postings/${jobId}`));
+      return job ? mapPinpoint(board, job) : null;
+    }
+    case 'recruitee': {
+      const job = (await recruiteeBoard(http, board.slug)).offers?.find(
+        j => String(j.id) === jobId || j.careers_url?.includes(`/o/${jobId}`),
+      );
+      return job ? mapRecruitee(board, job) : null;
+    }
+    case 'smartrecruiters':
+      return mapSmart(board, await http.json<SmartPosting>(`${smartBase(board.slug)}/${encodeURIComponent(jobId)}`));
+    case 'teamtailor': {
+      const item = parseRssItems(await teamtailorFeed(http, board.slug)).find(i => i.link?.includes(`/jobs/${jobId}`));
+      return item ? mapTeamtailor(board, item) : null;
     }
   }
 }

@@ -1,3 +1,4 @@
+import { aboutArea } from '@mobile/i18n/zh/about';
 import { accountArea } from '@mobile/i18n/zh/accountArea';
 import { base } from '@mobile/i18n/zh/base';
 import { campaignArea } from '@mobile/i18n/zh/campaignArea';
@@ -8,6 +9,7 @@ import { outreachArea } from '@mobile/i18n/zh/outreachArea';
 import { placeholdersArea } from '@mobile/i18n/zh/placeholders';
 import { resumesArea } from '@mobile/i18n/zh/resumesArea';
 import { jobToolsArea } from '@mobile/i18n/zh/jobTools';
+import { siteScanArea } from '@mobile/i18n/zh/siteScan';
 import { systemArea } from '@mobile/i18n/zh/systemArea';
 import type { Strings } from '@mobile/i18n/types';
 
@@ -24,4 +26,6 @@ export const zh = {
   ...findersArea,
   ...resumesArea,
   ...jobToolsArea,
+  ...siteScanArea,
+  ...aboutArea,
 } satisfies Strings;

@@ -1,10 +1,12 @@
 """Generic company career pages.
 
 Order of attempts per page: JSON-LD ``JobPosting`` -> links/embeds to common ATS boards
-(Greenhouse, Lever, Ashby, Workday) -> heuristic job links on the page.
+(Greenhouse, Lever, Ashby, Workday, Workable, Pinpoint, Recruitee, SmartRecruiters, Teamtailor) -> heuristic job links on the page.
+The pages are fetched with Scrapy when it is installed (see crawler.py), otherwise with the urllib fetcher.
 """
 
 import hashlib
+import logging
 import re
 import threading
 import time
@@ -13,9 +15,13 @@ from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
+from .. import crawler
 from ..http import HttpError, RateLimited
 from ..normalize import (clean_text, domain_of, extract_jsonld_postings, job_from_jsonld,
-                         make_job, matches_keywords)
+                         make_job)
+from .sites import matches_words
+
+log = logging.getLogger("jobbuddy_scraper.careers")
 
 # ---- SELECTORS / patterns: the only place that knows career-page markup ----------
 ATS_HOSTS = {
@@ -23,6 +29,11 @@ ATS_HOSTS = {
     "lever": re.compile(r"(^|\.)lever\.co$"),
     "ashby": re.compile(r"(^|\.)ashbyhq\.com$"),
     "workday": re.compile(r"(^|\.)myworkdayjobs\.com$"),
+    "workable": re.compile(r"(^|\.)workable\.com$"),
+    "pinpoint": re.compile(r"(^|\.)pinpointhq\.com$"),
+    "recruitee": re.compile(r"(^|\.)recruitee\.com$"),
+    "smartrecruiters": re.compile(r"(^|\.)smartrecruiters\.com$"),
+    "teamtailor": re.compile(r"(^|\.)teamtailor\.com$"),
 }
 JOBISH_PATH = re.compile(r"/(jobs?|careers?|positions?|openings?|vacanc\w*|roles?|opportunit\w+)(/|$)", re.I)
 TITLE_WORDS = re.compile(
@@ -37,6 +48,9 @@ JOBS_LINK_PATH = re.compile(r"/(jobs|openings|open-positions|positions|vacancies
 MAX_PAGES = 25
 WORKERS = 4
 BUDGET_SECONDS = 45
+# the API's background scan asks for one site at a time: a dead one must not hold the others up
+SINGLE_PAGE_BUDGET_SECONDS = 20
+SINGLE_PAGE_TIMEOUT_SECONDS = 10
 EMBEDS = "iframe[src], script[src], a[href]"
 # ---------------------------------------------------------------------------------
 
@@ -80,7 +94,7 @@ def parse_page(html, page_url, keywords=None):
     for posting in extract_jsonld_postings(soup):
         add(job_from_jsonld("careers", posting, page_url, company, domain))
     if jobs:
-        return [j for j in jobs if matches_keywords(j, keywords)]
+        return [j for j in jobs if matches_words(j, keywords)]
 
     # 2. ATS links / embeds: returned as jobs that point at the board
     for el in soup.select(EMBEDS):
@@ -93,7 +107,7 @@ def parse_page(html, page_url, keywords=None):
         is_posting = bool(text) and not NAV_TEXT.match(text) and len(text.split()) <= 12 \
             and (TITLE_WORDS.search(text) or re.search(r"/(jobs?|\d{5,}|[0-9a-f-]{20,})", url))
         title = text if is_posting else "Open roles (%s)" % name.title()
-        if is_posting and not matches_keywords({"title": title}, keywords):
+        if is_posting and not matches_words({"title": title}, keywords):
             continue
         add(make_job("careers", _hash_id(url), title, url, company=company, company_domain=domain))
     if jobs:
@@ -113,7 +127,7 @@ def parse_page(html, page_url, keywords=None):
         if not (deeper or (TITLE_WORDS.search(text) and JOBISH_PATH.search(path))):
             continue
         job = make_job("careers", _hash_id(url), text, url, company=company, company_domain=domain)
-        if matches_keywords(job, keywords):
+        if matches_words(job, keywords):
             add(job)
     return jobs
 
@@ -151,10 +165,61 @@ def _read_page(fetcher, page_url, keywords):
     return []
 
 
+def _no_jobs_error(errors, skipped, total, budget):
+    """The error to raise when no page gave a job, or None (pages were read and simply had no openings)."""
+    rate = next((e for e in errors if isinstance(e, RateLimited)), None)
+    if rate:
+        return rate
+    if errors and len(errors) + skipped >= total:
+        return errors[0]
+    if skipped:
+        return HttpError("career pages: the %d s time budget ran out before any posting was found" % budget)
+    return None
+
+
+def _search_scrapy(pages, keywords, budget):
+    """All pages in one Scrapy crawl. A page without jobs follows its "open positions" link once."""
+    jobs, seen, second_hop = [], set(), set()
+
+    def on_page(url, html):
+        found = parse_page(html, url, keywords)
+        for job in found:
+            if job["url"] not in seen:
+                seen.add(job["url"])
+                jobs.append(job)
+        if found or url in second_hop:
+            return []
+        link = find_jobs_link(html, url)
+        if not link:
+            return []
+        second_hop.add(link)
+        return [(link, 10)]
+
+    # two requests per page at most (the page and its jobs link)
+    result = crawler.crawl(pages, on_page, max_pages=len(pages) * 2, budget=budget, per_site_delay=0.5,
+                           page_timeout=SINGLE_PAGE_TIMEOUT_SECONDS if len(pages) == 1 else None)
+    log.info("career pages (Scrapy): %d pages, %d jobs; %s", len(pages), len(jobs), result.summary())
+    for error in result.errors[:3]:
+        log.info("  %s", error)
+    if not jobs:
+        errors = ([result.rate_limited] if result.rate_limited else []) + result.errors
+        unread = len(pages) - result.pages_ok - len(result.errors) if result.timed_out else 0
+        error = _no_jobs_error(errors, max(0, unread), len(pages), budget)
+        if error:
+            raise error
+        if not result.pages_ok:  # nothing was read, which is not the same as "no openings"
+            raise HttpError("robots.txt does not allow reading this page" if result.robots_blocked
+                            else "the page gave no readable HTML")
+    return jobs
+
+
 def search(fetcher, params, budget=None, workers=WORKERS):
     """Read the career pages in parallel (one request at a time per host), within a time budget."""
     pages = list(dict.fromkeys(params.get("careerPages") or []))[:MAX_PAGES]
-    budget = BUDGET_SECONDS if budget is None else budget
+    if budget is None:
+        budget = BUDGET_SECONDS if len(pages) > 1 else SINGLE_PAGE_BUDGET_SECONDS
+    if crawler.use_scrapy(fetcher):
+        return _search_scrapy(pages, params.get("keywords"), budget)[: params["limit"]]
     deadline = time.monotonic() + budget
     stop = threading.Event()
     errors = []
@@ -182,11 +247,7 @@ def search(fetcher, params, budget=None, workers=WORKERS):
                     seen.add(job["url"])
                     jobs.append(job)
     if not jobs:
-        rate = next((e for e in errors if isinstance(e, RateLimited)), None)
-        if rate:
-            raise rate
-        if errors and len(errors) + skipped >= len(pages):
-            raise errors[0]
-        if skipped:
-            raise HttpError("career pages: the %d s time budget ran out before any posting was found" % budget)
+        error = _no_jobs_error(errors, skipped, len(pages), budget)
+        if error:
+            raise error
     return jobs[: params["limit"]]

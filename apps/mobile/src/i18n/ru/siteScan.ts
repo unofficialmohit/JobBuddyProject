@@ -1,0 +1,32 @@
+/** The background check of every company website: its header button, list and notification. */
+export const siteScanArea = {
+  siteScan: {
+    title: 'Сайты компаний',
+    labelRunning: 'Сайты компаний, проверено {{done}} из {{total}}',
+    labelDone: 'Сайты компаний, все проверены',
+    reading: 'Проверяется {{name}} · готово {{done}} из {{total}}',
+    starting: 'Начнётся после обновления · готово {{done}} из {{total}}',
+    paused: 'Пауза: {{done}} из {{total}}. Продолжится само, когда JobBuddy будет в сети.',
+    finished: 'Проверены все сайты: {{total}}',
+    never: 'Ещё не проверялись. После обновления JobBuddy читает их по одному в фоне.',
+    counts: 'Прочитано: {{ok}} · с ошибкой: {{failed}} · {{added}}',
+    last: 'Последняя полная проверка: {{when}}',
+    filter: {
+      all: 'Все',
+      ok: 'Готово',
+      failed: 'Ошибки',
+      waiting: 'В очереди',
+    },
+    found: 'Подходящих вакансий: {{count}}',
+    noJobs: 'Подходящих вакансий нет',
+    readingNow: 'Проверяется сейчас…',
+    waiting: 'В очереди',
+    waitingSince: 'В очереди · последняя проверка {{when}}',
+    now: 'Проверить все сейчас',
+    again: 'Проверить все снова',
+    resume: 'Продолжить сейчас',
+    empty: 'Здесь нет сайтов',
+    notifyTitle: 'Проверка сайтов компаний',
+    notifyText: 'Готово {{done}} из {{total}}',
+  },
+};

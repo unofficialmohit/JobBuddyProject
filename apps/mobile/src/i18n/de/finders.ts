@@ -14,6 +14,7 @@ export const findersArea = {
       scraper: 'Braucht den Scraper-Worker.',
     },
     ready: 'Bereit',
+    usesScrapy: 'Verwendet Scrapy',
     addKey: 'In den API-Schlüsseln hinzufügen',
     on: 'an',
     offState: 'aus',
@@ -28,7 +29,8 @@ export const findersArea = {
     },
     about: {
       website: 'Liest veröffentlichte Adressen von der Firmenwebsite.',
-      scraper: 'Unsere eigene Logik: durchsucht Website und Web, rät übliche Postfächer und prüft sie beim Mailserver.',
+      scraper:
+        'Liest die Firmenwebsite, Websuche, Karteneinträge, archivierte Seiten, GitHub, Stellenbeiträge auf Hacker News, npm, Packagist, Google Play und Fachartikel, rät dann übliche Postfächer und prüft sie beim Mailserver.',
       ai: 'Nutzt deinen KI-Anbieter, um HR-Personen und das Adressformat der Firma zu finden.',
       pattern: 'Rät Postfächer wie careers@, wenn nichts Echtes gefunden wurde.',
     },

@@ -1,0 +1,32 @@
+/** The background check of every company website: its header button, list and notification. */
+export const siteScanArea = {
+  siteScan: {
+    title: 'Sites des entreprises',
+    labelRunning: 'Sites des entreprises, {{done}} sur {{total}} vérifiés',
+    labelDone: 'Sites des entreprises, tous vérifiés',
+    reading: 'Vérification de {{name}} · {{done}} sur {{total}} faits',
+    starting: 'Démarre après l’actualisation · {{done}} sur {{total}} faits',
+    paused: 'En pause à {{done}} sur {{total}}. Reprend tout seul dès que JobBuddy est en ligne.',
+    finished: 'Les {{total}} sites sont vérifiés',
+    never: 'Pas encore vérifiés. Après une actualisation, JobBuddy les lit un par un en arrière-plan.',
+    counts: '{{ok}} lus · {{failed}} en échec · {{added}}',
+    last: 'Dernière vérification complète : {{when}}',
+    filter: {
+      all: 'Tous',
+      ok: 'Lus',
+      failed: 'Échecs',
+      waiting: 'En attente',
+    },
+    found: 'Offres correspondantes : {{count}}',
+    noJobs: 'Aucune offre correspondante',
+    readingNow: 'Vérification en cours…',
+    waiting: 'En attente',
+    waitingSince: 'En attente · dernière vérification {{when}}',
+    now: 'Tout vérifier maintenant',
+    again: 'Tout revérifier',
+    resume: 'Continuer maintenant',
+    empty: 'Aucun site ici',
+    notifyTitle: 'Vérification des sites des entreprises',
+    notifyText: '{{done}} sur {{total}} faits',
+  },
+};

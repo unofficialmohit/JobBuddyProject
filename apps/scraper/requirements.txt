@@ -1,2 +1,7 @@
-beautifulsoup4==4.15.0
-dnspython==2.9.2
+-r requirements-base.txt
+# Scrapy reads career pages, some job sites and the email finder's pages (jobbuddy_scraper/crawler.py); without it the worker uses urllib.
+# 2.17 is the newest release whose only native dependencies are lxml, cryptography and zope.interface
+# (2.18+ adds brotli, zstd and aiohttp). Android pins those native packages in constraints/android.txt;
+# the iPhone build does not ship Scrapy yet (no iOS build of lxml), so it installs requirements-base.txt.
+scrapy==2.17.0
+twisted==25.5.0

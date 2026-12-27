@@ -7,6 +7,8 @@ import com.facebook.react.ReactPackage
 import com.facebook.react.ReactHost
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
+import com.unofficialmohit.jobbuddy.about.AppInfoPackage
+import com.unofficialmohit.jobbuddy.about.removeInstalledUpdates
 import com.unofficialmohit.jobbuddy.background.BackgroundPackage
 
 class MainApplication : Application(), ReactApplication {
@@ -17,6 +19,7 @@ class MainApplication : Application(), ReactApplication {
       packageList =
         PackageList(this).packages.apply {
           add(BackgroundPackage())
+          add(AppInfoPackage())
           // present only in local-mode builds (src/scraper, see app/build.gradle)
           runCatching {
             add(Class.forName("com.unofficialmohit.jobbuddy.scraper.ScraperPackage").getDeclaredConstructor().newInstance() as ReactPackage)
@@ -28,5 +31,6 @@ class MainApplication : Application(), ReactApplication {
   override fun onCreate() {
     super.onCreate()
     loadReactNative(this)
+    removeInstalledUpdates(this)
   }
 }

@@ -59,7 +59,6 @@ export const base = {
     serviceText: 'Envía tus correos aprobados según el horario y revisa las respuestas.',
     notifyTitle: '{{sent}} de {{limit}} correos enviados hoy',
     notifyQueued: '{{count}} por enviar · {{replies}} respuestas hoy',
-    notifyIdle: 'Nada por enviar · {{replies}} respuestas hoy',
     close: 'Cerrar',
   },
 

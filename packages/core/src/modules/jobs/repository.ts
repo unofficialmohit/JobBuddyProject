@@ -1,5 +1,20 @@
-import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, notExists, or, sql, type SQL } from 'drizzle-orm';
-import { companies, jobMatches, jobs, profiles, refreshRuns, type Db } from '@jobbuddy/db';
+import {
+  and,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  notExists,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import { companies, jobMatches, jobs, profiles, refreshRuns, siteChecks, siteScans, type Db } from '@jobbuddy/db';
 import type { JobListQuery, MatchStatus, RefreshResult } from '@jobbuddy/shared';
 import type { AtsType, Board, NormalizedJob } from '@core/modules/jobs/types';
 import { companyKey } from '@core/modules/jobs/text';
@@ -14,6 +29,13 @@ const chunks = <T>(items: readonly T[], size = CHUNK): T[][] => {
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
 };
+
+/** Jobs posted longer ago than this are archived (and not stored by the site scan). */
+export const MAX_JOB_AGE_MS = 30 * 86_400_000;
+
+/** A user's site scan, with how many sites it has read since it started. */
+export type SiteScanRow = typeof siteScans.$inferSelect & { done: number; failed: number };
+export type SiteCheckRow = Omit<typeof siteChecks.$inferSelect, 'userId'>;
 
 export type JobRow = typeof jobs.$inferSelect & { company: string };
 type MatchRow = typeof jobMatches.$inferSelect;
@@ -132,12 +154,12 @@ export function createJobsRepository(db: Db) {
     },
 
     /** Career pages saved for companies that are not on a known ATS (read by the scraper worker). */
-    async careerPages(): Promise<string[]> {
+    async careerPages(): Promise<{ name: string; url: string }[]> {
       const rows = await db
-        .select({ url: companies.careersUrl })
+        .select({ name: companies.name, url: companies.careersUrl })
         .from(companies)
         .where(and(isNull(companies.atsType), isNotNull(companies.careersUrl)));
-      return rows.flatMap(r => (r.url ? [r.url] : []));
+      return rows.flatMap(({ name, url }) => (url ? [{ name, url }] : []));
     },
 
     /* ---------- jobs ---------- */
@@ -302,7 +324,7 @@ export function createJobsRepository(db: Db) {
           and(
             eq(jobs.archived, false),
             or(
-              lt(sql`coalesce(${jobs.postedAt}, ${jobs.createdAt})`, new Date(now.getTime() - 30 * day)),
+              lt(sql`coalesce(${jobs.postedAt}, ${jobs.createdAt})`, new Date(now.getTime() - MAX_JOB_AGE_MS)),
               lt(jobs.lastSeenAt, new Date(now.getTime() - 21 * day)),
             ),
           ),
@@ -474,9 +496,69 @@ export function createJobsRepository(db: Db) {
       return rows.map(r => r.userId);
     },
 
+    /* ---------- company website scan ---------- */
+
+    async siteScan(userId: string): Promise<SiteScanRow | null> {
+      const [row] = await db.select().from(siteScans).where(eq(siteScans.userId, userId));
+      if (!row) return null;
+      const [read] = await db
+        .select({
+          done: sql<number>`count(*)::int`,
+          failed: sql<number>`(count(*) filter (where ${siteChecks.status} = 'failed'))::int`,
+        })
+        .from(siteChecks)
+        .where(and(eq(siteChecks.userId, userId), gte(siteChecks.checkedAt, row.startedAt)));
+      return { ...row, done: read?.done ?? 0, failed: read?.failed ?? 0 };
+    },
+
+    /** Starts a new scan; the time of the last complete one is kept. */
+    async beginSiteScan(userId: string, startedAt: Date, total: number): Promise<SiteScanRow> {
+      const [row] = await db
+        .insert(siteScans)
+        .values({ userId, startedAt, total })
+        .onConflictDoUpdate({ target: siteScans.userId, set: { startedAt, total, added: 0 } })
+        .returning();
+      return { ...row!, done: 0, failed: 0 };
+    },
+
+    async finishSiteScan(userId: string, finishedAt: Date, total: number): Promise<void> {
+      await db.update(siteScans).set({ finishedAt, total }).where(eq(siteScans.userId, userId));
+    },
+
+    async siteChecks(userId: string): Promise<SiteCheckRow[]> {
+      const { userId: _userId, ...columns } = getTableColumns(siteChecks);
+      return db.select(columns).from(siteChecks).where(eq(siteChecks.userId, userId));
+    },
+
+    /** Saves how one site's read went, and counts the new jobs it gave. */
+    async saveSiteCheck(userId: string, row: SiteCheckRow, added: number): Promise<void> {
+      const { site: _site, ...result } = row;
+      await db
+        .insert(siteChecks)
+        .values({ userId, ...row })
+        .onConflictDoUpdate({ target: [siteChecks.userId, siteChecks.site], set: result });
+      if (added)
+        await db
+          .update(siteScans)
+          .set({ added: sql`${siteScans.added} + ${added}` })
+          .where(eq(siteScans.userId, userId));
+    },
+
+    /** Users whose scan was cut short. */
+    async unfinishedSiteScans(): Promise<string[]> {
+      const rows = await db
+        .select({ userId: siteScans.userId })
+        .from(siteScans)
+        .where(or(isNull(siteScans.finishedAt), lt(siteScans.finishedAt, siteScans.startedAt)));
+      return rows.map(r => r.userId);
+    },
+
+    lockHeld: (name: string) => locks.held(name),
     claimLock: (name: string, holder: string, ttlMs: number) => locks.claim(name, holder, ttlMs),
     releaseLock: (name: string, holder: string) => locks.release(name, holder),
   };
 }
+
+export type JobsRepository = ReturnType<typeof createJobsRepository>;
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, m => `\\${m}`);

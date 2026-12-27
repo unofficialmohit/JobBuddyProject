@@ -12,6 +12,7 @@ export const findersArea = {
       scraper: 'スクレイパー worker が必要です。',
     },
     ready: '準備完了',
+    usesScrapy: 'Scrapy を使用',
     addKey: 'API キーで追加',
     on: 'オン',
     offState: 'オフ',
@@ -21,7 +22,8 @@ export const findersArea = {
     name: { website: '会社サイト', scraper: 'Python メール検索', ai: 'AI メール検索', pattern: '一般的な共通アドレス' },
     about: {
       website: '会社サイトに載っているアドレスを読み取ります。',
-      scraper: '独自のロジック：サイトとウェブを調べ、一般的な共通アドレスを推測してメールサーバーで確認します。',
+      scraper:
+        '会社サイト、ウェブ検索、地図の掲載情報、アーカイブページ、GitHub、Hacker News の求人投稿、npm、Packagist、Google Play、研究論文を調べ、その後よくある共通アドレスを推測してメールサーバーで確認します。',
       ai: 'AI プロバイダーで人事担当者と会社のアドレス形式を探します。',
       pattern: '実在のものが見つからないとき careers@ などを推測します。',
     },

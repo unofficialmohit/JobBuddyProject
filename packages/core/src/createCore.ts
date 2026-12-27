@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { CoreConfig } from '@core/config';
 import { createContactsService } from '@core/modules/contacts/service';
 import { createMxCheck, type MxCheck } from '@core/modules/contacts/website';
+import type { CompanySite } from '@core/modules/jobs/career-pages';
 import { createHttp, type FetchLike } from '@core/modules/jobs/http';
 import { startJobScheduler, type SchedulerOptions } from '@core/modules/jobs/scheduler';
 import { createScraperClient } from '@core/modules/scraper/client';
@@ -36,6 +37,8 @@ export type CoreDeps = {
   browser?: BrowserBridge;
   /** mail-server check for guessed inboxes (tests pass a fake) */
   hasMx?: MxCheck;
+  /** replaces the shipped list of company sites that the background scan reads (tests pass a few) */
+  companySites?: CompanySite[];
   /** waits between website requests and provider polls (tests pass a no-op) */
   sleep?: (ms: number) => Promise<void>;
   /** sends email (tests pass a fake that records messages) */
@@ -55,7 +58,17 @@ export function createCore(db: Db, config: CoreConfig, deps: CoreDeps = {}) {
   const http = createHttp({ fetch: deps.fetch });
   const resume = createResumeService(db);
   const scraper = config.scraper ? createScraperClient(config.scraper, { fetch: deps.fetch }) : null;
-  const jobs = createJobsService(db, { http, scraper, browser: deps.browser, profile, settings, resume, log });
+  const jobs = createJobsService(db, {
+    http,
+    scraper,
+    browser: deps.browser,
+    profile,
+    settings,
+    resume,
+    log,
+    sleep: deps.sleep,
+    companySites: deps.companySites,
+  });
   const contacts = createContactsService(db, {
     http,
     scraper,

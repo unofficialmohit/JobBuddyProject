@@ -11,12 +11,14 @@ export type SchedulerOptions = {
 };
 
 /**
- * Background refresh for every user with a profile. Safe to run in several places at once (laptop, server, phone):
+ * Background refresh for every user with a profile, and unfinished site scans continued. Safe to run in several places at once (laptop, server, phone):
  * each tick claims a lock row first, and each user's refresh takes its own lock.
  * Returns a stop function. The timer never keeps the process alive.
  */
 export function startJobScheduler(
-  jobs: Pick<JobsService, 'refresh' | 'usersDueForRefresh' | 'claimLock' | 'releaseLock'>,
+  jobs: Pick<JobsService, 'refresh' | 'usersDueForRefresh' | 'claimLock' | 'releaseLock'> & {
+    siteScan: Pick<JobsService['siteScan'], 'resumeAll'>;
+  },
   opts: SchedulerOptions = {},
 ) {
   const everyMs = opts.everyMs ?? 6 * 3_600_000;
@@ -29,6 +31,8 @@ export function startJobScheduler(
     if (running) return;
     running = true;
     try {
+      // a site scan has its own lock, so one cut short goes on even while another runner holds the refresh lock
+      await jobs.siteScan.resumeAll();
       // the lock outlives a slow tick so two runners never refresh the same users in parallel
       if (!(await jobs.claimLock('scheduler:refresh', holder, tickMs * 2))) return;
       try {

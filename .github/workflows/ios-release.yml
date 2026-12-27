@@ -75,6 +75,7 @@ jobs:
             -workspace JobBuddy.xcworkspace -scheme JobBuddy -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             MARKETING_VERSION="${GITHUB_REF_NAME#v}" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            JB_BUILT_AT="$(date +%s)" JB_COMMIT="${GITHUB_SHA::7}" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build | tail -n 200
 

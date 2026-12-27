@@ -6,6 +6,7 @@ const native = (NativeModules as { JobBuddyScraper?: ScraperModule }).JobBuddySc
 
 const PORT = 4100;
 const START_TIMEOUT_MS = 10_000;
+let launchToken: string | undefined;
 
 /** A per-launch secret so only the embedded API can call the worker on 127.0.0.1. */
 function randomToken(): string {
@@ -26,7 +27,9 @@ export async function startScraper(): Promise<Record<string, string>> {
     console.log('[scraper] no embedded Python in this build; the API starts without it');
     return {};
   }
-  const token = randomToken();
+  // one token per app launch: the worker keeps the one it started with, so a retry ("Try again") must reuse it
+  launchToken ??= randomToken();
+  const token = launchToken;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const timeout = new Promise<never>((_, reject) => {

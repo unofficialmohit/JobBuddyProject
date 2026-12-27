@@ -6,6 +6,11 @@ const SOURCE_NAME: Record<Exclude<JobSource, 'manual'>, string> = {
   lever: 'Lever',
   ashby: 'Ashby',
   workday: 'Workday',
+  workable: 'Workable',
+  pinpoint: 'Pinpoint',
+  recruitee: 'Recruitee',
+  smartrecruiters: 'SmartRecruiters',
+  teamtailor: 'Teamtailor',
   remotive: 'Remotive',
   remoteok: 'Remote OK',
   jobicy: 'Jobicy',
@@ -13,6 +18,8 @@ const SOURCE_NAME: Record<Exclude<JobSource, 'manual'>, string> = {
   arbeitnow: 'Arbeitnow',
   weworkremotely: 'We Work Remotely',
   hackernews: 'Hacker News',
+  getonbrd: 'Get on Board',
+  mycareersfuture: 'MyCareersFuture',
   adzuna: 'Adzuna',
   careerjet: 'Careerjet',
   themuse: 'The Muse',
@@ -23,6 +30,10 @@ const SOURCE_NAME: Record<Exclude<JobSource, 'manual'>, string> = {
   naukri: 'Naukri',
   wellfound: 'Wellfound',
   careers: 'Career pages',
+  builtin: 'Built In',
+  jobbank: 'Job Bank',
+  jobberman: 'Jobberman',
+  brightermonday: 'BrighterMonday',
 };
 
 export const sourceName = (source: JobSource) =>

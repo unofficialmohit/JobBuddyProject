@@ -73,6 +73,14 @@ def enableProguardInReleaseBuilds = true
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// Which build this is, for Settings -> About app: when it was built, and from which commit. The version code is the
+// build time in minutes, so a newer build installs over an older one whether it was built here or by CI.
+def builtAt = System.currentTimeMillis()
+def gitCommit = System.getenv("GITHUB_SHA")?.take(7) ?: providers.exec {
+    commandLine("git", "describe", "--always", "--dirty", "--exclude=*", "--abbrev=7")
+    ignoreExitValue = true
+}.standardOutput.asText.get().trim()
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -83,11 +91,13 @@ android {
         applicationId "com.unofficialmohit.jobbuddy"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // CI passes these from the release tag (v1.2.3) and run number; local builds stay 1 / 1.0
-        versionCode((project.findProperty("appVersionCode") ?: "5") as Integer)
+        versionCode((builtAt / 60000) as Integer)
+        // CI passes the release tag (v1.2.3)
         versionName(project.findProperty("appVersionName") ?: "1.0.4")
+        buildConfigField("long", "BUILT_AT", "${builtAt}L")
+        buildConfigField("String", "GIT_COMMIT", "\"${gitCommit}\"")
         if (rootProject.ext.jobbuddyScraper) {
-            // Python has native code per ABI. Release: arm64 phones only (plus x86_64 with -PsplitApks; Python 3.14 has no 32-bit ARM build). Debug adds x86_64 for emulators.
+            // Python has native code per ABI. Release: arm64 phones only (plus x86_64 with -PsplitApks; Chaquopy's Python has no 32-bit ARM build). Debug adds x86_64 for emulators.
             ndk {
                 abiFilters.addAll(project.hasProperty("splitApks")
                     ? ["arm64-v8a", "x86_64"]
@@ -145,19 +155,25 @@ if (rootProject.ext.jobbuddyScraper) {
     // Embedded Python worker (apps/scraper). Only the jobbuddy_scraper package is bundled, not tests or docs.
     def scraperDir = file("../../../scraper")
     def requirements = new File(scraperDir, "requirements.txt")
+    // the native packages (lxml, cryptography…) pinned to the versions Chaquopy publishes ready-built for Android
+    def constraints = new File(scraperDir, "constraints/android.txt")
     chaquopy {
         defaultConfig {
-            // The build machine needs the same Python minor version on PATH (python3.14) to run pip.
-            // Override with -PscraperPython=3.13 if that is what is installed.
-            version = (project.findProperty("scraperPython") ?: "3.14").toString()
+            // 3.13: Chaquopy has Android builds of Scrapy's native dependencies for 3.13, not yet for 3.14.
+            // The build machine needs the same Python minor version to run pip: python3.13 on PATH
+            // (`uv python install 3.13` puts one in ~/.local/bin), or -PscraperBuildPython=/path/to/python3.13.
+            version = (project.findProperty("scraperPython") ?: "3.13").toString()
+            def buildPy = project.findProperty("scraperBuildPython")
+            if (buildPy) buildPython(buildPy.toString())
             pip {
+                if (constraints.exists()) options("-c", constraints.absolutePath)
                 if (requirements.exists()) install("-r", requirements.absolutePath) else install("beautifulsoup4")
             }
         }
         sourceSets {
             main {
                 srcDir(scraperDir)
-                exclude("**/tests/**", "**/test_*.py", "**/*.md", "**/__pycache__/**", "**/.venv/**", "requirements*.txt")
+                exclude("**/tests/**", "**/test_*.py", "**/*.md", "**/__pycache__/**", "**/.venv/**", "requirements*.txt", "constraints/**")
             }
         }
     }

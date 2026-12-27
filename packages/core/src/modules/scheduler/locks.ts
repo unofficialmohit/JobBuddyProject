@@ -1,4 +1,4 @@
-import { and, eq, lt, or, sql } from 'drizzle-orm';
+import { and, eq, gt, lt, or, sql } from 'drizzle-orm';
 import { schedulerLocks, type Db } from '@jobbuddy/db';
 
 /**
@@ -17,6 +17,15 @@ export function createLocks(db: Db) {
           setWhere: or(lt(schedulerLocks.expiresAt, sql`now()`), eq(schedulerLocks.holder, holder)),
         })
         .returning({ holder: schedulerLocks.holder });
+      return rows.length > 0;
+    },
+
+    /** Whether anyone holds it now. */
+    async held(name: string): Promise<boolean> {
+      const rows = await db
+        .select({ name: schedulerLocks.name })
+        .from(schedulerLocks)
+        .where(and(eq(schedulerLocks.name, name), gt(schedulerLocks.expiresAt, sql`now()`)));
       return rows.length > 0;
     },
 

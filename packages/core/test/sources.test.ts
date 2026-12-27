@@ -207,6 +207,211 @@ describe('ATS boards', () => {
     expect(jobs[0]).toMatchObject({ workMode: 'remote', salaryMin: 90000, salaryMax: 140000, salaryCurrency: 'USD' });
   });
 
+  it('workable: one request with descriptions, remote flag and every listed location', async () => {
+    const { ctx, calls } = ctxWith(
+      [
+        [
+          /apply\.workable\.com\/api\/v1\/widget\/accounts\/acme\?details=true$/,
+          () => ({
+            name: 'Acme',
+            jobs: [
+              {
+                title: 'Frontend Engineer',
+                shortcode: 'AB12CD34',
+                url: 'https://apply.workable.com/j/AB12CD34',
+                telecommuting: true,
+                published_on: '2026-12-04',
+                locations: [
+                  { city: 'Dubai', region: 'Dubai', country: 'United Arab Emirates', hidden: false },
+                  { city: 'Cairo', region: 'Cairo', country: 'Egypt', hidden: true },
+                ],
+                description: '<p>React and <b>TypeScript</b></p>',
+              },
+              { title: 'Sales Lead', shortcode: 'ZZ99', url: 'https://apply.workable.com/j/ZZ99' },
+            ],
+          }),
+        ],
+      ],
+      { boards: [board('workable', 'acme')] },
+    );
+    const jobs = await adapter('workable').fetchJobs(ctx);
+    expect(calls).toHaveLength(1);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      source: 'workable',
+      externalId: 'AB12CD34',
+      location: 'Dubai, United Arab Emirates',
+      workMode: 'remote',
+      url: 'https://apply.workable.com/j/AB12CD34',
+      ats: { type: 'workable', slug: 'acme' },
+    });
+    expect(jobs[0]!.description).toContain('React and TypeScript');
+    expect(jobs[0]!.postedAt).not.toBeNull();
+  });
+
+  it('pinpoint: joins the posting sections and reads a visible salary', async () => {
+    const { ctx } = ctxWith(
+      [
+        [
+          /acme\.pinpointhq\.com\/postings\.json$/,
+          () => ({
+            data: [
+              {
+                id: '196855',
+                title: 'Backend Engineer',
+                url: 'https://acme.pinpointhq.com/en/postings/53c2f99c-2300-4c56-9b75-5cfe3569b263',
+                workplace_type: 'hybrid',
+                location: { city: 'Riyadh', province: 'Riyadh', name: 'Saudi Arabia' },
+                description: '<div>About Acme</div>',
+                key_responsibilities_header: 'What You’ll Do',
+                key_responsibilities: '<ul><li>Build APIs</li></ul>',
+                skills_knowledge_expertise: '<ul><li>Node.js</li></ul>',
+                compensation_visible: true,
+                compensation_minimum: 20000,
+                compensation_maximum: 26000,
+                compensation_currency: 'SAR',
+                compensation_frequency: 'month',
+              },
+              { id: '2', title: 'Accountant', url: 'https://acme.pinpointhq.com/en/postings/x' },
+            ],
+          }),
+        ],
+      ],
+      { boards: [board('pinpoint', 'acme')] },
+    );
+    const jobs = await adapter('pinpoint').fetchJobs(ctx);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      source: 'pinpoint',
+      location: 'Riyadh, Saudi Arabia',
+      workMode: 'hybrid',
+      salaryMin: 20000,
+      salaryMax: 26000,
+      salaryCurrency: 'SAR',
+      salaryPeriod: 'month',
+    });
+    expect(jobs[0]!.description).toContain('What You’ll Do');
+    expect(jobs[0]!.description).toContain('Node.js');
+  });
+
+  it('recruitee: offers with descriptions, salary and work mode', async () => {
+    const { ctx } = ctxWith(
+      [
+        [
+          /acme\.recruitee\.com\/api\/offers\/$/,
+          () => ({
+            offers: [
+              {
+                id: 2210,
+                title: 'Frontend Engineer',
+                careers_url: 'https://acme.recruitee.com/o/frontend-engineer',
+                location: 'Amsterdam, Netherlands',
+                hybrid: true,
+                published_at: '2026-12-01 10:00:00 UTC',
+                description: '<p>Build our React app</p>',
+                requirements: '<ul><li>TypeScript</li></ul>',
+                salary: { min: '60000', max: '80000', currency: 'EUR', period: 'year' },
+              },
+              { id: 2211, title: 'Office Manager', careers_url: 'https://acme.recruitee.com/o/office' },
+            ],
+          }),
+        ],
+      ],
+      { boards: [board('recruitee', 'acme')] },
+    );
+    const jobs = await adapter('recruitee').fetchJobs(ctx);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      source: 'recruitee',
+      externalId: '2210',
+      location: 'Amsterdam, Netherlands',
+      workMode: 'hybrid',
+      url: 'https://acme.recruitee.com/o/frontend-engineer',
+      salaryMin: 60000,
+      salaryMax: 80000,
+      salaryCurrency: 'EUR',
+      ats: { type: 'recruitee', slug: 'acme' },
+    });
+    expect(jobs[0]!.description).toContain('TypeScript');
+  });
+
+  it('smartrecruiters: pages the list, then fetches details only for relevant titles', async () => {
+    const { ctx, calls } = ctxWith(
+      [
+        [
+          /postings\?limit=100&offset=0$/,
+          () => ({
+            totalFound: 2,
+            content: [
+              {
+                id: '744000012345678',
+                name: 'Senior Frontend Developer',
+                releasedDate: '2026-12-10T08:00:00.000Z',
+                company: { name: 'Acme Group', identifier: 'AcmeGroup' },
+                location: { city: 'Berlin', country: 'de', remote: true },
+              },
+              { id: '744000099999999', name: 'Payroll Specialist', location: { city: 'Berlin', country: 'de' } },
+            ],
+          }),
+        ],
+        [
+          /postings\/744000012345678$/,
+          () => ({
+            id: '744000012345678',
+            postingUrl: 'https://jobs.smartrecruiters.com/AcmeGroup/744000012345678-senior-frontend-developer',
+            jobAd: {
+              sections: {
+                jobDescription: { title: 'Job Description', text: '<p>React and design systems</p>' },
+                qualifications: { title: 'Qualifications', text: '<p>5 years</p>' },
+              },
+            },
+          }),
+        ],
+      ],
+      { boards: [board('smartrecruiters', 'AcmeGroup')] },
+    );
+    const jobs = await adapter('smartrecruiters').fetchJobs(ctx);
+    expect(calls.map(c => c.url)).toEqual([
+      'https://api.smartrecruiters.com/v1/companies/AcmeGroup/postings?limit=100&offset=0',
+      'https://api.smartrecruiters.com/v1/companies/AcmeGroup/postings/744000012345678',
+    ]);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      source: 'smartrecruiters',
+      company: 'Acme Group',
+      location: 'Berlin, Germany',
+      workMode: 'remote',
+      url: 'https://jobs.smartrecruiters.com/AcmeGroup/744000012345678-senior-frontend-developer',
+    });
+    expect(jobs[0]!.description).toContain('React and design systems');
+    expect(jobs[0]!.description).toContain('Qualifications');
+  });
+
+  it('teamtailor: reads the RSS feed with its location and remote fields', async () => {
+    const rss = `<?xml version="1.0"?><rss><channel>
+      <item><title>Frontend Developer</title><link>https://acme.teamtailor.com/jobs/8909987-frontend-developer</link>
+        <guid>8909987</guid><pubDate>Mon, 14 Dec 2026 09:00:00 +0100</pubDate><remoteStatus>hybrid</remoteStatus>
+        <description><![CDATA[<p>Vue and React</p>]]></description>
+        <tt:locations><tt:location><tt:city>Stockholm</tt:city><tt:country>Sweden</tt:country></tt:location></tt:locations></item>
+      <item><title>Barista</title><link>https://acme.teamtailor.com/jobs/1-barista</link><guid>1</guid></item>
+    </channel></rss>`;
+    const { ctx } = ctxWith([[/acme\.teamtailor\.com\/jobs\.rss$/, () => rss]], {
+      boards: [board('teamtailor', 'acme')],
+    });
+    const jobs = await adapter('teamtailor').fetchJobs(ctx);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      source: 'teamtailor',
+      externalId: '8909987',
+      title: 'Frontend Developer',
+      location: 'Stockholm, Sweden',
+      workMode: 'hybrid',
+      url: 'https://acme.teamtailor.com/jobs/8909987-frontend-developer',
+      ats: { type: 'teamtailor', slug: 'acme' },
+    });
+    expect(jobs[0]!.description).toContain('Vue and React');
+  });
+
   it('workday: filters to the user country facet and fetches details for relevant titles', async () => {
     const posts: unknown[] = [];
     const { ctx } = ctxWith(
@@ -528,6 +733,33 @@ describe('links and import', () => {
       slug: 'acme/wd5/External',
       jobId: '/job/Pune/Engineer_R123',
     });
+    expect(parseAtsUrl('https://apply.workable.com/acme/j/57F2073E9E/')).toEqual({
+      type: 'workable',
+      slug: 'acme',
+      jobId: '57F2073E9E',
+    });
+    expect(parseAtsUrl('https://acme.workable.com/')).toEqual({ type: 'workable', slug: 'acme', jobId: null });
+    expect(parseAtsUrl('https://apply.workable.com/j/57F2073E9E')).toBeNull();
+    expect(parseAtsUrl('https://acme.pinpointhq.com/en/postings/53c2f99c-2300-4c56-9b75-5cfe3569b263')).toEqual({
+      type: 'pinpoint',
+      slug: 'acme',
+      jobId: '53c2f99c-2300-4c56-9b75-5cfe3569b263',
+    });
+    expect(parseAtsUrl('https://acme.recruitee.com/o/frontend-engineer')).toEqual({
+      type: 'recruitee',
+      slug: 'acme',
+      jobId: 'frontend-engineer',
+    });
+    expect(parseAtsUrl('https://jobs.smartrecruiters.com/AcmeGroup/744000012345678-senior-developer')).toEqual({
+      type: 'smartrecruiters',
+      slug: 'AcmeGroup',
+      jobId: '744000012345678',
+    });
+    expect(parseAtsUrl('https://acme.teamtailor.com/jobs/8909987-designer')).toEqual({
+      type: 'teamtailor',
+      slug: 'acme',
+      jobId: '8909987',
+    });
     expect(parseAtsUrl('https://example.com/careers')).toBeNull();
     expect(parseAtsUrl('not a url')).toBeNull();
   });
@@ -706,5 +938,109 @@ describe('more job boards', () => {
     expect(calls[0]!.url).toContain('search=Frontend+Developer');
     expect(calls[0]!.url).toContain('remote=true');
     expect(calls[0]!.url).toContain('sort_by=relevance');
+  });
+});
+
+describe('regional job sites', () => {
+  it('get on board: Latin America only, salary in USD per month, unix publish time', async () => {
+    const { ctx, calls } = ctxWith(
+      [
+        [
+          /getonbrd\.com\/api\/v0\/search\/jobs\?query=Frontend%20Developer/,
+          () => ({
+            data: [
+              {
+                id: 'frontend-developer-acme-santiago',
+                links: { public_url: 'https://www.getonbrd.com/jobs/programming/frontend-developer-acme-santiago' },
+                attributes: {
+                  title: 'Frontend Developer',
+                  description: '<p>React</p>',
+                  functions: '<p>Build the app</p>',
+                  remote_modality: 'fully_remote',
+                  countries: ['Chile'],
+                  min_salary: 2400,
+                  max_salary: 2600,
+                  published_at: 1797924046,
+                  company: { data: { attributes: { name: 'Acme' } } },
+                },
+              },
+            ],
+          }),
+        ],
+      ],
+      { query: { designations: ['Frontend Developer'], skills: [], country: 'cl', cities: [], workModes: ['remote'] } },
+    );
+    const source = adapter('getonbrd');
+    expect(source.enabled(ctx)).toBe(true);
+    expect(source.enabled({ ...ctx, query: { ...ctx.query, country: 'in' } })).toBe(false);
+    const jobs = await source.fetchJobs(ctx);
+    expect(calls).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      source: 'getonbrd',
+      company: 'Acme',
+      location: 'Chile',
+      workMode: 'remote',
+      salaryMin: 2400,
+      salaryMax: 2600,
+      salaryCurrency: 'USD',
+      salaryPeriod: 'month',
+    });
+    expect(jobs[0]!.postedAt?.getUTCFullYear()).toBe(2026);
+    expect(jobs[0]!.description).toContain('Build the app');
+  });
+
+  it('mycareersfuture: Singapore only, hides a hidden salary', async () => {
+    const { ctx } = ctxWith(
+      [
+        [
+          /api\.mycareersfuture\.gov\.sg\/v2\/jobs\?search=Frontend%20Developer/,
+          () => ({
+            results: [
+              {
+                uuid: 'abc123',
+                title: 'Frontend Developer',
+                description: '<p>Angular and React</p>',
+                postedCompany: { name: 'Agency Pte Ltd' },
+                hiringCompany: { name: 'Acme Pte Ltd' },
+                address: { districts: [{ location: 'Raffles Place' }] },
+                salary: { minimum: 5000, maximum: 7000, type: { salaryType: 'Monthly' } },
+                metadata: {
+                  jobDetailsUrl: 'https://www.mycareersfuture.gov.sg/job/it/frontend-developer-abc123',
+                  newPostingDate: '2026-12-20',
+                },
+              },
+              {
+                uuid: 'def456',
+                title: 'Backend Developer',
+                postedCompany: { name: 'Globex Pte Ltd' },
+                salary: { minimum: 1, maximum: 2 },
+                metadata: { isHideSalary: true },
+              },
+            ],
+          }),
+        ],
+      ],
+      { query: { designations: ['Frontend Developer'], skills: [], country: 'SG', cities: [], workModes: ['office'] } },
+    );
+    const source = adapter('mycareersfuture');
+    expect(source.enabled(ctx)).toBe(true);
+    const jobs = await source.fetchJobs(ctx);
+    expect(jobs).toHaveLength(2);
+    expect(jobs[0]).toMatchObject({
+      company: 'Acme Pte Ltd',
+      location: 'Raffles Place, Singapore',
+      url: 'https://www.mycareersfuture.gov.sg/job/it/frontend-developer-abc123',
+      salaryMin: 5000,
+      salaryCurrency: 'SGD',
+    });
+    expect(jobs[1]!.salaryMin).toBeNull();
+  });
+
+  it('worker sites run only in their countries', () => {
+    const { ctx } = ctxWith([], { scraper: {} as SourceContext['scraper'] });
+    expect(adapter('builtin').enabled(ctx)).toBe(false);
+    expect(adapter('jobberman').enabled({ ...ctx, query: { ...ctx.query, country: 'gh' } })).toBe(true);
+    expect(adapter('jobbank').enabled({ ...ctx, query: { ...ctx.query, country: 'ca' } })).toBe(true);
+    expect(adapter('jobbank').enabled({ ...ctx, scraper: null, query: { ...ctx.query, country: 'ca' } })).toBe(false);
   });
 });

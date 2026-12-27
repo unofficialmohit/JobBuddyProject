@@ -1,10 +1,11 @@
 """GitHub as a source of address-format evidence and of people at a company.
 
-Two lookups, both through the polite fetcher and time-boxed:
+Three lookups, all through the polite fetcher and time-boxed:
 
 * commit emails: public commits whose author or committer email is on the company domain give
   ``(email, name)`` pairs. They are evidence for the domain's address format, not contacts
   (unless the name itself looks like an HR person).
+* the organisation's page: an address on the company domain there is a contact.
 * organisation members: the public profile of up to a few members of the organisation named like
   the company; an email on the company domain is more format evidence, and a bio or company line
   that mentions recruiting / talent / HR / people turns the member into a named candidate.
@@ -26,7 +27,7 @@ log = logging.getLogger("jobbuddy_scraper.github")
 
 # ---- RULES: tweak here -----------------------------------------------------------
 API = "https://api.github.com"
-BUDGET_SECONDS = 10.0
+BUDGET_SECONDS = 15.0
 PER_PAGE = 30
 MAX_PROFILES = 10
 HR_WORDS = re.compile(r"\b(recruit\w*|talent|hr|human resources|people (?:ops|operations|team|partner|and culture|&amp; culture|& culture)|"
@@ -124,11 +125,22 @@ def org_people(client, domain, company):
     return people
 
 
+def org_inbox(client, domain, company):
+    """The address on the organisation's own page, when it is on ``domain``."""
+    for slug in dict.fromkeys(s for s in (domain.split(".")[0], _slug(company)) if s):
+        org = client.get("/orgs/" + quote(slug))
+        email = _usable(org.get("email"), domain) if isinstance(org, dict) else None
+        if email:
+            return email
+    return None
+
+
 def mine(fetcher, company, domain, token=None, clock=time.monotonic, budget=BUDGET_SECONDS):
     """Return ``{"named": [(email, name)], "people": [{"name", "role"}], "contacts": [{"email", "name", "role"}]}``.
 
     ``named``: evidence for the address format. ``people``: HR-looking members, to guess addresses
-    for. ``contacts``: addresses on the domain that belong to an HR-looking person.
+    for. ``contacts``: addresses on the domain that belong to an HR-looking person, or to the
+    organisation itself.
     """
     out = {"named": [], "people": [], "contacts": []}
     domain = bare_domain(domain)
@@ -140,6 +152,9 @@ def mine(fetcher, company, domain, token=None, clock=time.monotonic, budget=BUDG
             out["named"].append((email, name))
             if looks_hr(name):
                 out["contacts"].append({"email": email, "name": name, "role": None})
+        inbox = org_inbox(client, domain, company)
+        if inbox:
+            out["contacts"].append({"email": inbox, "name": None, "role": None})
         for p in org_people(client, domain, company):
             blurb = ("%s %s" % (p["bio"], p["company"])).strip()
             email = _usable(p["email"], domain)

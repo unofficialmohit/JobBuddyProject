@@ -59,7 +59,6 @@ export const base = {
     serviceText: 'आपके मंज़ूर किए ईमेल समय पर भेजता है और जवाब देखता है।',
     notifyTitle: 'आज {{limit}} में से {{sent}} ईमेल भेजे गए',
     notifyQueued: '{{count}} भेजने के लिए बाकी · आज {{replies}} जवाब',
-    notifyIdle: 'भेजने के लिए कुछ बाकी नहीं · आज {{replies}} जवाब',
     close: 'बंद करें',
   },
 

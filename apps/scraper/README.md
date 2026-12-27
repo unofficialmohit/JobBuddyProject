@@ -1,12 +1,13 @@
 # JobBuddy scraper worker
 
 An **optional add-on** to the TypeScript backend. It scrapes sources that have no API: public job
-listings (LinkedIn guest search, Naukri, Wellfound, company career pages) and contact emails from
-company websites. The TypeScript server calls it over HTTP on the same machine and merges the
+listings (LinkedIn guest search, Naukri, Wellfound, company career pages, Built In, Job Bank, Jobberman,
+BrighterMonday) and contact emails from company websites. The TypeScript server calls it over HTTP on the same machine and merges the
 results with its own; everything keeps working when the worker is not running.
 
-The HTTP API is defined in [CONTRACT.md](CONTRACT.md). Pure Python 3.10+, standard library plus
-`beautifulsoup4` (no C extensions, no browsers), so it can also run embedded in the mobile apps.
+The HTTP API is defined in [CONTRACT.md](CONTRACT.md). Python 3.10+, no browsers, so it
+can also run embedded in the mobile apps. Career pages, Built In, Job Bank, Jobberman, BrighterMonday and the email
+finder fetch with Scrapy where it runs (not on the iPhone yet); without it the built-in fetcher does the same work.
 
 ## Run
 
@@ -38,10 +39,15 @@ Tests are offline: HTML fixtures in `tests/fixtures/` and a stubbed fetcher; no 
 - `jobbuddy_scraper/server.py`: routes, token check, JSON errors, `main()` and `start()`.
 - `jobbuddy_scraper/http.py`: polite fetcher (1.5 s per-host spacing, one request at a time per host,
   browser User-Agent, 15 s timeout, HTTP 429 stops that source for the run).
-- `jobbuddy_scraper/jobs/{linkedin,naukri,wellfound,careers}.py`: one module per source. The
-  `SELECTORS` block at the top of each file is the only place that knows the site's markup; update it
-  when a site changes.
+- `jobbuddy_scraper/crawler.py`: the Scrapy engine: site crawls (`crawl`, `read_pages`) and single requests
+  (`ScrapyFetcher`, the same calls and errors as `http.py`, used for a whole email search).
+- `jobbuddy_scraper/jobs/{linkedin,naukri,wellfound,careers,builtin,jobbank}.py`: one module per source
+  (`network.py` serves Jobberman and BrighterMonday, one platform; `sites.py` is the regional sites' shared
+  listing reader). Each file is the only place that knows its site's markup (the `SELECTORS` block at the top,
+  or `parse_listing` in the regional ones); update it when a site changes.
 - `jobbuddy_scraper/emails.py`: site crawl and email extraction rules; `jobbuddy_scraper/guess.py`: address guessing and SMTP checks (needs `dnspython`); `jobbuddy_scraper/search.py`: web search email discovery and company website lookup; `jobbuddy_scraper/pattern.py`: name formats and company pattern learning; `jobbuddy_scraper/quality.py`: flags and scoring; `jobbuddy_scraper/commoncrawl.py`: archived pages (also tunable at the top).
+- `jobbuddy_scraper/public_sources.py`: Hacker News hiring posts, npm, Packagist, Google Play and Europe PMC; add a
+  source as one function in `SOURCES`.
 - `jobbuddy_scraper/normalize.py`: shared job shape, text cleanup, date parsing ("2 days ago").
 
 Notes: for career pages, `keywords` filter the jobs found (ATS board links are always kept).

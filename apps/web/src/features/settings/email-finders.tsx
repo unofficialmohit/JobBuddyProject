@@ -69,6 +69,7 @@ export function EmailFinders() {
                     </>
                   ) : null}
                 </p>
+                {f.scrapy ? <p className="text-sm text-muted-foreground">{tx('finders.usesScrapy')}</p> : null}
               </div>
               <Switch
                 id={id}

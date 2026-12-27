@@ -54,7 +54,9 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body["ok"], True)
         self.assertEqual(body["version"], __version__)
-        self.assertEqual(body["sources"], ["linkedin", "naukri", "wellfound", "careers"])
+        self.assertEqual(body["sources"], ["linkedin", "naukri", "wellfound", "careers", "builtin", "jobbank", "jobberman", "brightermonday"])
+        self.assertEqual(body["emailSources"], ["website", "websearch", "maps", "commoncrawl", "github", "hackernews",
+                                                "npm", "packagist", "googleplay", "europepmc", "guess"])
         self.assertEqual(body["python"], platform.python_version())
         self.assertRegex(body["startedAt"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
 

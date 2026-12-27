@@ -45,6 +45,7 @@ describe('job scheduler tick', () => {
       usersDueForRefresh: vi.fn(() => Promise.resolve(['u1', 'u2'])),
       claimLock: vi.fn(() => Promise.resolve(true)),
       releaseLock: vi.fn(() => Promise.resolve()),
+      siteScan: { resumeAll: vi.fn(() => Promise.resolve()) },
       ...over,
     };
     const log = vi.fn<(msg: string) => void>();
@@ -70,6 +71,7 @@ describe('job scheduler tick', () => {
     const { jobs, sched } = setup({ claimLock: vi.fn(() => Promise.resolve(false)) });
     await sched.tick();
     sched.stop();
+    expect(jobs.siteScan.resumeAll).toHaveBeenCalledTimes(1); // has its own lock
     expect(jobs.usersDueForRefresh).not.toHaveBeenCalled();
     expect(jobs.releaseLock).not.toHaveBeenCalled();
   });

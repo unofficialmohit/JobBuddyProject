@@ -8,6 +8,7 @@ export const findersArea = {
     off: '已关闭。联系人搜索会跳过它。',
     needs: { key: '需要 API 密钥。', ai: '需要 AI 服务商（设置 → AI）。', scraper: '需要爬虫 worker。' },
     ready: '就绪',
+    usesScrapy: '使用 Scrapy',
     addKey: '在 API 密钥中添加',
     on: '开',
     offState: '关',
@@ -17,7 +18,8 @@ export const findersArea = {
     name: { website: '公司网站', scraper: 'Python 邮箱查找器', ai: 'AI 邮箱查找器', pattern: '常见公共邮箱' },
     about: {
       website: '读取公司网站上公开的地址。',
-      scraper: '我们自己的逻辑：抓取网站和网络，猜测常见公共邮箱并用邮件服务器验证。',
+      scraper:
+        '读取公司网站、网络搜索、地图信息、存档页面、GitHub、Hacker News 招聘帖、npm、Packagist、Google Play 和科研论文，然后猜测常见公共邮箱并用邮件服务器验证。',
       ai: '用你的 AI 服务商查找 HR 人员和公司的邮箱格式。',
       pattern: '在找不到真实地址时猜测 careers@ 之类的邮箱。',
     },

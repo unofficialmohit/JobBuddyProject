@@ -59,7 +59,6 @@ export const base = {
     serviceText: '承認したメールを予定どおり送信し、返信を確認します。',
     notifyTitle: '本日 {{limit}} 件中 {{sent}} 件送信済み',
     notifyQueued: '送信待ち {{count}} 件 · 本日の返信 {{replies}} 件',
-    notifyIdle: '送信待ちはありません · 本日の返信 {{replies}} 件',
     close: '閉じる',
   },
 

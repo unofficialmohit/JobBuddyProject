@@ -1,0 +1,7 @@
+# Android (Chaquopy, Python 3.13): the native packages Chaquopy publishes ready-built for Android.
+# pip cannot compile them for Android, so every version here must exist at https://chaquo.com/pypi-13.1/
+cryptography==42.0.8
+lxml==5.3.0
+zope.interface==7.1.0
+# the newest pyOpenSSL that accepts cryptography 42 (25.1+ needs 45+)
+pyopenssl==25.0.0

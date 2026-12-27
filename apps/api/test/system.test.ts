@@ -18,7 +18,14 @@ function workerFetch(mode: 'up' | 'down') {
     const path = url.slice(WORKER.length);
     if (path === '/v1/health')
       return Promise.resolve(
-        json({ ok: true, version: '1.0.0', sources: [], startedAt: '2026-12-19T10:00:00Z', python: '3.14.2' }),
+        json({
+          ok: true,
+          version: '1.0.0',
+          sources: [],
+          startedAt: '2026-12-19T10:00:00Z',
+          python: '3.14.2',
+          scrapyVersion: '2.17.0',
+        }),
       );
     if (path.startsWith('/v1/logs')) {
       expect(new Headers(init?.headers).get('x-scraper-token')).toBe('secret-token');
@@ -67,6 +74,7 @@ describe.skipIf(onRealDb)('system status', () => {
       startedAt: '2026-12-19T10:00:00Z',
       version: '3.14.2',
       workerVersion: '1.0.0',
+      scrapyVersion: '2.17.0',
     });
   });
 

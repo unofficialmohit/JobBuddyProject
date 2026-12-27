@@ -1,0 +1,32 @@
+/** The background check of every company website: its header button, list and notification. */
+export const siteScanArea = {
+  siteScan: {
+    title: '企業サイト',
+    labelRunning: '企業サイト、{{total}} 件中 {{done}} 件を確認済み',
+    labelDone: '企業サイト、すべて確認済み',
+    reading: '{{name}} を確認中 · {{total}} 件中 {{done}} 件完了',
+    starting: '更新後に開始します · {{total}} 件中 {{done}} 件完了',
+    paused: '{{total}} 件中 {{done}} 件で一時停止中。JobBuddyがオンラインになると自動で再開します。',
+    finished: '{{total}} 件すべてのサイトを確認しました',
+    never: 'まだ確認していません。更新後、JobBuddyがバックグラウンドで1件ずつ読み取ります。',
+    counts: '読み取り {{ok}} 件 · 失敗 {{failed}} 件 · {{added}}',
+    last: '前回の全件確認: {{when}}',
+    filter: {
+      all: 'すべて',
+      ok: '完了',
+      failed: '失敗',
+      waiting: '待機中',
+    },
+    found: '条件に合う求人: {{count}} 件',
+    noJobs: '条件に合う求人なし',
+    readingNow: '確認中…',
+    waiting: '待機中',
+    waitingSince: '待機中 · 前回の確認 {{when}}',
+    now: '今すぐすべて確認',
+    again: 'もう一度すべて確認',
+    resume: '今すぐ再開',
+    empty: '該当するサイトはありません',
+    notifyTitle: '企業サイトを確認中',
+    notifyText: '{{total}} 件中 {{done}} 件完了',
+  },
+};

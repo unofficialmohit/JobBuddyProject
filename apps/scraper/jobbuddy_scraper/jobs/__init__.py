@@ -1,10 +1,17 @@
-from . import careers, linkedin, naukri, wellfound
+from types import SimpleNamespace
 
-# Source name -> module exposing ``search(fetcher, params)``.
+from . import builtin, careers, jobbank, linkedin, naukri, network, wellfound
+
+# Source name -> object exposing ``search(fetcher, params)``.
 SOURCES = {
     "linkedin": linkedin,
     "naukri": naukri,
     "wellfound": wellfound,
     "careers": careers,
+    # regional job sites (the API asks for them only for users in their countries)
+    "builtin": builtin,
+    "jobbank": jobbank,
+    "jobberman": SimpleNamespace(search=network.search_for("jobberman")),
+    "brightermonday": SimpleNamespace(search=network.search_for("brightermonday")),
 }
-SOURCE_NAMES = ["linkedin", "naukri", "wellfound", "careers"]
+SOURCE_NAMES = list(SOURCES)

@@ -27,6 +27,7 @@ import {
   type JobFilters,
 } from '@mobile/features/jobs/api';
 import { sourceName } from '@mobile/features/jobs/labels';
+import { SiteScanButton } from '@mobile/features/jobs/SiteScan';
 import { ApiError } from '@mobile/api/client';
 import { useBackToExit } from '@mobile/hooks/useBackToExit';
 import { tx } from '@mobile/i18n';
@@ -277,6 +278,7 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
         title={tx('jobList.title')}
         right={
           <>
+            <SiteScanButton refreshing={refreshing} />
             <IconButton icon={Plus} label={tx('jobList.add')} onPress={() => navigation.navigate('ImportJob')} />
             <IconButton
               icon={RefreshCw}

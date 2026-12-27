@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react-native';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@mobile/components/ui/Text';
@@ -80,6 +81,7 @@ const styles = StyleSheet.create({
   block: { alignSelf: 'stretch' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
   icon: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', right: 7, bottom: 7, borderRadius: radius.pill, padding: 1 },
 });
 
 /** A square icon-only button: 48dp target, required label for screen readers. */
@@ -89,6 +91,7 @@ export function IconButton({
   onPress,
   color,
   busy = false,
+  badge,
 }: {
   icon: LucideIcon;
   label: string;
@@ -96,6 +99,8 @@ export function IconButton({
   color?: string;
   /** shows a spinner in place of the icon and ignores taps while the action runs */
   busy?: boolean;
+  /** a small mark on the icon's corner (a tick, a spinner) */
+  badge?: ReactNode;
 }) {
   const { colors } = useTheme();
   return (
@@ -113,6 +118,7 @@ export function IconButton({
       ) : (
         <Icon size={20} color={color ?? colors.textDim} />
       )}
+      {badge ? <View style={[styles.badge, { backgroundColor: colors.background }]}>{badge}</View> : null}
     </Pressable>
   );
 }

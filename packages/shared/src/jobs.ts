@@ -8,6 +8,11 @@ export const JOB_SOURCES = [
   'lever',
   'ashby',
   'workday',
+  'workable',
+  'pinpoint',
+  'recruitee',
+  'smartrecruiters',
+  'teamtailor',
   'remotive',
   'remoteok',
   'jobicy',
@@ -15,6 +20,8 @@ export const JOB_SOURCES = [
   'arbeitnow',
   'weworkremotely',
   'hackernews',
+  'getonbrd',
+  'mycareersfuture',
   'adzuna',
   'careerjet',
   'themuse',
@@ -25,6 +32,10 @@ export const JOB_SOURCES = [
   'naukri',
   'wellfound',
   'careers',
+  'builtin',
+  'jobbank',
+  'jobberman',
+  'brightermonday',
   'manual',
 ] as const;
 export type JobSource = (typeof JOB_SOURCES)[number];
@@ -84,7 +95,16 @@ export type JobListResponse = { jobs: JobView[]; nextCursor: string | null; tota
 
 /** A company job board the refresh scans (seeded or added by a user). */
 export type BoardView = {
-  type: 'greenhouse' | 'lever' | 'ashby' | 'workday';
+  type:
+    | 'greenhouse'
+    | 'lever'
+    | 'ashby'
+    | 'workday'
+    | 'workable'
+    | 'pinpoint'
+    | 'recruitee'
+    | 'smartrecruiters'
+    | 'teamtailor';
   slug: string;
   company: string;
   seeded: boolean;
@@ -93,7 +113,16 @@ export type BoardView = {
 export type SourceRunStat = { source: JobSource; fetched: number; kept: number; ms: number; error?: string };
 
 /** Sources read by the optional scraper worker (they need SCRAPER_URL). */
-export const SCRAPER_SOURCES = ['linkedin', 'naukri', 'wellfound', 'careers'] as const;
+export const SCRAPER_SOURCES = [
+  'linkedin',
+  'naukri',
+  'wellfound',
+  'careers',
+  'builtin',
+  'jobbank',
+  'jobberman',
+  'brightermonday',
+] as const;
 export type ScraperSource = (typeof SCRAPER_SOURCES)[number];
 
 /** Sources that are no longer fetched; kept in JOB_SOURCES only so jobs stored from them still load. */
@@ -115,6 +144,8 @@ export type JobSourceStatus = {
   ready: boolean;
   /** what it needs to be ready, when it is not */
   needs: 'key' | 'boards' | 'country' | 'scraper' | null;
+  /** it fetches with Scrapy: the worker reads its pages, and Scrapy runs there */
+  scrapy: boolean;
   /** the most recent refresh that ran it; null if no refresh has run it yet */
   last: (SourceRunStat & { at: string }) | null;
 };
@@ -129,6 +160,44 @@ export type RefreshResult = {
   scored: number;
   buckets: Record<MatchBucket, number>;
 };
+
+/* ---------- company website scan ---------- */
+
+/** One company website in the background scan. `waiting`: not read yet in the current scan. */
+export type SiteCheck = {
+  /** stable id of the company */
+  id: string;
+  name: string;
+  url: string;
+  status: 'waiting' | 'ok' | 'failed';
+  /** openings found that suit the user (of the last time it was read) */
+  jobs: number;
+  /** why it failed, in plain words */
+  error: string | null;
+  checkedAt: string | null;
+};
+
+/**
+ * The scan of every company website, one at a time in the background.
+ * never: not run yet · running · paused: cut short, continues by itself · done
+ */
+export type SiteScanStatus = {
+  state: 'never' | 'running' | 'paused' | 'done';
+  total: number;
+  /** sites read so far (ok and failed) */
+  done: number;
+  failed: number;
+  /** jobs new to the app that this scan found */
+  added: number;
+  /** the site being read now */
+  current: string | null;
+  startedAt: string | null;
+  /** when the last complete scan ended */
+  finishedAt: string | null;
+};
+
+/** One event of the scan's live stream: where it stands, and the site that was just read. */
+export type SiteScanEvent = { status: SiteScanStatus; site: SiteCheck | null };
 
 /* ---------- requests ---------- */
 

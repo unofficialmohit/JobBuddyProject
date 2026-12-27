@@ -469,6 +469,7 @@ export function createContactsService(db: Db, deps: Deps) {
             enabled: !disabled.has(finder),
             ready: need === 'ready',
             needs: need === 'ready' ? null : need,
+            scrapy: finder === 'scraper' && need === 'ready' && !!(await deps.scraper?.usesScrapy()),
           };
         }),
       );

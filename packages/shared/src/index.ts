@@ -1,3 +1,4 @@
+export * from '@shared/app-update';
 export * from '@shared/auth';
 export * from '@shared/contacts';
 export * from '@shared/dates';

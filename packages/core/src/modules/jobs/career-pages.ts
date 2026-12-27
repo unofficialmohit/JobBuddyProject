@@ -1,26 +1,38 @@
 import { parseAtsUrl } from '@core/modules/jobs/ats-url';
 import { BOARD_CATALOG } from '@core/modules/jobs/board-catalog-data';
 import { CAREER_PAGES } from '@core/modules/jobs/career-pages-data';
+import { SEED_BOARDS } from '@core/modules/jobs/seed-boards';
 import { companyKey, simplify } from '@core/modules/jobs/text';
-import type { Board } from '@core/modules/jobs/types';
+import type { AtsType, Board } from '@core/modules/jobs/types';
 
-/* Company career pages shipped with the app. A refresh reads only a small, rotating slice of them. */
+/*
+ * Company websites shipped with the app: career pages and company job boards. A refresh reads a small, rotating
+ * slice of the boards; the background scan (site-scan.ts) goes through all of them, one at a time.
+ */
 
-/** Hard caps per refresh: fast ATS APIs for boards, slower page reads for plain career pages. */
+/** Hard cap per refresh. */
 export const MAX_CATALOG_BOARDS = 60;
-export const MAX_CATALOG_PAGES = 10;
 
 type Entry = { name: string; key: string; url: string; host: string; board: Board | null };
 
 let parsed: Entry[] | null = null;
 
-/** The ATS API address of a board, used as its entry URL. */
-const boardUrl = (b: Board) =>
-  b.type === 'lever'
-    ? `https://jobs.lever.co/${b.slug}`
-    : b.type === 'ashby'
-      ? `https://jobs.ashbyhq.com/${b.slug}`
-      : `https://boards.greenhouse.io/${b.slug}`;
+/** The public jobs page of a board. */
+const BOARD_URL: Record<AtsType, (slug: string) => string> = {
+  greenhouse: slug => `https://boards.greenhouse.io/${slug}`,
+  lever: slug => `https://jobs.lever.co/${slug}`,
+  ashby: slug => `https://jobs.ashbyhq.com/${slug}`,
+  // slug: tenant/wdN/site
+  workday: slug => {
+    const [tenant, host, site] = slug.split('/');
+    return `https://${tenant}.${host}.myworkdayjobs.com/${site}`;
+  },
+  workable: slug => `https://apply.workable.com/${slug}`,
+  pinpoint: slug => `https://${slug}.pinpointhq.com`,
+  recruitee: slug => `https://${slug}.recruitee.com`,
+  smartrecruiters: slug => `https://jobs.smartrecruiters.com/${slug}`,
+  teamtailor: slug => `https://${slug}.teamtailor.com/jobs`,
+};
 
 /**
  * The catalogue: career pages (those on a known ATS turned into company boards) plus the shipped board list, one
@@ -34,17 +46,19 @@ function entries(): Entry[] {
   return parsed;
 }
 
+function boardEntry(board: Board): Entry {
+  const url = BOARD_URL[board.type](board.slug);
+  return {
+    name: board.company,
+    key: companyKey(board.company),
+    url,
+    host: board.domain ?? new URL(url).hostname,
+    board,
+  };
+}
+
 function catalogEntries(): Entry[] {
-  return BOARD_CATALOG.map(([type, slug, name, domain]) => {
-    const board: Board = { type, slug, company: name, domain };
-    return {
-      name,
-      key: companyKey(name),
-      url: boardUrl(board),
-      host: domain ?? new URL(boardUrl(board)).hostname,
-      board,
-    };
-  });
+  return BOARD_CATALOG.map(([type, slug, company, domain]) => boardEntry({ type, slug, company, domain }));
 }
 
 function pageEntries(): Entry[] {
@@ -81,34 +95,57 @@ function pickTiered<T>(tiers: readonly [readonly T[], readonly T[], readonly T[]
   return out;
 }
 
-export type CareerPick = { boards: Board[]; pages: string[] };
-
-/**
- * What to scan this refresh. Companies the user already has jobs or contacts at come first, then a mix of ones whose
- * site looks local (country domain, or the city in the address) and the rest. Each group rotates with the day,
- * so every company is reached over time without scanning all of them at once.
- */
-export function pickCareerTargets(opts: {
+type Locality = {
   /** company keys already in the user's data */
   known: ReadonlySet<string>;
   country: string;
   cities: readonly string[];
-  /** whole days since the epoch */
-  day: number;
-}): CareerPick {
+};
+
+/** 0: a company the user already has jobs or contacts at · 1: a local site (country domain, city in the address) · 2: the rest */
+function tiers(opts: Locality): (e: Entry) => 0 | 1 | 2 {
   const cities = opts.cities.map(c => simplify(c).replace(/ /g, '-')).filter(Boolean);
   const tld = `.${opts.country.toLowerCase()}`;
-  const tierOf = (e: Entry): number => {
+  return e => {
     if (opts.known.has(e.key)) return 0;
-    const local = e.host.endsWith(tld) || cities.some(c => e.url.toLowerCase().includes(c));
-    return local ? 1 : 2;
+    return e.host.endsWith(tld) || cities.some(c => e.url.toLowerCase().includes(c)) ? 1 : 2;
   };
-  const split = (list: Entry[]) => [0, 1, 2].map(t => list.filter(e => tierOf(e) === t)) as [Entry[], Entry[], Entry[]];
-  const all = entries();
-  const boardEntries = all.filter(e => e.board);
-  const pageEntries = all.filter(e => !e.board);
-  return {
-    boards: pickTiered(split(boardEntries), MAX_CATALOG_BOARDS, opts.day).map(e => e.board!),
-    pages: pickTiered(split(pageEntries), MAX_CATALOG_PAGES, opts.day).map(e => e.url),
-  };
+}
+
+/**
+ * The catalogue boards one refresh reads: known companies first, then a mix of local ones and the rest. Each group
+ * rotates with the day (whole days since the epoch), so every board is reached over time.
+ */
+export function pickCatalogBoards(opts: Locality & { day: number }): Board[] {
+  const tierOf = tiers(opts);
+  const boards = entries().filter(e => e.board);
+  const [known, local, rest] = [0, 1, 2].map(t => boards.filter(e => tierOf(e) === t)) as [Entry[], Entry[], Entry[]];
+  return pickTiered([known, local, rest], MAX_CATALOG_BOARDS, opts.day).map(e => e.board!);
+}
+
+/** One company website for the background scan: a job board read through its API, or a plain career page. */
+export type CompanySite = { key: string; name: string; url: string; board: Board | null };
+
+/**
+ * Every company website, one per company, in the order to read them: the user's own boards and pages, companies
+ * they know, local ones, then the rest. `shipped` replaces the shipped list (tests pass a few).
+ */
+export function companySites(
+  opts: Locality & {
+    boards: readonly Board[];
+    pages: readonly { name: string; url: string }[];
+    shipped?: CompanySite[];
+  },
+): CompanySite[] {
+  const tierOf = tiers(opts);
+  const shipped = opts.shipped
+    ? opts.shipped.map(s => ({ ...s, host: new URL(s.url).hostname }))
+    : [...SEED_BOARDS.map(boardEntry), ...entries()];
+  const own = opts.pages.map(({ name, url }) => ({ name, url, key: companyKey(name), board: null }));
+  const byTier = [0, 1, 2].flatMap(t => shipped.filter(e => tierOf(e) === t));
+  const out = new Map<string, CompanySite>();
+  for (const { key, name, url, board } of [...own, ...opts.boards.map(boardEntry), ...byTier]) {
+    if (key && !out.has(key)) out.set(key, { key, name, url, board });
+  }
+  return [...out.values()];
 }

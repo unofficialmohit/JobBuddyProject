@@ -6,17 +6,23 @@ obfuscation, filters junk and rates confidence. Then guesses hiring addresses an
 the mail server confirms (see ``guess.py``).
 """
 
+import logging
 import re
+import time
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import unquote, urljoin, urlsplit
+from urllib.robotparser import RobotFileParser
 
 from bs4 import BeautifulSoup
 
-import time
-from urllib.robotparser import RobotFileParser
-
-from . import commoncrawl, github, guess, pattern, quality, search
+from . import commoncrawl, crawler, github, guess, pattern, public_sources, quality, search
 from .http import HttpError, RateLimited
 from .normalize import bare_domain, clean_text
+
+log = logging.getLogger("jobbuddy_scraper.emails")
+
+# where addresses come from, for /v1/health: the company's site, the lookups outside it, and checked guesses
+SOURCE_NAMES = ["website", "websearch", "maps", "commoncrawl", "github", *public_sources.SOURCES, "guess"]
 
 # ---- RULES: tweak here -----------------------------------------------------------
 PAGE_PATHS = ["/", "/contact", "/careers", "/about", "/team", "/company", "/press", "/imprint",
@@ -26,7 +32,10 @@ MAX_SITEMAP_FILES = 3
 NAME_BEFORE, NAME_AFTER = 160, 80   # characters searched around an address for the owner's name
 LINK_WORDS = re.compile(r"contact|about|career|job|team|people|hiring|join|work-with|company|"
                         r"imprint|impressum|privacy|legal|vacanc|opening|recruit|press", re.I)
+MAX_LINK_WORDS = 4   # "work with our team" is a page about the company, a longer title is an article
 DEFAULT_MAX_PAGES = 15
+# seconds one company-site crawl may take on Scrapy
+CRAWL_BUDGET_SECONDS = 60
 SKIP_EXTENSIONS = re.compile(r"\.(png|jpe?g|gif|svg|webp|ico|css|js|json|xml|woff2?|ttf|pdf|zip|"
                              r"mp[34]|avi|mov|docx?|xlsx?|pptx?|rss)$", re.I)
 HIRING_LOCALS = re.compile(r"^(hr|hiring|recruit\w*|careers?|talent\w*|jobs?|people|apply|"
@@ -61,6 +70,7 @@ _PLAIN_AT_DOT_RE = re.compile(
 _BRACKET_AT_RE = re.compile(r"\s*[\[\(\{<]\s*@\s*[\]\)\}>]\s*")
 _NAME_PAIR_RE = re.compile(
     r"(?=\b([A-Z][a-zA-Z'’-]+)\s+((?:(?:van|von|de|der|da|di|del|den|ter|la|le)\s+)*[A-Z][a-zA-Z'’-]+)\b)")
+DONE = (-1, -1)  # better than any (priority, depth): a page already read never comes back
 CONF_ORDER = {"high": 3, "medium": 2, "low": 1}
 
 
@@ -247,7 +257,8 @@ def page_links(html, page_url, domain):
         url = normalize_url(urljoin(page_url, href))
         if not url or not _same_site(url, domain) or SKIP_EXTENSIONS.search(urlsplit(url).path):
             continue
-        useful = bool(LINK_WORDS.search(urlsplit(url).path) or LINK_WORDS.search(a.get_text(" ") or ""))
+        text = a.get_text(" ") or ""
+        useful = _useful_url(url) or bool(LINK_WORDS.search(text) and len(text.split()) <= MAX_LINK_WORDS)
         links[url] = links.get(url, False) or useful
     return list(links.items())
 
@@ -269,7 +280,9 @@ def _path_depth(url):
 
 
 def _useful_url(url):
-    return bool(LINK_WORDS.search(urlsplit(url).path))
+    """A contact/about/careers-like path. A long slug is an article that only mentions the word."""
+    return any(LINK_WORDS.search(part) and len(re.split(r"[-_+]|%20", part)) <= MAX_LINK_WORDS
+               for part in urlsplit(url).path.split("/"))
 
 
 class _Robots:
@@ -315,6 +328,48 @@ def _sitemap_urls(fetcher, domain, robots, base):
     return urls
 
 
+def _crawl_scrapy(fetcher, domain, pages, max_pages):
+    """``crawl()`` on Scrapy: the same seeds and order (the best page still waiting goes next), robots.txt
+    honoured by Scrapy itself, sitemaps read as single requests (they do not count as pages)."""
+    home = normalize_url("https://%s/" % domain)
+    robots = _Robots(fetcher, home)
+    if robots.stop_error:
+        return {}, 0, robots.stop_error
+    seeds = []
+
+    def rank(priority, url):
+        # crawl(): lower (priority, depth) first; Scrapy: higher first
+        return -(priority * 100 + _path_depth(url))
+
+    def push(url, priority, into):
+        url = normalize_url(url) if url else None
+        if url and _same_site(url, domain) and robots.allowed(url):
+            into.append((url, rank(priority, url)))  # the crawler reads each page once
+
+    for page in pages:
+        push(page, 0, seeds)
+    push(home, 0, seeds)
+    for path in PAGE_PATHS:
+        push(urljoin(home, path), 2, seeds)
+    for url in _sitemap_urls(fetcher, domain, robots, home):
+        push(url, 1 if _useful_url(url) else 3, seeds)
+
+    emails = {}
+
+    def on_page(url, html):
+        for entry in extract_emails(html, url, domain):
+            _merge(emails, entry)
+        follow = []
+        for link, useful in page_links(html, url, domain):
+            push(link, 1 if useful else 3, follow)
+        return follow
+
+    result = crawler.crawl(seeds, on_page, max_pages=max_pages, budget=CRAWL_BUDGET_SECONDS, one_by_one=True)
+    log.info("site crawl of %s (Scrapy): %d addresses; %s", domain, len(emails), result.summary())
+    error = result.last_error
+    return emails, result.pages_ok, str(error) if error else None
+
+
 def crawl(fetcher, domain, pages, max_pages):
     """Visit up to ``max_pages`` pages. Returns ``(emails dict, pages_ok, last_error)``.
 
@@ -322,20 +377,25 @@ def crawl(fetcher, domain, pages, max_pages):
     keywords, then shallower first), then the guessed fixed paths. robots.txt and sitemaps do not
     count against the page cap.
     """
+    if crawler.use_scrapy(fetcher):
+        return _crawl_scrapy(fetcher, domain, pages, max_pages)
     home = normalize_url("https://%s/" % domain)
     robots = _Robots(fetcher, home)
     if robots.stop_error:
         return {}, 0, robots.stop_error
     # frontier entries: (priority, path depth, order, url); lower is visited first
-    frontier, queued, counter = [], set(), [0]
+    frontier, best, counter = [], {}, [0]
 
     def push(url, priority):
         url = normalize_url(url) if url else None
-        if not url or url in queued or not _same_site(url, domain):
+        if not url or not _same_site(url, domain):
             return
-        queued.add(url)
-        frontier.append((priority, _path_depth(url), counter[0], url))
-        counter[0] += 1
+        rank, key = (priority, _path_depth(url)), crawler.page_key(url)
+        # a page guessed or listed earlier moves up when a page links to it as a better one
+        if key not in best or rank < best[key]:
+            best[key] = rank
+            frontier.append(rank + (counter[0], url))
+            counter[0] += 1
 
     for page in pages:
         push(page, 0)
@@ -349,8 +409,9 @@ def crawl(fetcher, domain, pages, max_pages):
     while frontier and fetched < max_pages:
         frontier.sort()
         url = frontier.pop(0)[3]
-        if not robots.allowed(url):
+        if best[crawler.page_key(url)] == DONE or not robots.allowed(url):
             continue
+        best[crawler.page_key(url)] = DONE
         fetched += 1
         try:
             html = fetcher.get(url)
@@ -421,12 +482,35 @@ def _absorb(found, entry, method):
         _merge(found, entry)
 
 
-def _learn_pattern(found, domain, extra_named=()):
+def _look_elsewhere(pool, fetcher, searcher, company, domain, names, github_token, clock, mapped):
+    """Start every lookup outside the company's site, side by side; returns ``{source: future}``."""
+    lookups = {
+        "websearch": lambda: search.find_emails(searcher, company, domain, names, guess, _addresses_in),
+        # archived copies of the site: the site itself is not contacted
+        "commoncrawl": lambda: commoncrawl.fetch_pages(fetcher, domain, _useful_url, clock),
+        "github": lambda: github.mine(fetcher, company, domain, github_token, clock),
+        # for a company that came without its domain, the website lookup may have asked the map already
+        "maps": lambda: mapped or (search.lookup_maps(fetcher, company)[1] if company else []),
+    }
+    for name in public_sources.SOURCES:
+        lookups[name] = lambda name=name: public_sources.find(name, fetcher, company, domain, _addresses_in, clock)
+    return {name: pool.submit(lookup) for name, lookup in lookups.items()}
+
+
+def _is_shared_inbox(local):
+    return bool(HIRING_LOCALS.match(local)) or local in GENERAL_LOCALS
+
+
+def _learn_pattern(found, domain, evidence=()):
     named, unnamed = [], []
-    for email, name in extra_named:  # e.g. commit authors: a named address is strong evidence
+    for email, name in evidence:  # people who are not contacts, e.g. commit authors
         local = email.partition("@")[0]
-        if email.endswith("@" + domain) and pattern.matching_templates(local, name):
+        if not email.endswith("@" + domain):
+            continue
+        if name and pattern.matching_templates(local, name):  # a named address is strong evidence
             named.append((local, name))
+        elif not name and _is_personal_local(local):
+            unnamed.append(local)
     for email, e in found.items():
         local, _, host = email.partition("@")
         if host != domain:
@@ -447,7 +531,7 @@ def scrape(fetcher, company, domain, pages=None, max_pages=DEFAULT_MAX_PAGES, na
     Each email carries ``method``, ``verified``, ``mx`` (ok / unknown; addresses on domains that
     cannot receive mail are dropped), ``flags`` and a 0-100 ``score``. ``domain`` may be empty when
     ``company`` is given: the official site is looked up first (``website`` then carries it).
-    ``web_search`` switches the off-site sources (web search, map listings, Common Crawl).
+    ``web_search`` switches every source outside the company's site (see SOURCE_NAMES).
     """
     domain = bare_domain(domain)
     searcher = search.Searcher(search.make_backend(fetcher, searxng_url)) if web_search else None
@@ -461,40 +545,55 @@ def scrape(fetcher, company, domain, pages=None, max_pages=DEFAULT_MAX_PAGES, na
             return {"emails": [], "pagesVisited": 0, "error": "company website not found",
                     "verification": None, "website": None, "pattern": None}
     max_pages = max(1, min(int(max_pages or DEFAULT_MAX_PAGES), 40))
-    found, ok_pages, last_error = crawl(fetcher, domain, pages or [], max_pages)
+    with ThreadPoolExecutor(max_workers=12, thread_name_prefix="emails") as pool:
+        # all on other hosts than the site, so they run while it is crawled
+        elsewhere = {} if searcher is None else _look_elsewhere(
+            pool, fetcher, searcher, company, domain, names or [], github_token, clock, mapped)
+        found, ok_pages, last_error = crawl(fetcher, domain, pages or [], max_pages)
+    elsewhere = {name: lookup.result() for name, lookup in elsewhere.items()}
     for entry in found.values():
         entry["method"], entry["verified"] = "scraped", False
 
-    if searcher is not None:
-        # addresses published elsewhere on the web (search results, map listings)
-        for hit in search.find_emails(searcher, company, domain, names or [], guess, _addresses_in):
-            src = hit["foundOn"] or "search"
-            _absorb(found, {"email": hit["email"], "name": None, "role": None, "confidence": "medium",
-                            "foundOn": hit["foundOn"], "_src": {src}}, "search")
-        for email in mapped:
-            _absorb(found, {"email": email, "name": None, "role": None, "confidence": "medium",
-                            "foundOn": None, "_src": {"maps"}}, "search")
-        # archived copies of the site: the site itself is not contacted
-        for url, html in commoncrawl.fetch_pages(fetcher, domain, _useful_url, clock):
+    evidence = []  # (address, name) of people who are not contacts: they show the address format
+    if elsewhere:
+        def seen(email, src, found_on=None, name=None, role=None, confidence="medium"):
+            _absorb(found, {"email": email, "name": name, "role": role, "confidence": confidence,
+                            "foundOn": found_on, "_src": {src}}, "search")
+
+        for hit in elsewhere["websearch"]:
+            seen(hit["email"], hit["foundOn"] or "search", hit["foundOn"])
+        for email in elsewhere["maps"]:
+            if email.endswith(("@" + domain, "." + domain)):
+                seen(email, "maps")
+        for url, html in elsewhere["commoncrawl"]:
             for entry in extract_emails(html, url, domain):
                 entry["_src"] = {"commoncrawl:" + url}
                 _absorb(found, entry, "commoncrawl")
 
         # GitHub: commit authors and org members give the address format and a few named people
-        gh = github.mine(fetcher, company, domain, github_token, clock)
+        gh = elsewhere["github"]
         for hit in gh["contacts"]:
-            _absorb(found, {"email": hit["email"], "name": hit["name"], "role": hit["role"],
-                            "confidence": "medium", "foundOn": None, "_src": {"github"}}, "search")
-        github_named = gh["named"]
+            seen(hit["email"], "github", None, hit["name"], hit["role"])
+        evidence += gh["named"]
         names = list(dict.fromkeys((names or []) + [p["name"] for p in gh["people"]]))[:20]
         for p in gh["people"]:
             for e in found.values():
                 if e.get("name") == p["name"] and not e.get("role"):
                     e["role"] = p["role"]
-    else:
-        github_named = []
 
-    ranking, learned = _learn_pattern(found, domain, github_named)
+        for source in public_sources.SOURCES:
+            for hit in elsewhere[source]:
+                local = hit["email"].partition("@")[0]
+                if hit["contact"] or _is_shared_inbox(local):
+                    # an address left in a hiring post is there for applicants
+                    seen(hit["email"], source, hit["foundOn"],
+                         confidence=rate(hit["email"], source == "hackernews", "hiring"))
+                else:
+                    evidence.append((hit["email"], hit["name"]))
+        log.info("outside the site, for %s: %s", domain, ", ".join(
+            "%s %d" % (name, len(hits["named"]) if name == "github" else len(hits)) for name, hits in elsewhere.items()))
+
+    ranking, learned = _learn_pattern(found, domain, evidence)
     top = ranking[0][0]
 
     # check addresses seen on the web first, then guess: hiring roles, then names in learned-format order

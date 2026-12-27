@@ -1,3 +1,4 @@
+import { aboutArea } from '@mobile/i18n/pt/about';
 import { accountArea } from '@mobile/i18n/pt/accountArea';
 import { base } from '@mobile/i18n/pt/base';
 import { campaignArea } from '@mobile/i18n/pt/campaignArea';
@@ -8,6 +9,7 @@ import { outreachArea } from '@mobile/i18n/pt/outreachArea';
 import { placeholdersArea } from '@mobile/i18n/pt/placeholders';
 import { resumesArea } from '@mobile/i18n/pt/resumesArea';
 import { jobToolsArea } from '@mobile/i18n/pt/jobTools';
+import { siteScanArea } from '@mobile/i18n/pt/siteScan';
 import { systemArea } from '@mobile/i18n/pt/systemArea';
 import type { Strings } from '@mobile/i18n/types';
 
@@ -24,4 +26,6 @@ export const pt = {
   ...findersArea,
   ...resumesArea,
   ...jobToolsArea,
+  ...siteScanArea,
+  ...aboutArea,
 } satisfies Strings;

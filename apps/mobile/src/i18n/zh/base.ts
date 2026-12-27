@@ -59,7 +59,6 @@ export const base = {
     serviceText: '按计划发送你已批准的邮件，并检查回复。',
     notifyTitle: '今天已发送 {{sent}}/{{limit}} 封邮件',
     notifyQueued: '{{count}} 封待发送 · 今天 {{replies}} 封回复',
-    notifyIdle: '没有待发送的邮件 · 今天 {{replies}} 封回复',
     close: '关闭',
   },
 

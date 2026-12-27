@@ -9,6 +9,8 @@ export const qk = {
   job: (id: string) => ['job', id] as const,
   lastRefresh: ['jobs', 'refresh', 'last'] as const,
   jobSources: ['jobs', 'sources'] as const,
+  siteScan: ['site-scan'] as const,
+  siteChecks: ['site-checks'] as const,
   emailFinders: ['email-finders'] as const,
   jobCampaign: (jobId: string) => ['job', jobId, 'campaign'] as const,
   jobCampaigns: (jobId: string) => ['job', jobId, 'campaigns'] as const,
@@ -24,4 +26,5 @@ export const qk = {
   suppressions: ['suppressions'] as const,
   summary: ['summary'] as const,
   systemStatus: ['system', 'status'] as const,
+  appInfo: ['app-info'] as const,
 };

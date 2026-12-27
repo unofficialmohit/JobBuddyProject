@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CoreDeps } from '@jobbuddy/core';
-import type { DiscoveryResult, JobSourceStatus, RefreshResult } from '@jobbuddy/shared';
+import type { DiscoveryResult, EmailFinderStatus, JobSourceStatus, RefreshResult } from '@jobbuddy/shared';
 import { createTestApp, signup, type TestApp } from '@api-test/helpers';
 import { jobsFetch } from '@api-test/jobs-fixtures';
 
@@ -17,7 +17,7 @@ type Calls = {
 };
 
 /** Fake worker + the usual job fixtures. `emails` answers /v1/emails/scrape. */
-function fakeFetch(opts: { up?: boolean; emails?: unknown } = {}) {
+function fakeFetch(opts: { up?: boolean; emails?: unknown; scrapy?: boolean } = {}) {
   const calls: Calls = { search: [], emails: 0, emailBodies: [], health: 0 };
   const fetch: NonNullable<CoreDeps['fetch']> = (url, init) => {
     if (url.startsWith(WORKER)) {
@@ -25,7 +25,7 @@ function fakeFetch(opts: { up?: boolean; emails?: unknown } = {}) {
       const path = url.slice(WORKER.length);
       if (path === '/v1/health') {
         calls.health++;
-        return Promise.resolve(json({ ok: true, version: '1.0.0', sources: [] }));
+        return Promise.resolve(json({ ok: true, version: '1.0.0', sources: [], scrapy: opts.scrapy }));
       }
       if (path === '/v1/jobs/search') {
         const headers = new Headers(init?.headers);
@@ -122,19 +122,16 @@ describe.skipIf(onRealDb)('scraper worker: jobs', () => {
     const run = res.body.result as RefreshResult;
     const stat = (s: string) => run.stats.find(x => x.source === s);
 
-    // one worker call for all enabled worker sources; careers always has pages (a rotating slice of the shipped list)
+    // one worker call for all enabled worker sources; career pages are left to the background scan
     expect(calls.search).toHaveLength(1);
     expect(calls.search[0]!.token).toBe('secret-token');
-    expect(calls.search[0]!.body).toMatchObject({ sources: ['linkedin', 'naukri', 'wellfound', 'careers'], limit: 50 });
-    const pages = (calls.search[0]!.body as { careerPages: string[] }).careerPages;
-    expect(pages.length).toBeGreaterThan(0);
-    expect(pages.length).toBeLessThanOrEqual(10);
+    expect(calls.search[0]!.body).toMatchObject({ sources: ['linkedin', 'naukri', 'wellfound'], careerPages: [] });
 
     expect(stat('linkedin')).toMatchObject({ fetched: 1, kept: 0 }); // same job as the Greenhouse copy
     expect(stat('wellfound')).toMatchObject({ fetched: 1, kept: 1 });
     expect(stat('naukri')).toMatchObject({ fetched: 0, error: 'HTTP 429 from naukri.com' });
     expect(stat('greenhouse')).toMatchObject({ fetched: 1, kept: 1 });
-    expect(stat('careers')).toMatchObject({ fetched: 0 });
+    expect(stat('careers')).toBeUndefined();
     // Okta (greenhouse + remotive + linkedin → once), US-only remote, worldwide remote, plus Startup Co
     expect(run.added).toBe(4);
 
@@ -154,6 +151,23 @@ describe.skipIf(onRealDb)('scraper worker: jobs', () => {
     expect(run.stats.some(s => ['linkedin', 'naukri', 'wellfound', 'careers'].includes(s.source))).toBe(false);
     expect(calls.search).toHaveLength(0);
     expect(calls.health).toBe(0);
+  });
+
+  it('says which sources and finders use Scrapy, and only where the worker runs it', async () => {
+    const using = async (scrapy: boolean) => {
+      const { t: app, u } = await setup(fakeFetch({ scrapy }).fetch, true);
+      const sources = (await app.http.get('/api/v1/jobs/sources').set(auth(u.access))).body
+        .sources as JobSourceStatus[];
+      const finders = (await app.http.get('/api/v1/contacts/finders').set(auth(u.access))).body
+        .finders as EmailFinderStatus[];
+      await app.cleanup();
+      t = undefined;
+      return [...sources.filter(s => s.scrapy).map(s => s.source), ...finders.filter(f => f.scrapy).map(f => f.finder)];
+    };
+    expect((await using(true)).sort()).toEqual(
+      ['brightermonday', 'builtin', 'careers', 'jobbank', 'jobberman', 'scraper'].sort(),
+    );
+    expect(await using(false)).toEqual([]);
   });
 
   it('an unreachable worker fails only the worker sources', async () => {

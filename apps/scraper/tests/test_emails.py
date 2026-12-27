@@ -1,7 +1,7 @@
 import unittest
 
 from tests.helpers import StubFetcher, fixture, page_calls
-from jobbuddy_scraper import emails
+from jobbuddy_scraper import crawler, emails
 from jobbuddy_scraper.http import HttpError, RateLimited
 
 
@@ -121,7 +121,7 @@ class ScrapeTests(unittest.TestCase):
         self.assertNotIn("https://elsewhere.com/x", fetcher.calls)
 
     def test_max_pages(self):
-        fetcher = StubFetcher(self.pages())
+        fetcher = StubFetcher(self.pages(), default="<p></p>")
         result = emails.scrape(fetcher, None, "acme.dev", [], 2, verifier=_no_guess(), web_search=False)
         self.assertEqual(len(page_calls(fetcher.calls)), 2)
         self.assertEqual(result["pagesVisited"], 2)
@@ -132,6 +132,28 @@ class ScrapeTests(unittest.TestCase):
         self.assertEqual(result["emails"], [])
         self.assertEqual(result["pagesVisited"], 0)
         self.assertIn("429", result["error"])
+
+
+class PageOrderTest(unittest.TestCase):
+    def test_www_and_http_are_the_same_page(self):
+        key = crawler.page_key
+        self.assertEqual(key("http://www.acme.dev/jobs/?x=1#top"), key("https://acme.dev/jobs/?x=1"))
+        self.assertEqual(key("https://acme.dev"), key("https://www.acme.dev/"))
+        self.assertNotEqual(key("https://jobs.acme.dev/"), key("https://acme.dev/"))
+
+    def test_an_article_that_mentions_a_job_word_is_not_a_contact_page(self):
+        for path in ("/contact-us", "/en/our-team", "/work-with-us", "/privacy"):
+            self.assertTrue(emails._useful_url("https://acme.dev" + path), path)
+        for path in ("/blog/a-career-in-remote-working", "/blog/how-we-built-our-team-in-2026", "/pricing"):
+            self.assertFalse(emails._useful_url("https://acme.dev" + path), path)
+
+    def test_a_linked_page_moves_ahead_of_its_place_as_a_guess(self):
+        # /contact-us is one of the fixed guesses (read last), but here the home page links to it
+        fetcher = StubFetcher({"https://acme.dev/": "<a href='https://www.acme.dev/contact-us'>Contact</a>"
+                                                    "<a href='/people/list'>People</a>"}, default="<p></p>")
+        emails.crawl(fetcher, "acme.dev", [], 4)
+        self.assertEqual(page_calls(fetcher.calls)[:3], [
+            "https://acme.dev/", "https://www.acme.dev/contact-us", "https://acme.dev/people/list"])
 
 
 if __name__ == "__main__":

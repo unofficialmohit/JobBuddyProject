@@ -93,6 +93,11 @@ export function JobSourcesScreen({ navigation }: AppScreen<'JobSources'>) {
                 <Text variant="small" color={health === 'failed' ? 'stateBounced' : 'textDim'} selectable>
                   {text}
                 </Text>
+                {s.scrapy ? (
+                  <Text variant="small" color="textDim">
+                    {tx('finders.usesScrapy')}
+                  </Text>
+                ) : null}
               </View>
               <Switch
                 value={on}
