@@ -43,12 +43,14 @@ describe('naukri', () => {
           urls.push(url);
           return Promise.resolve(JSON.stringify(fixture));
         },
+        fetchPage: () => Promise.reject(new Error('not used')),
       },
     };
     const jobs = await naukri.fetchJobs(ok);
     expect(urls).toHaveLength(2);
     expect(jobs.map(j => j.title)).toEqual(['React Native Developer']);
-    const bad = { ...base, browser: { fetchCaptured: () => Promise.reject(new Error('Naukri asked for a captcha')) } };
+    const refuse = () => Promise.reject(new Error('Naukri asked for a captcha'));
+    const bad = { ...base, browser: { fetchCaptured: refuse, fetchPage: refuse } };
     await expect(naukri.fetchJobs(bad)).rejects.toThrow('captcha');
   });
 });

@@ -1,3 +1,4 @@
+import { workdayHost } from '@core/modules/jobs/ats-url';
 import { HttpError, mapLimit, type Http } from '@core/modules/jobs/http';
 import { salaryFrom, type Salary } from '@core/modules/jobs/infer';
 import { compact, makeJob, parseRssItems, relativePosted } from '@core/modules/jobs/sources/common';
@@ -262,11 +263,11 @@ type WorkdayDetail = {
   hiringOrganization?: { name?: string };
 };
 
-/** slug "tenant/wdN/site" → API and public bases. A hyphen in the host tenant is an underscore in the API path. */
+/** slug "tenant/wdN/site" (just "wd" without a data centre) → API and public bases. A hyphen in the host tenant is an underscore in the API path. */
 function workdayBases(slug: string): { api: string; site: string; headers: Record<string, string> } | null {
   const [tenant, wd, site] = slug.split('/');
   if (!tenant || !wd || !site || !/^[\w-]+$/.test(tenant) || !/^wd[\w-]*$/.test(wd)) return null;
-  const host = `https://${tenant}.${wd}.myworkdayjobs.com`;
+  const host = `https://${workdayHost(tenant, wd)}`;
   const sitePath = `${host}/${encodeURIComponent(site)}`;
   return {
     api: `${host}/wday/cxs/${tenant.replace(/-/g, '_')}/${encodeURIComponent(site)}`,

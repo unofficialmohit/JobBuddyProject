@@ -2,8 +2,8 @@ import { SCRAPER_SOURCES, type ScraperSource } from '@jobbuddy/shared';
 import { parseSalaryText } from '@core/modules/jobs/infer';
 import { compact, makeJob } from '@core/modules/jobs/sources/common';
 import type { JobSourceAdapter, NormalizedJob, ScraperRun, SourceContext } from '@core/modules/jobs/types';
-import { servesCountry } from '@core/modules/jobs/sources/regional';
-import type { ScraperClient } from '@core/modules/scraper/client';
+import { hasJobsFor, remoteOnly } from '@core/modules/jobs/sources/countries';
+import type { ScraperClient, WorkerJob } from '@core/modules/scraper/client';
 
 /* Sources read by the optional scraper worker. One worker call per refresh serves all of them. */
 
@@ -18,6 +18,37 @@ export const SCRAPY_SOURCES: readonly string[] = [
   'brightermonday',
 ] satisfies ScraperSource[];
 
+const keywordsOf = (ctx: SourceContext) =>
+  [...new Set([...ctx.query.designations, ...ctx.query.skills.slice(0, 5)])].slice(0, 8);
+
+const fromWorker = (source: ScraperSource, j: WorkerJob) =>
+  makeJob({
+    source,
+    externalId: j.externalId,
+    company: j.company,
+    title: j.title,
+    location: j.location,
+    declaredMode: j.remote ? 'remote' : null,
+    description: j.description,
+    url: j.url,
+    postedAt: j.postedAt,
+    salary: parseSalaryText(j.salary),
+    companyDomain: j.companyDomain,
+  });
+
+/** The jobs of a career page opened in the host's browser; a page that lists none may link to the one that does. */
+export async function readInBrowser(ctx: SourceContext, pageUrl: string): Promise<NormalizedJob[]> {
+  if (!ctx.browser || !ctx.scraper) return [];
+  let url = pageUrl;
+  for (let hop = 0; hop < 2; hop++) {
+    const html = await ctx.browser.fetchPage(url);
+    const { jobs, next } = await ctx.scraper.parsePage({ url, html, keywords: keywordsOf(ctx) });
+    if (jobs.length || !next) return compact(jobs.map(j => fromWorker('careers', j)));
+    url = next;
+  }
+  return [];
+}
+
 /** Starts one worker call (made on first use) for every enabled worker source and hands each adapter its slice. */
 export function createScraperRun(
   client: ScraperClient,
@@ -30,39 +61,20 @@ export function createScraperRun(
     if (!(await client.healthy())) throw new Error('scraper worker is not reachable');
     const results = await client.searchJobs({
       sources: [...sources],
-      keywords: [...new Set([...ctx.query.designations, ...ctx.query.skills.slice(0, 5)])].slice(0, 8),
+      keywords: keywordsOf(ctx),
       location: ctx.query.cities[0] ?? null,
       remote: ctx.query.workModes.includes('remote') && !ctx.query.workModes.some(m => m !== 'remote'),
       limit: PER_SOURCE_LIMIT,
       careerPages: ctx.careerPages,
+      ignoreRobots: !!ctx.ignoreRobots,
       country: ctx.query.country,
+      remoteOnly: sources.filter(s => remoteOnly(s, ctx)),
     });
     const out = new Map<string, NormalizedJob[] | Error>();
     for (const r of results) {
       if (!(SCRAPER_SOURCES as readonly string[]).includes(r.source)) continue;
       const source = r.source as ScraperSource;
-      out.set(
-        source,
-        r.error
-          ? new Error(r.error)
-          : compact(
-              r.jobs.map(j =>
-                makeJob({
-                  source,
-                  externalId: j.externalId,
-                  company: j.company,
-                  title: j.title,
-                  location: j.location,
-                  declaredMode: j.remote ? 'remote' : null,
-                  description: j.description,
-                  url: j.url,
-                  postedAt: j.postedAt,
-                  salary: parseSalaryText(j.salary),
-                  companyDomain: j.companyDomain,
-                }),
-              ),
-            ),
-      );
+      out.set(source, r.error ? new Error(r.error) : compact(r.jobs.map(j => fromWorker(source, j))));
     }
     return out;
   };
@@ -79,8 +91,7 @@ export function createScraperRun(
 
 const workerAdapter = (name: ScraperSource): JobSourceAdapter => ({
   name,
-  // the regional sites run only for users in their countries
-  enabled: ctx => !!ctx.scraper && servesCountry(name, ctx),
+  enabled: ctx => !!ctx.scraper && hasJobsFor(name, ctx),
   fetchJobs: ctx => (ctx.scraperRun ? ctx.scraperRun.search(name) : Promise.resolve([])),
 });
 

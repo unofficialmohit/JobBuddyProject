@@ -22,7 +22,8 @@ export const manageArea = {
     sources: {
       off: '已关闭。刷新时会跳过。',
       needsKey: '需要 API 密钥。',
-      needsCountry: '不覆盖你资料中的国家。',
+      needsCountry: '不覆盖你所在的国家。在资料中选择“远程”即可获取其远程职位。',
+      remoteOnly: '不在你所在的国家：只获取其远程职位。',
       needsBoards: '尚未添加公司招聘页。',
       needsScraper: '需要抓取器工作进程 (SCRAPER_URL)。',
       notRun: '尚未运行。将在下次刷新时运行。',

@@ -14,10 +14,10 @@ from socketserver import TCPServer
 
 from . import __version__, crawler, emails, logs
 from .http import Fetcher, HttpError
-from .jobs import SOURCE_NAMES, SOURCES
+from .jobs import SOURCE_NAMES, SOURCES, careers
 from .normalize import bare_domain
 
-MAX_BODY = 1024 * 1024
+MAX_BODY = 8 * 1024 * 1024  # a whole page (/v1/jobs/parse)
 STARTED_AT = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 POLLED_PATHS = ("/v1/health", "/v1/logs")  # the apps poll these every few seconds: not worth a log line
 log = logging.getLogger("jobbuddy_scraper.server")
@@ -67,15 +67,23 @@ def run_jobs_search(body, fetcher):
         "remote": bool(body.get("remote")),
         "limit": max(1, min(limit, 100)),
         "careerPages": _str_list(body.get("careerPages"), "careerPages"),
+        "ignoreRobots": body.get("ignoreRobots") is True,
         "country": body.get("country").strip().lower() if isinstance(body.get("country"), str) else None,
     }
     names = [n for n in names if n != "careers" or params["careerPages"]]
+    remote_only = set(_str_list(body.get("remoteOnly"), "remoteOnly"))
+
+    def params_for(name):
+        if name not in remote_only:
+            return params
+        # the site does not cover the user's country: their city means nothing there
+        return dict(params, remote=True, remoteOnly=True, location="")
 
     def run(name):
         started = time.monotonic()
         jobs, error = [], None
         try:
-            jobs = SOURCES[name].search(fetcher, params)
+            jobs = SOURCES[name].search(fetcher, params_for(name))
         except HttpError as exc:
             error = str(exc)
         except Exception as exc:  # one broken parser must not take the run down
@@ -87,6 +95,16 @@ def run_jobs_search(body, fetcher):
     with ThreadPoolExecutor(max_workers=max(1, len(names))) as pool:
         results = list(pool.map(run, names))
     return {"results": results}
+
+
+def run_jobs_parse(body, fetcher):
+    if not isinstance(body, dict):
+        raise BadRequest("Body must be a JSON object")
+    url, html = body.get("url"), body.get("html")
+    if not isinstance(url, str) or not url.startswith(("http://", "https://")) or not isinstance(html, str):
+        raise BadRequest("url and html are required")
+    jobs, link = careers.read_html(html, url, _str_list(body.get("keywords"), "keywords"))
+    return {"jobs": jobs[:100], "next": link}
 
 
 def run_emails_scrape(body, fetcher):
@@ -189,7 +207,8 @@ def make_handler(token, fetcher_factory):
             path = self.path.split("?")[0]
             if not self._authorized():
                 return self._error(401, "UNAUTHORIZED", "Missing or invalid X-Scraper-Token")
-            handlers = {"/v1/jobs/search": run_jobs_search, "/v1/emails/scrape": run_emails_scrape}
+            handlers = {"/v1/jobs/search": run_jobs_search, "/v1/jobs/parse": run_jobs_parse,
+                        "/v1/emails/scrape": run_emails_scrape}
             handler = handlers.get(path)
             if handler is None:
                 return self._error(404, "BAD_REQUEST", "Unknown route")

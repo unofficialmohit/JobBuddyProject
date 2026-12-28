@@ -3,7 +3,8 @@ import type NodeJs from 'nodejs-mobile-react-native-reborn';
 
 type Message = { type?: string; error?: string; id?: string; url?: string; match?: string };
 
-export type BrowseRequest = { id: string; url: string; match: string };
+/** `match`: the network response wanted; without it, the page itself. */
+export type BrowseRequest = { id: string; url: string; match?: string };
 let browseHandler: ((req: BrowseRequest) => void) | null = null;
 
 /** The hidden browser registers here to receive the server's page requests. */
@@ -63,7 +64,7 @@ export function startEmbedded(timeoutMs = 30_000, extraEnv: Record<string, strin
       } catch {
         return;
       }
-      if (msg.type === 'browse' && msg.id && msg.url && msg.match) {
+      if (msg.type === 'browse' && msg.id && msg.url) {
         if (browseHandler) browseHandler({ id: msg.id, url: msg.url, match: msg.match });
         else replyBrowse(msg.id, { ok: false, error: 'The in-app browser is not ready.' });
         return;

@@ -98,8 +98,9 @@ export function useJobAction() {
     mutationFn: async ({ id, action }: { id: string; action: MatchAction }) =>
       (await api<{ job: JobView }>(`/jobs/${id}/match`, { method: 'PATCH', body: { action } })).job,
     onSuccess: job => {
-      client.setQueriesData<{ pages: JobListResponse[] }>({ queryKey: qk.jobs() }, data =>
-        data
+      // the last refresh and the job sources are cached under the same prefix, but have no pages
+      client.setQueriesData<{ pages?: JobListResponse[] }>({ queryKey: qk.jobs() }, data =>
+        data?.pages
           ? { ...data, pages: data.pages.map(p => ({ ...p, jobs: p.jobs.map(j => (j.id === job.id ? job : j)) })) }
           : data,
       );

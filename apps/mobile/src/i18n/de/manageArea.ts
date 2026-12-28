@@ -8,10 +8,11 @@ export const manageArea = {
     off: 'Aus. Aktualisierungen überspringen sie.',
     needs: {
       key: 'Braucht einen API-Schlüssel (Einstellungen → API-Schlüssel).',
-      country: 'Deckt das Land in deinem Profil nicht ab.',
+      country: 'Deckt dein Land nicht ab. Wähle „Remote“ in deinem Profil, um die Remote-Jobs zu bekommen.',
       boards: 'Noch keine Karriereseiten hinzugefügt.',
       scraper: 'Benötigt den Scraper-Worker.',
     },
+    remoteOnly: 'Außerhalb deines Landes: Nur Remote-Jobs werden geladen.',
     notRun: 'Noch nicht gelaufen. Sie läuft bei der nächsten Aktualisierung.',
     failed: 'Fehlgeschlagen {{when}}: {{error}}',
     ok: '{{jobs}} geladen {{when}}',

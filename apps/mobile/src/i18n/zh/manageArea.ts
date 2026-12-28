@@ -8,10 +8,11 @@ export const manageArea = {
     off: '已关闭。刷新时会跳过。',
     needs: {
       key: '需要 API 密钥（设置 → API 密钥）。',
-      country: '不覆盖你资料中的国家。',
+      country: '不覆盖你所在的国家。在资料中选择“远程”即可获取其远程职位。',
       boards: '尚未添加公司招聘页。',
       scraper: '需要抓取服务。',
     },
+    remoteOnly: '不在你所在的国家：只获取其远程职位。',
     notRun: '尚未运行。将在下次刷新时运行。',
     failed: '{{when}}失败：{{error}}',
     ok: '{{when}}获取了 {{jobs}}',

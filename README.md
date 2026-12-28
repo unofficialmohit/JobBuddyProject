@@ -40,13 +40,13 @@ Every download is the app with its own built-in server: it works with the laptop
 - Optimize Resume: after checking a resume against a posting, the AI rewrites it for that job as a new PDF, lists what it changed and flags what your original resume does not say. When your AI cannot do it (or you have none), you get a prompt to paste into another AI, and upload the PDF it makes
 
 ### Finding jobs
-- Company job boards (Greenhouse, Lever, Ashby, Workday, Workable, Pinpoint, Recruitee, SmartRecruiters, Teamtailor): about 80 built-in boards, a catalog of about 1,000 more checked boards from large companies and startups worldwide, and about 900 company career pages
+- Company job boards (Greenhouse, Lever, Ashby, Workday, Workable, Pinpoint, Recruitee, SmartRecruiters, Teamtailor): about 80 built-in boards, a catalog of about 1,000 more checked boards from large companies and startups worldwide, and about 800 company career pages
 - Background check of every company website (about 1,900): after a refresh, each site is read one at a time while you keep using the app; it carries on where it stopped after a restart, and each site ends as read or failed with the reason
 - Finds more startup boards on its own: recent Hacker News posts that link a Lever, Greenhouse or Ashby board add that company to the search
 - Remote boards and feeds: Remotive, RemoteOK, Jobicy, Himalayas, Arbeitnow, We Work Remotely, Hacker News "Who is hiring"
-- Regional job sites, used when your country matches: Get on Board (Latin America), MyCareersFuture (Singapore), and with the Python worker Built In (US), Job Bank (Canada), Jobberman (Nigeria, Ghana) and BrighterMonday (Kenya, Uganda, Tanzania)
+- Regional job sites, used when your country matches (elsewhere, only their remote jobs, if you picked Remote): Get on Board (Latin America), MyCareersFuture (Singapore), and with the Python worker Built In (US), Job Bank (Canada), Jobberman (Nigeria, Ghana) and BrighterMonday (Kenya, Uganda, Tanzania)
 - Key-based APIs: Adzuna, Jooble, FindWork (enter keys in Settings → API keys)
-- With the optional Python worker: LinkedIn, Wellfound (with each job's full text from its posting page) and company career pages; on the phone, Naukri is read through a hidden in-app browser
+- With the optional Python worker: LinkedIn, Wellfound (with each job's full text from its posting page) and company career pages; on the phone, Naukri and the career pages that open only in a real browser are read through a hidden in-app browser
 - Turn each source on or off; a source that needs a missing key stays off and says so
 - Polite fetching: timeouts, limited retries, and a source that rate-limits is skipped for the rest of that refresh; one failing source never fails the refresh
 - Duplicates stored once: company names ignore Inc/Ltd/Pvt/GmbH/LLC and punctuation, titles ignore case, a remote copy matches the same role in a city, and a second listing fills in missing salary, text and date

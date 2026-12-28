@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAtsUrl } from '@core/modules/jobs/ats-url';
+import { parseAtsUrl, workdayHost } from '@core/modules/jobs/ats-url';
 import { createHttp, type FetchLike } from '@core/modules/jobs/http';
 import { findJobPosting, importJob } from '@core/modules/jobs/import';
 import { workdayCountryFacet } from '@core/modules/jobs/sources/ats';
@@ -733,6 +733,15 @@ describe('links and import', () => {
       slug: 'acme/wd5/External',
       jobId: '/job/Pune/Engineer_R123',
     });
+    // a tenant without a data centre in its address
+    expect(parseAtsUrl('https://acme.myworkdayjobs.com/careers')).toEqual({
+      type: 'workday',
+      slug: 'acme/wd/careers',
+      jobId: null,
+    });
+    expect(workdayHost('acme', 'wd')).toBe('acme.myworkdayjobs.com');
+    expect(workdayHost('acme', 'wd5')).toBe('acme.wd5.myworkdayjobs.com');
+    expect(parseAtsUrl('https://www.myworkdayjobs.com/careers')).toBeNull();
     expect(parseAtsUrl('https://apply.workable.com/acme/j/57F2073E9E/')).toEqual({
       type: 'workable',
       slug: 'acme',
@@ -972,7 +981,7 @@ describe('regional job sites', () => {
     );
     const source = adapter('getonbrd');
     expect(source.enabled(ctx)).toBe(true);
-    expect(source.enabled({ ...ctx, query: { ...ctx.query, country: 'in' } })).toBe(false);
+    expect(source.enabled({ ...ctx, query: { ...ctx.query, country: 'in', workModes: ['office'] } })).toBe(false);
     const jobs = await source.fetchJobs(ctx);
     expect(calls).toHaveLength(1);
     expect(jobs[0]).toMatchObject({
@@ -1036,8 +1045,33 @@ describe('regional job sites', () => {
     expect(jobs[1]!.salaryMin).toBeNull();
   });
 
-  it('worker sites run only in their countries', () => {
-    const { ctx } = ctxWith([], { scraper: {} as SourceContext['scraper'] });
+  it('elsewhere, a user who wants remote work gets their remote jobs: the sites are asked for those', async () => {
+    const { ctx, calls } = ctxWith(
+      [
+        [/getonbrd\.com/, () => ({ data: [] })],
+        [/mycareersfuture/, () => ({ results: [] })],
+        [/adzuna/, () => ({ results: [] })],
+      ],
+      { keys: { adzuna: { appId: 'id', appKey: 'key' } } },
+    );
+    const abroad = { ...ctx, query: { ...ctx.query, country: 'ke' } };
+    for (const name of ['getonbrd', 'mycareersfuture', 'adzuna']) {
+      expect(adapter(name).enabled(abroad)).toBe(true);
+      expect(adapter(name).enabled({ ...abroad, query: { ...abroad.query, workModes: ['hybrid'] } })).toBe(false);
+      await adapter(name).fetchJobs(abroad);
+    }
+    expect(calls.map(c => c.url)).toEqual([
+      expect.stringContaining('&remote=true'),
+      expect.stringContaining('search=Frontend%20Developer%20remote'),
+      expect.stringMatching(/jobs\/us\/search\/1\?.*what=Frontend\+Developer\+remote/),
+    ]);
+  });
+
+  it('worker sites run in their countries, and elsewhere only for remote work', () => {
+    const { ctx: remote } = ctxWith([], { scraper: {} as SourceContext['scraper'] });
+    const ctx: SourceContext = { ...remote, query: { ...remote.query, workModes: ['office', 'hybrid'] } };
+    expect(adapter('builtin').enabled(remote)).toBe(true);
+    expect(adapter('builtin').enabled({ ...remote, scraper: null })).toBe(false);
     expect(adapter('builtin').enabled(ctx)).toBe(false);
     expect(adapter('jobberman').enabled({ ...ctx, query: { ...ctx.query, country: 'gh' } })).toBe(true);
     expect(adapter('jobbank').enabled({ ...ctx, query: { ...ctx.query, country: 'ca' } })).toBe(true);

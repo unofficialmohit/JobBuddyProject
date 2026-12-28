@@ -52,6 +52,8 @@ export type AtsType =
 export type BrowserBridge = {
   /** Opens `url` in the browser and resolves with the text of the first network response whose URL contains `match`. */
   fetchCaptured: (url: string, match: string) => Promise<string>;
+  /** Opens `url` in the browser and resolves with the page's HTML once its scripts have filled it in. */
+  fetchPage: (url: string) => Promise<string>;
 };
 
 export type SourceContext = {
@@ -65,6 +67,8 @@ export type SourceContext = {
   scraper: ScraperClient | null;
   /** the company career page the worker reads now (the background scan passes one at a time; a refresh none) */
   careerPages: string[];
+  /** read those pages even where robots.txt asks not to */
+  ignoreRobots?: boolean;
   /** set per refresh: one shared worker call for all enabled worker sources */
   scraperRun?: ScraperRun;
   /** cheap title pre-filter; sources use it to skip detail calls for unrelated openings */

@@ -8,10 +8,11 @@ export const manageArea = {
     off: 'Desativada. As atualizações a ignoram.',
     needs: {
       key: 'Precisa de uma chave de API (Ajustes → Chaves de API).',
-      country: 'Não cobre o país do seu perfil.',
+      country: 'Não cobre o seu país. Escolha Remoto no seu perfil para receber as vagas remotas.',
       boards: 'Nenhuma página de carreiras adicionada ainda.',
       scraper: 'Precisa do worker de scraping.',
     },
+    remoteOnly: 'Fora do seu país: só as vagas remotas são obtidas.',
     notRun: 'Ainda não foi executada. Roda na próxima atualização.',
     failed: 'Falhou {{when}}: {{error}}',
     ok: '{{jobs}} obtidas {{when}}',

@@ -91,6 +91,9 @@ export function JobSources() {
                     </>
                   ) : null}
                 </p>
+                {s.enabled && s.remoteOnly ? (
+                  <p className="text-sm text-muted-foreground">{tx('settings.sources.remoteOnly')}</p>
+                ) : null}
                 {s.scrapy ? <p className="text-sm text-muted-foreground">{tx('finders.usesScrapy')}</p> : null}
               </div>
               <Switch

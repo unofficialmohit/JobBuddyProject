@@ -39,7 +39,7 @@ SETTINGS = {
     "DOWNLOAD_DELAY": 1.0,
     "RANDOMIZE_DOWNLOAD_DELAY": True,
     "DOWNLOAD_TIMEOUT": 15,
-    "DOWNLOAD_MAXSIZE": 2 * 1024 * 1024,
+    "DOWNLOAD_MAXSIZE": 6 * 1024 * 1024,  # some careers pages carry all their jobs in one 3 MB page
     "DOWNLOAD_WARNSIZE": 0,
     "RETRY_TIMES": 1,
     "RETRY_HTTP_CODES": [500, 502, 503, 504, 522, 524, 408],
@@ -577,10 +577,16 @@ def _spider_class():
             yield from self._requests([])
 
         def _record(self, failure):
-            if failure.check(IgnoreRequest):  # disallowed by robots.txt, or an offsite/duplicate drop
+            # Scrapy drops a page with IgnoreRequest for robots.txt, but also when it unzips to more than the size limit
+            dropped = failure.getErrorMessage() if failure.check(IgnoreRequest) else None
+            if dropped is not None and "DOWNLOAD_MAXSIZE" not in dropped:
                 self.result.robots_blocked += 1
                 return
             url = getattr(failure.request, "url", "")
+            if dropped is not None:
+                self.result.errors.append(HttpError("%s: the page is too big to read" % (host_of(url) or url), None,
+                                                    host_of(url)))
+                return
             inner = getattr(failure.value, "reasons", None)  # ResponseFailed wraps the real failures
             if inner:
                 reason = ", ".join(dict.fromkeys(type(f.value).__name__ for f in inner))

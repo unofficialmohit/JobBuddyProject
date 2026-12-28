@@ -1,5 +1,6 @@
 import { salaryFrom } from '@core/modules/jobs/infer';
 import { compact, makeJob, parseRssItems } from '@core/modules/jobs/sources/common';
+import { ADZUNA_CURRENCY, hasJobsFor, remoteOnly } from '@core/modules/jobs/sources/countries';
 import { htmlToText } from '@core/modules/jobs/text';
 import type { JobSourceAdapter } from '@core/modules/jobs/types';
 import { countriesIn } from '@core/modules/matching/location';
@@ -337,27 +338,8 @@ export const hackernews: JobSourceAdapter = {
 
 /* ---------------- Adzuna (needs app id + key) ---------------- */
 
-const ADZUNA_CURRENCY: Record<string, string> = {
-  gb: 'GBP',
-  us: 'USD',
-  in: 'INR',
-  au: 'AUD',
-  ca: 'CAD',
-  sg: 'SGD',
-  nz: 'NZD',
-  za: 'ZAR',
-  br: 'BRL',
-  mx: 'MXN',
-  pl: 'PLN',
-  ch: 'CHF',
-  at: 'EUR',
-  be: 'EUR',
-  de: 'EUR',
-  es: 'EUR',
-  fr: 'EUR',
-  it: 'EUR',
-  nl: 'EUR',
-};
+/** Where a user whose country has no Adzuna site gets remote jobs from: its largest site. */
+const ADZUNA_REMOTE_COUNTRY = 'us';
 
 type AdzunaJob = {
   id: string;
@@ -386,12 +368,14 @@ const adzunaUrl = (redirect: string, id: string) => {
 
 export const adzuna: JobSourceAdapter = {
   name: 'adzuna',
-  enabled: ctx => !!(ctx.keys.adzuna?.appId && ctx.keys.adzuna.appKey) && ctx.query.country in ADZUNA_CURRENCY,
+  enabled: ctx => !!(ctx.keys.adzuna?.appId && ctx.keys.adzuna.appKey) && hasJobsFor('adzuna', ctx),
   async fetchJobs(ctx) {
     const { appId = '', appKey = '' } = ctx.keys.adzuna ?? {};
-    const country = ctx.query.country;
+    const remote = remoteOnly('adzuna', ctx);
+    const country = remote ? ADZUNA_REMOTE_COUNTRY : ctx.query.country.toLowerCase();
     const out = [];
-    for (const what of ctx.query.designations.slice(0, 3)) {
+    for (const title of ctx.query.designations.slice(0, 3)) {
+      const what = remote ? `${title} remote` : title;
       for (const page of [1, 2]) {
         const params = new URLSearchParams({
           app_id: appId,

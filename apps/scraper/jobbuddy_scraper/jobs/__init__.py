@@ -8,7 +8,7 @@ SOURCES = {
     "naukri": naukri,
     "wellfound": wellfound,
     "careers": careers,
-    # regional job sites (the API asks for them only for users in their countries)
+    # regional job sites (for users elsewhere the API asks for their remote jobs only)
     "builtin": builtin,
     "jobbank": jobbank,
     "jobberman": SimpleNamespace(search=network.search_for("jobberman")),

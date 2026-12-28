@@ -22,6 +22,7 @@ SITE = {
     "/careers": (200, "<h1>Careers</h1><a href='/open-positions'>View all jobs</a>"),
     "/open-positions": (200, "<a href='https://jobs.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666'>"
                              "Senior Frontend Engineer</a>"),
+    "/huge": (200, "<p>jobs</p>" + "x" * 300_000),
     "/slow-down": (429, "too many"),
     "/no-bots": (403, "forbidden"),
 }
@@ -34,7 +35,11 @@ class _Handler(BaseHTTPRequestHandler):
         self.hits.append(self.path)
         status, body = SITE.get(self.path, (404, "missing"))
         data = body.encode()
+        zipped = self.path == "/huge"
+        data = gzip.compress(data) if zipped else data
         self.send_response(status)
+        if zipped:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Type", "text/plain" if self.path.endswith(".txt") else "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
@@ -111,6 +116,16 @@ class CrawlerTest(unittest.TestCase):
             result = crawler.crawl([self.base + "/about"], lambda url, html: [], max_pages=2, budget=20)
         self.assertEqual(result.pages_ok, 1)
 
+    def test_a_page_over_the_size_limit_is_not_reported_as_robots(self):
+        with mock.patch.dict(crawler.SETTINGS, {"DOWNLOAD_MAXSIZE": 100_000}):
+            result = crawler.crawl([self.base + "/huge"], lambda url, html: [], max_pages=2, budget=20)
+        self.assertEqual((result.pages_ok, result.robots_blocked), (0, 0))
+        self.assertIn("too big to read", str(result.last_error))
+        result = crawler.crawl([self.base + "/huge"], lambda url, html: [], max_pages=2, budget=20)
+        self.assertEqual(result.pages_ok, 1)
+        result = crawler.crawl([self.base + "/private/x"], lambda url, html: [], max_pages=2, budget=20)
+        self.assertEqual(result.robots_blocked, 1)
+
     def test_page_cap(self):
         result = crawler.crawl([self.base + "/", self.base + "/about", self.base + "/team"],
                                lambda url, html: [], max_pages=2, budget=20)
@@ -141,6 +156,14 @@ class CrawlerTest(unittest.TestCase):
         self.assertIn("jobs@acme.test", found)
         self.assertGreaterEqual(pages_ok, 2)
         self.assertNotIn("/private/x", _Handler.hits)
+
+    def test_a_career_page_is_read_against_robots_only_when_asked(self):
+        params = {"careerPages": [self.base + "/private/x"], "keywords": [], "limit": 10}
+        with self.assertRaisesRegex(HttpError, "robots.txt"):
+            careers.search(Fetcher(), params)
+        self.assertNotIn("/private/x", _Handler.hits)
+        self.assertEqual(careers.search(Fetcher(), dict(params, ignoreRobots=True)), [])  # read, no openings
+        self.assertIn("/private/x", _Handler.hits)
 
     def test_a_single_page_that_gives_nothing_to_read_is_a_failure(self):
         params = {"careerPages": [self.base + "/private/x"], "keywords": [], "limit": 10}

@@ -1,45 +1,13 @@
-import type { JobSource } from '@jobbuddy/shared';
 import { salaryFrom } from '@core/modules/jobs/infer';
 import { compact, makeJob } from '@core/modules/jobs/sources/common';
+import { hasJobsFor, remoteOnly } from '@core/modules/jobs/sources/countries';
 import { htmlToText } from '@core/modules/jobs/text';
 import type { JobSourceAdapter, NormalizedJob, SourceContext } from '@core/modules/jobs/types';
 
-/* Regional job sites: each runs only for users in its countries (the profile's country). */
-
-const LATIN_AMERICA = [
-  'ar',
-  'bo',
-  'br',
-  'cl',
-  'co',
-  'cr',
-  'do',
-  'ec',
-  'gt',
-  'hn',
-  'mx',
-  'ni',
-  'pa',
-  'pe',
-  'pr',
-  'py',
-  'sv',
-  'uy',
-  've',
-];
-
-/** The countries each regional source serves, by ISO code. The worker sources are read by apps/scraper. */
-export const SOURCE_COUNTRIES: Partial<Record<JobSource, readonly string[]>> = {
-  getonbrd: LATIN_AMERICA,
-  mycareersfuture: ['sg'],
-  builtin: ['us'],
-  jobbank: ['ca'],
-  jobberman: ['ng', 'gh'],
-  brightermonday: ['ke', 'ug', 'tz'],
-};
-
-export const servesCountry = (source: JobSource, ctx: Pick<SourceContext, 'query'>): boolean =>
-  SOURCE_COUNTRIES[source]?.includes(ctx.query.country.toLowerCase()) ?? true;
+/*
+ * Regional job sites: each covers some countries only (countries.ts). A user elsewhere who wants remote work gets its
+ * remote jobs: the site is asked for those where it can be, and the refresh drops whatever else it returns.
+ */
 
 /** Search terms: the user's first designations (each one is a request). */
 const searches = (ctx: SourceContext, max = 2) => ctx.query.designations.slice(0, max);
@@ -91,12 +59,14 @@ function mapGetOnBoard(j: GetOnBoardJob): NormalizedJob | null {
 
 export const getonbrd: JobSourceAdapter = {
   name: 'getonbrd',
-  enabled: ctx => servesCountry('getonbrd', ctx),
+  enabled: ctx => hasJobsFor('getonbrd', ctx),
   async fetchJobs(ctx) {
     const out: NormalizedJob[] = [];
+    // remote=true: only the jobs open to people anywhere
+    const remote = remoteOnly('getonbrd', ctx) ? '&remote=true' : '';
     for (const term of searches(ctx)) {
       const data = await ctx.http.json<{ data?: GetOnBoardJob[] }>(
-        `https://www.getonbrd.com/api/v0/search/jobs?query=${encodeURIComponent(term)}&per_page=50&expand=["company"]`,
+        `https://www.getonbrd.com/api/v0/search/jobs?query=${encodeURIComponent(term)}&per_page=50${remote}&expand=["company"]`,
       );
       out.push(...compact((data.data ?? []).filter(j => ctx.relevant(j.attributes?.title ?? '')).map(mapGetOnBoard)));
     }
@@ -136,10 +106,12 @@ function mapMcf(j: McfJob): NormalizedJob | null {
 
 export const mycareersfuture: JobSourceAdapter = {
   name: 'mycareersfuture',
-  enabled: ctx => servesCountry('mycareersfuture', ctx),
+  enabled: ctx => hasJobsFor('mycareersfuture', ctx),
   async fetchJobs(ctx) {
     const out: NormalizedJob[] = [];
-    for (const term of searches(ctx)) {
+    for (const title of searches(ctx)) {
+      // it has no remote filter, but its search reads the whole posting
+      const term = remoteOnly('mycareersfuture', ctx) ? `${title} remote` : title;
       const data = await ctx.http.json<{ results?: McfJob[] }>(
         `https://api.mycareersfuture.gov.sg/v2/jobs?search=${encodeURIComponent(term)}&limit=50&sortBy=new_posting_date`,
       );

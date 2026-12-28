@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { FileJson, Plus } from 'lucide-react-native';
+import { qk } from '@mobile/api/keys';
 import { Button, Screen, Text } from '@mobile/components/ui';
 import { AiForm } from '@mobile/features/settings/forms/AiForm';
 import { ProfileForm } from '@mobile/features/settings/forms/ProfileForm';
@@ -10,6 +12,7 @@ import { SendingForm } from '@mobile/features/settings/forms/SendingForm';
 import { SmtpForm } from '@mobile/features/settings/forms/SmtpForm';
 import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { HideEmailedSwitch } from '@mobile/features/settings/parts/HideEmailedSwitch';
+import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 import { tx } from '@mobile/i18n';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing } from '@mobile/theme';
@@ -20,9 +23,15 @@ export function SettingsFormScreen({ navigation, route }: AppScreen<'SettingsFor
   const done = () => leave(navigation);
   const addResume = () => navigation.navigate('AddResume');
   const [importing, setImporting] = useState(false);
+  const client = useQueryClient();
+  const pull = usePullRefresh(() => client.refetchQueries({ queryKey: qk.resumes }));
+  const isResumes = form === 'resume';
   return (
     <Screen
-      preset="form"
+      // the resume list can be pulled to refresh, which the form preset leaves out
+      preset={isResumes ? 'scroll' : 'form'}
+      refreshing={pull.isRefreshing}
+      onRefresh={isResumes ? pull.onRefresh : undefined}
       edges={['top', 'bottom']}
       // the title row stays at the top while the form scrolls
       header={

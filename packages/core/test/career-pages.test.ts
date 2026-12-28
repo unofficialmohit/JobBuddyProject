@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseAtsUrl } from '@core/modules/jobs/ats-url';
-import { CAREER_PAGES } from '@core/modules/jobs/career-pages-data';
+import { CAREER_PAGES, READ_ANYWAY, READ_IN_BROWSER } from '@core/modules/jobs/career-pages-data';
+import type { SourceContext } from '@core/modules/jobs/types';
 import { companySites, MAX_CATALOG_BOARDS, pickCatalogBoards } from '@core/modules/jobs/career-pages';
+import { readInBrowser } from '@core/modules/jobs/sources/scraper';
 import { companyKey } from '@core/modules/jobs/text';
 
 const who = { known: new Set<string>(), country: 'in', cities: [] };
@@ -49,6 +51,38 @@ describe('every company site, for the background scan', () => {
     for (const s of all) expect(new URL(s.url).protocol).toMatch(/^https?:$/);
     expect(all.filter(s => !s.board).some(s => parseAtsUrl(s.url))).toBe(false);
     expect(all.find(s => s.board?.type === 'workday')?.url).toMatch(/^https:\/\/[^/]+\.wd\d+\.myworkdayjobs\.com\/\w+/);
+  });
+
+  it('reads only the chosen career pages against their robots.txt', () => {
+    const listed = new Set(CAREER_PAGES.map(([, url]) => url));
+    for (const url of [...READ_ANYWAY, ...READ_IN_BROWSER]) {
+      expect(listed.has(url)).toBe(true);
+      expect(parseAtsUrl(url)).toBeNull(); // boards are read through their API
+    }
+    const flagged = sites().filter(s => s.ignoreRobots);
+    expect(flagged.every(s => READ_ANYWAY.has(s.url))).toBe(true);
+    expect(flagged).toHaveLength(READ_ANYWAY.size);
+    expect(sites().filter(s => s.inBrowser)).toHaveLength(READ_IN_BROWSER.size);
+  });
+
+  it('reads a page through the browser of the host, and follows its link to the openings once', async () => {
+    const opened: string[] = [];
+    const job = { externalId: '1', title: 'Frontend Developer', company: 'Acme', url: 'https://acme.dev/jobs/1' };
+    const none = { companyDomain: null, location: null, remote: null, description: null, postedAt: null, salary: null };
+    const ctx = {
+      query: { designations: ['Frontend Developer'], skills: ['React'], country: 'in', cities: [], workModes: [] },
+      browser: { fetchPage: (url: string) => (opened.push(url), Promise.resolve(`<p>${url}</p>`)) },
+      scraper: {
+        parsePage: ({ url }: { url: string }) =>
+          Promise.resolve(
+            url.endsWith('/jobs') ? { jobs: [{ ...none, ...job }], next: null } : { jobs: [], next: `${url}/jobs` },
+          ),
+      },
+    } as unknown as SourceContext;
+    const jobs = await readInBrowser(ctx, 'https://acme.dev/careers');
+    expect(opened).toEqual(['https://acme.dev/careers', 'https://acme.dev/careers/jobs']);
+    expect(jobs).toMatchObject([{ source: 'careers', title: 'Frontend Developer', company: 'Acme' }]);
+    expect(await readInBrowser({ ...ctx, browser: undefined }, 'https://acme.dev/careers')).toEqual([]);
   });
 
   it('starts with what the user added, then companies they know, then local sites', () => {

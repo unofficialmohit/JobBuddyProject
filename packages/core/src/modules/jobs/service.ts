@@ -49,7 +49,7 @@ import {
   workable,
   workday,
 } from '@core/modules/jobs/sources/ats';
-import { SOURCE_COUNTRIES, servesCountry } from '@core/modules/jobs/sources/regional';
+import { hasJobsFor, remoteOnly } from '@core/modules/jobs/sources/countries';
 import type { Board, BrowserBridge, NormalizedJob, SourceContext } from '@core/modules/jobs/types';
 import { canonicalSkills, isRelevant, scoreJob, type MatchResult } from '@core/modules/matching/score';
 import type { ResumeService } from '@core/modules/profile/resume';
@@ -136,10 +136,9 @@ const RECENT_RUNS = 20;
 /** Why a source cannot run for this user. */
 function needsOf(source: JobSource, ctx: SourceContext): JobSourceStatus['needs'] {
   if ((SCRAPER_SOURCES as readonly string[]).includes(source) && !ctx.scraper) return 'scraper';
-  if (SOURCE_COUNTRIES[source] && !servesCountry(source, ctx)) return 'country';
-  if ((SCRAPER_SOURCES as readonly string[]).includes(source)) return 'scraper';
+  if (source === 'adzuna' && !(ctx.keys.adzuna?.appId && ctx.keys.adzuna.appKey)) return 'key';
+  if (!hasJobsFor(source, ctx)) return 'country';
   if (BOARD_SOURCES.has(source)) return 'boards';
-  if (source === 'adzuna' && ctx.keys.adzuna?.appId && ctx.keys.adzuna.appKey) return 'country';
   return 'key';
 }
 
@@ -251,7 +250,7 @@ export function createJobsService(db: Db, deps: Deps) {
       have.add(boardKey(b));
       boards.push({ ...b, seeded: false });
     }
-    return { ...searchContext(profile), boards, keys, ...(deps.browser ? { browser: deps.browser } : {}) };
+    return { ...searchContext(profile), boards, keys };
   }
 
   /** The user's search, before any boards and keys are added to it. */
@@ -272,6 +271,7 @@ export function createJobsService(db: Db, deps: Deps) {
       relevant: title => isRelevant(title, profile, skills),
       keys: {},
       log: deps.log,
+      ...(deps.browser ? { browser: deps.browser } : {}),
     };
   }
 
@@ -289,7 +289,9 @@ export function createJobsService(db: Db, deps: Deps) {
     return {
       ctx,
       sites: companySites({ known, country, cities, boards, pages, shipped: deps.companySites }).filter(s =>
-        s.board ? !disabled.includes(s.board.type) : ctx.scraper && !disabled.includes('careers'),
+        s.board
+          ? !disabled.includes(s.board.type)
+          : ctx.scraper && !disabled.includes('careers') && (!s.inBrowser || ctx.browser),
       ),
       async save(jobs: NormalizedJob[]): Promise<number> {
         const { ids, added } = await repo.storeJobs(dedupeBatch(jobs));
@@ -360,7 +362,8 @@ export function createJobsService(db: Db, deps: Deps) {
       enabled.map(async adapter => {
         const started = Date.now();
         try {
-          const jobs = await adapter.fetchJobs(ctx);
+          const found = await adapter.fetchJobs(ctx);
+          const jobs = remoteOnly(adapter.name, ctx) ? found.filter(j => j.workMode === 'remote') : found;
           finish(adapter.name);
           return {
             jobs,
@@ -476,6 +479,7 @@ export function createJobsService(db: Db, deps: Deps) {
             enabled: !disabled.includes(source),
             ready,
             needs: ready ? null : needsOf(source, ctx),
+            remoteOnly: ready && remoteOnly(source, ctx),
             scrapy: scrapy && SCRAPY_SOURCES.includes(source),
             last,
           },

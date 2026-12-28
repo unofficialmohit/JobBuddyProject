@@ -9,12 +9,14 @@ from ..normalize import clean_text, html_to_text, make_job, parse_date
 from . import sites
 
 BASE = "https://www.jobbank.gc.ca"
+REMOTE_FILTER = "&fskl=15141"  # its "Work location: Remote" filter
 
 
 def listing_urls(params):
     terms = [k for k in (params.get("keywords") or []) if k][:2] or ["developer"]
     where = "&locationstring=%s" % quote_plus(params["location"]) if params.get("location") else ""
-    return ["%s/jobsearch/jobsearch?searchstring=%s%s&sort=D" % (BASE, quote_plus(t), where) for t in terms]
+    remote = REMOTE_FILTER if params.get("remoteOnly") else ""
+    return ["%s/jobsearch/jobsearch?searchstring=%s%s%s&sort=D" % (BASE, quote_plus(t), where, remote) for t in terms]
 
 
 def _text(node, selector, drop=None):

@@ -26,17 +26,28 @@ const workerJob = z.object({
   salary: nullable(z.string()),
 });
 
+/** A job the worker could not read fully (no title, no company) is left out; it must not cost the other jobs. */
+const workerJobs = z.array(z.unknown()).transform(list =>
+  list.flatMap(j => {
+    const job = workerJob.safeParse(j);
+    return job.success ? [job.data] : [];
+  }),
+);
+
 const jobsResponse = z.object({
   results: z.array(
     z.object({
       source: z.string(),
-      jobs: z.array(workerJob).default([]),
+      jobs: workerJobs.default([]),
       error: nullable(z.string()),
       durationMs: nullable(z.number()),
     }),
   ),
 });
 type WorkerJobsResult = z.output<typeof jobsResponse>['results'][number];
+export type WorkerJob = z.output<typeof workerJob>;
+
+const parseResponse = z.object({ jobs: workerJobs, next: nullable(z.string()) });
 
 const workerEmail = z.object({
   email: z.string(),
@@ -110,6 +121,10 @@ type JobsSearchRequest = {
   careerPages: string[];
   /** the profile's country (ISO code): regional sites pick their national domain from it */
   country?: string;
+  /** the sources to read only remote jobs from: they do not cover the profile's country */
+  remoteOnly?: string[];
+  /** read the career pages even where robots.txt asks not to */
+  ignoreRobots?: boolean;
 };
 
 export type ScraperConfig = { url: string; token?: string; searxngUrl?: string; githubToken?: string };
@@ -126,6 +141,12 @@ export type ScraperClient = {
   /** forgets the worker's log lines; throws when it does not answer (or is too old to do that) */
   clearLogs: () => Promise<{ nextAfter: number }>;
   searchJobs: (req: JobsSearchRequest) => Promise<WorkerJobsResult[]>;
+  /** the jobs on a career page the caller has already opened, or its link to the page that lists them */
+  parsePage: (req: {
+    url: string;
+    html: string;
+    keywords: string[];
+  }) => Promise<{ jobs: WorkerJob[]; next: string | null }>;
   scrapeEmails: (req: {
     company: string;
     /** null: the worker looks the company's website up (and returns it as `website`) */
@@ -192,6 +213,10 @@ export function createScraperClient(
     async searchJobs(req) {
       const body = await http.postJson(`${base}/v1/jobs/search`, req, { headers, timeoutMs: SCRAPER_JOBS_TIMEOUT_MS });
       return jobsResponse.parse(body).results;
+    },
+
+    async parsePage(req) {
+      return parseResponse.parse(await http.postJson(`${base}/v1/jobs/parse`, req, { headers }));
     },
 
     async scrapeEmails(req) {

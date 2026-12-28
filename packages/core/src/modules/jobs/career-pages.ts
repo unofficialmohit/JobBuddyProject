@@ -1,6 +1,6 @@
-import { parseAtsUrl } from '@core/modules/jobs/ats-url';
+import { parseAtsUrl, workdayHost } from '@core/modules/jobs/ats-url';
 import { BOARD_CATALOG } from '@core/modules/jobs/board-catalog-data';
-import { CAREER_PAGES } from '@core/modules/jobs/career-pages-data';
+import { CAREER_PAGES, READ_ANYWAY, READ_IN_BROWSER } from '@core/modules/jobs/career-pages-data';
 import { SEED_BOARDS } from '@core/modules/jobs/seed-boards';
 import { companyKey, simplify } from '@core/modules/jobs/text';
 import type { AtsType, Board } from '@core/modules/jobs/types';
@@ -25,7 +25,7 @@ const BOARD_URL: Record<AtsType, (slug: string) => string> = {
   // slug: tenant/wdN/site
   workday: slug => {
     const [tenant, host, site] = slug.split('/');
-    return `https://${tenant}.${host}.myworkdayjobs.com/${site}`;
+    return `https://${workdayHost(tenant!, host!)}/${site}`;
   },
   workable: slug => `https://apply.workable.com/${slug}`,
   pinpoint: slug => `https://${slug}.pinpointhq.com`,
@@ -124,7 +124,16 @@ export function pickCatalogBoards(opts: Locality & { day: number }): Board[] {
 }
 
 /** One company website for the background scan: a job board read through its API, or a plain career page. */
-export type CompanySite = { key: string; name: string; url: string; board: Board | null };
+export type CompanySite = {
+  key: string;
+  name: string;
+  url: string;
+  board: Board | null;
+  /** read the page even where its robots.txt asks not to (READ_ANYWAY) */
+  ignoreRobots?: boolean;
+  /** the site answers only a real browser: it is read through the phone app's own (READ_IN_BROWSER) */
+  inBrowser?: boolean;
+};
 
 /**
  * Every company website, one per company, in the order to read them: the user's own boards and pages, companies
@@ -145,7 +154,11 @@ export function companySites(
   const byTier = [0, 1, 2].flatMap(t => shipped.filter(e => tierOf(e) === t));
   const out = new Map<string, CompanySite>();
   for (const { key, name, url, board } of [...own, ...opts.boards.map(boardEntry), ...byTier]) {
-    if (key && !out.has(key)) out.set(key, { key, name, url, board });
+    if (!key || out.has(key)) continue;
+    const site: CompanySite = { key, name, url, board };
+    if (READ_ANYWAY.has(url)) site.ignoreRobots = true;
+    if (READ_IN_BROWSER.has(url)) site.inBrowser = true;
+    out.set(key, site);
   }
   return [...out.values()];
 }

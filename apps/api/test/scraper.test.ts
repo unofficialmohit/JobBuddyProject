@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CoreDeps } from '@jobbuddy/core';
-import type { DiscoveryResult, EmailFinderStatus, JobSourceStatus, RefreshResult } from '@jobbuddy/shared';
+import type { DiscoveryResult, EmailFinderStatus, JobSourceStatus, JobView, RefreshResult } from '@jobbuddy/shared';
 import { createTestApp, signup, type TestApp } from '@api-test/helpers';
 import { jobsFetch } from '@api-test/jobs-fixtures';
 
@@ -17,7 +17,7 @@ type Calls = {
 };
 
 /** Fake worker + the usual job fixtures. `emails` answers /v1/emails/scrape. */
-function fakeFetch(opts: { up?: boolean; emails?: unknown; scrapy?: boolean } = {}) {
+function fakeFetch(opts: { up?: boolean; emails?: unknown; scrapy?: boolean; results?: unknown[] } = {}) {
   const calls: Calls = { search: [], emails: 0, emailBodies: [], health: 0 };
   const fetch: NonNullable<CoreDeps['fetch']> = (url, init) => {
     if (url.startsWith(WORKER)) {
@@ -32,7 +32,7 @@ function fakeFetch(opts: { up?: boolean; emails?: unknown; scrapy?: boolean } = 
         calls.search.push({ body: JSON.parse(init?.body as string), token: headers.get('x-scraper-token') });
         return Promise.resolve(
           json({
-            results: [
+            results: opts.results ?? [
               {
                 source: 'linkedin',
                 jobs: [
@@ -125,7 +125,12 @@ describe.skipIf(onRealDb)('scraper worker: jobs', () => {
     // one worker call for all enabled worker sources; career pages are left to the background scan
     expect(calls.search).toHaveLength(1);
     expect(calls.search[0]!.token).toBe('secret-token');
-    expect(calls.search[0]!.body).toMatchObject({ sources: ['linkedin', 'naukri', 'wellfound'], careerPages: [] });
+    expect(calls.search[0]!.body).toMatchObject({
+      sources: ['linkedin', 'naukri', 'wellfound', 'builtin', 'jobbank', 'jobberman', 'brightermonday'],
+      careerPages: [],
+      // the profile is in India and wants remote work
+      remoteOnly: ['builtin', 'jobbank', 'jobberman', 'brightermonday'],
+    });
 
     expect(stat('linkedin')).toMatchObject({ fetched: 1, kept: 0 }); // same job as the Greenhouse copy
     expect(stat('wellfound')).toMatchObject({ fetched: 1, kept: 1 });
@@ -139,6 +144,61 @@ describe.skipIf(onRealDb)('scraper worker: jobs', () => {
     const okta = (list.body.jobs as { company: string; source: string }[]).filter(j => j.company === 'Okta');
     expect(okta).toHaveLength(1);
     expect(okta[0]!.source).toBe('greenhouse');
+  });
+
+  it('a source that does not cover the country gives its remote jobs, and none when remote work is not wanted', async () => {
+    const card = { company: 'Lagos Apps', description: 'React role.', salary: null };
+    const { fetch, calls } = fakeFetch({
+      results: [
+        {
+          source: 'jobberman',
+          jobs: [
+            {
+              ...card,
+              externalId: 'jm-1',
+              title: 'Frontend Developer',
+              location: 'Remote (Work From Home)',
+              remote: true,
+              url: 'https://www.jobberman.com/listings/jm-1',
+            },
+            {
+              ...card,
+              externalId: 'jm-2',
+              title: 'Senior Frontend Developer',
+              location: 'Lagos',
+              remote: false,
+              url: 'https://www.jobberman.com/listings/jm-2',
+            },
+            // a job the worker could not read fully must not cost the other jobs and sources
+            { ...card, externalId: 'jm-3', title: 'Frontend Developer', company: null, url: 'https://x.test/jm-3' },
+          ],
+          error: null,
+          durationMs: 5,
+        },
+      ],
+    });
+    const { t, u } = await setup(fetch, true);
+    const jobberman = async () =>
+      ((await t.http.get('/api/v1/jobs/sources').set(auth(u.access))).body.sources as JobSourceStatus[]).find(
+        s => s.source === 'jobberman',
+      );
+    const refresh = async () =>
+      (await t.http.post('/api/v1/jobs/refresh').set(auth(u.access))).body.result as RefreshResult;
+
+    expect(await jobberman()).toMatchObject({ ready: true, needs: null, remoteOnly: true });
+    expect((await refresh()).stats.find(s => s.source === 'jobberman')).toMatchObject({ fetched: 1, kept: 1 });
+    const list = await t.http.get('/api/v1/jobs?bucket=qualified,review,rejected').set(auth(u.access));
+    const jobs = (list.body.jobs as JobView[]).filter(j => j.source === 'jobberman');
+    expect(jobs.map(j => [j.title, j.workMode])).toEqual([['Frontend Developer', 'remote']]);
+    expect(jobs[0]!.match.bucket).not.toBe('rejected');
+
+    await t.http
+      .put('/api/v1/profile')
+      .set(auth(u.access))
+      .send({ ...profile, workModes: ['office'] });
+    expect(await jobberman()).toMatchObject({ ready: false, needs: 'country', remoteOnly: false });
+    expect((await refresh()).stats.some(s => s.source === 'jobberman')).toBe(false);
+    expect(calls.search.at(-1)!.body).toMatchObject({ sources: ['linkedin', 'naukri', 'wellfound'], remoteOnly: [] });
   });
 
   it('without SCRAPER_URL the worker sources need the scraper and are skipped', async () => {

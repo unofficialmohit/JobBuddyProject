@@ -22,7 +22,8 @@ export const manageArea = {
     sources: {
       off: 'Off. Refreshes skip it.',
       needsKey: 'Needs an API key.',
-      needsCountry: 'Does not cover the country in your profile.',
+      needsCountry: 'Does not cover your country. Pick Remote in your profile to get its remote jobs.',
+      remoteOnly: 'Outside your country: only its remote jobs are fetched.',
       needsBoards: 'No company boards added yet.',
       needsScraper: 'Needs the scraper worker (SCRAPER_URL).',
       notRun: 'Has not run yet. It runs with the next refresh.',

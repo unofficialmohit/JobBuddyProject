@@ -26,6 +26,8 @@ def search_listings(fetcher, params, source, listing_urls, parse_listing, read_j
 
     ``read_job_page(job, html, url)`` completes a job from its own page; the default reads its JSON-LD JobPosting.
 
+    With ``params["remoteOnly"]`` the listing pages are the site's own remote listings, so every job on them is remote.
+
     Returns the matching jobs, newest listing order kept. Raises the crawl's error when nothing was read.
     """
     keywords = params.get("keywords") or []
@@ -41,6 +43,8 @@ def search_listings(fetcher, params, source, listing_urls, parse_listing, read_j
         for job in parse_listing(html, url):
             if job["url"] in jobs or not matches_words(job, keywords):
                 continue
+            if params.get("remoteOnly"):  # a card does not always say it
+                job["remote"] = True
             jobs[job["url"]] = job
             if len(opened) < detail_pages:
                 opened.add(job["url"])

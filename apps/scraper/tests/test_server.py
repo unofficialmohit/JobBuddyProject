@@ -96,6 +96,33 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(naukri["error"], "HTTP 429 from www.naukri.com")
         self.assertEqual(len(careers["jobs"]), 2)
 
+    def test_remote_only_applies_to_the_named_sources(self):
+        seen = {}
+
+        def record(name):
+            def search(fetcher, params):
+                seen[name] = (params["location"], params["remote"], params.get("remoteOnly"))
+                return []
+            return mock.Mock(search=search)
+        with mock.patch.dict(server.SOURCES, {"linkedin": record("linkedin"), "jobbank": record("jobbank")}):
+            status, _ = self.call("POST", "/v1/jobs/search", {
+                "sources": ["linkedin", "jobbank"], "keywords": ["x"], "location": "Pune", "remoteOnly": ["jobbank"]})
+        self.assertEqual(status, 200)
+        self.assertEqual(seen, {"linkedin": ("Pune", False, None), "jobbank": ("", True, True)})
+
+    def test_parses_a_page_the_caller_opened(self):
+        url = "https://acme.dev/careers"
+        page = fixture("careers_jsonld.html")
+        status, body = self.call("POST", "/v1/jobs/parse", {"url": url, "html": page, "keywords": ["engineer", "designer"]})
+        self.assertEqual(status, 200)
+        self.assertEqual(len(body["jobs"]), 2)
+        self.assertIsNone(body["next"])
+        landing = "<a href='/open-positions'>View all jobs</a>"
+        status, body = self.call("POST", "/v1/jobs/parse", {"url": url, "html": landing, "keywords": []})
+        self.assertEqual((body["jobs"], body["next"]), ([], "https://acme.dev/open-positions"))
+        status, _ = self.call("POST", "/v1/jobs/parse", {"url": url})
+        self.assertEqual(status, 400)
+
     def test_careers_skipped_without_pages(self):
         status, body = self.call("POST", "/v1/jobs/search", {"sources": ["careers"], "keywords": []})
         self.assertEqual((status, body), (200, {"results": []}))

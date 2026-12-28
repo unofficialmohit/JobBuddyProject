@@ -40,12 +40,16 @@ Request:
   "remote": false,
   "limit": 50,
   "careerPages": ["https://example.com/careers"],
-  "country": "ng"
+  "ignoreRobots": false,
+  "country": "ng",
+  "remoteOnly": []
 }
 ```
 - `sources`: subset to run; unknown names are ignored. `careers` only runs when `careerPages` is non-empty. The sources run side by side.
-- `country`: optional ISO 3166 alpha-2 code of the user's country. Jobberman reads its Ghana site for `gh` (else Nigeria), BrighterMonday its Uganda or Tanzania site for `ug`/`tz` (else Kenya). The API only asks for the regional sources (`builtin` US, `jobbank` Canada, `jobberman` Nigeria and Ghana, `brightermonday` Kenya, Uganda and Tanzania) for users in those countries.
+- `country`: optional ISO 3166 alpha-2 code of the user's country. Jobberman reads its Ghana site for `gh` (else Nigeria), BrighterMonday its Uganda or Tanzania site for `ug`/`tz` (else Kenya).
+- `remoteOnly`: optional subset of `sources` to read only remote jobs from; `location` is ignored for them. The API lists the regional sources (`builtin` US, `jobbank` Canada, `jobberman` Nigeria and Ghana, `brightermonday` Kenya, Uganda and Tanzania) here when the user lives elsewhere and wants remote work, and leaves them out of `sources` when the user lives elsewhere and does not. They read the site's own remote listing.
 - `limit`: max jobs per source (1–100).
+- `ignoreRobots`: `true` reads the `careerPages` even where robots.txt asks not to (default `false`). The API sends it only for the sites in `READ_ANYWAY` (packages/core career-pages-data.ts). It changes nothing for the other sources.
 - `careers`: at most 25 pages are read (4 in parallel, one request at a time per host) within a 45 s budget. A request with a single page gets 20 s in all and 10 s per fetch: the API's background website check sends one page per request, one after the other. When nothing could be read (robots.txt refuses, or no HTML came back) `error` says so. Per page: JSON-LD `JobPosting`, else links to a known ATS, else links that look like job titles matching `keywords`; when the page has none, one obvious "all jobs / openings" link is followed.
 - Regional sites (`builtin`, `jobbank`, `jobberman`, `brightermonday`): the listing pages robots.txt allows are read (Built In and the Jobberman sites by job family, e.g. `/jobs/dev-engineering`, `/jobs/software-data`, since their search URLs are disallowed; Job Bank by its search), the jobs whose title and summary contain every distinctive word of a keyword are kept (role words such as developer/engineer are loose), and up to 15 of their job pages are opened for the full text, salary and date (JSON-LD, or Job Bank's RDFa). 40 s budget per source.
 - Blocked vs empty: a site that refuses non-browser clients (HTTP 403/406, a challenge or captcha page, an empty script-rendered shell) gives `error: "blocked by <Site>'s bot protection (…)"`; `error: null` with `jobs: []` really means no results. Naukri's search API demands a reCAPTCHA token, so it is reported blocked unless it serves job cards; Wellfound works through its role pages (`/role/l/<role>/<city>`).
@@ -78,6 +82,11 @@ Response `200`:
 ```
 - One entry per source that ran, in request order. A failing source has `jobs: []` and `error` set (short, human readable, e.g. `"HTTP 429 from linkedin.com"`); other sources still return.
 - `externalId` is stable per source (used to dedupe). `companyDomain`, `location`, `remote`, `description`, `postedAt`, `salary` may be null.
+
+### `POST /v1/jobs/parse`
+Reads a career page the caller already has (the phone app's own browser opened it). No request is made.
+Request: `{ "url": "https://acme.dev/careers", "html": "<html>…", "keywords": ["react"] }`
+`200 { "jobs": [job, …], "next": "https://acme.dev/careers/openings" }`: jobs as in `/v1/jobs/search`; `next` is the page's "open positions" link when it lists none itself, else `null`.
 
 ### `POST /v1/emails/scrape`
 Request:

@@ -93,6 +93,11 @@ export function JobSourcesScreen({ navigation }: AppScreen<'JobSources'>) {
                 <Text variant="small" color={health === 'failed' ? 'stateBounced' : 'textDim'} selectable>
                   {text}
                 </Text>
+                {on && s.remoteOnly ? (
+                  <Text variant="small" color="textDim">
+                    {tx('jobSources.remoteOnly')}
+                  </Text>
+                ) : null}
                 {s.scrapy ? (
                   <Text variant="small" color="textDim">
                     {tx('finders.usesScrapy')}

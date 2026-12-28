@@ -277,6 +277,57 @@ class CareersTests(unittest.TestCase):
         self.assertEqual(jobs[0]["company"], "Initech")
         self.assertEqual(jobs[0]["url"], "https://initech.com/careers/senior-frontend-developer")
 
+    def test_postings_linked_as_cards_and_on_another_site(self):
+        page = """<a href="/">Home</a><a href="https://other.com/jobs/123">Someone else's engineer</a>
+          <a href="/profile/job_details/1690022942358388"><h3>Software Engineer, Systems</h3>
+            <span>Tel Aviv, Israel</span><span>London, UK</span><p>Software Engineering and a longer line of text</p></a>
+          <a href="https://acme.keka.com/careers/jobdetails/145024"><h4>Finance Head</h4><p>Pune</p></a>
+          <a href="/jobDetail?id=5aa01b8a"><b>Category Manager</b><p>Mumbai</p><p>Apply now</p></a>
+          <a href="/job-openings/?page=2">Next</a>"""
+        jobs = careers.parse_page(page, "https://acme.dev/careers")
+        self.assertEqual([(j["title"], j["url"]) for j in jobs], [
+            ("Software Engineer, Systems", "https://acme.dev/profile/job_details/1690022942358388"),
+            ("Finance Head", "https://acme.keka.com/careers/jobdetails/145024"),
+            ("Category Manager", "https://acme.dev/jobDetail?id=5aa01b8a")])
+
+    def test_a_whole_card_linked_to_a_numbered_job_takes_its_first_line(self):
+        card = "<div>%s</div>" + "<div>Function</div><div>Business Process Services</div><div>Location</div>" * 3
+        page = '<a href="/candidate/jobs/438597J">%s</a><a href="/careers/life-at-acme">%s</a>' % (
+            card % "Procure To Pay Team Member", card % "Life at Acme")
+        jobs = careers.parse_page(page, "https://acme.dev/candidate/jobs/search")
+        self.assertEqual([j["title"] for j in jobs], ["Procure To Pay Team Member"])
+
+    def test_postings_behind_a_button_take_the_title_of_their_card(self):
+        tile = """<ui-job-tile><div><span class="job-title">%s</span><span>Bengaluru</span></div>
+          <a href="/ms/candidatev2/main/careers/jobDetails/%s">View and Apply</a></ui-job-tile>"""
+        page = "<h1>Open Jobs</h1>" + tile % ("CLM Intern", "a6895ce1") + tile % ("Tax Manager", "a689ad2e")
+        jobs = careers.parse_page(page, "https://acme.darwinbox.in/ms/candidatev2/main/careers/allJobs")
+        self.assertEqual([j["title"] for j in jobs], ["CLM Intern", "Tax Manager"])
+        self.assertTrue(jobs[0]["url"].endswith("/careers/jobDetails/a6895ce1"))
+        # no title of its own in reach: the page's heading or another card's title is not taken
+        bare = "<h1>Open Jobs</h1>" + "".join('<p><a href="/jobdetails/%d">Apply now</a></p>' % n for n in (1, 2))
+        self.assertEqual(careers.parse_page(bare, "https://acme.dev/careers"), [])
+
+    def test_a_chat_widget_is_not_a_job_board(self):
+        page = """<iframe src="https://eu.winstonchat.smartrecruiters.com/v2?options=1"></iframe>
+          <a href="/en/jobs/7440001/technology-consultant/">Technology Consultant</a>"""
+        jobs = careers.parse_page(page, "https://jobs.acme.com/en/jobs/")
+        self.assertEqual([j["title"] for j in jobs], ["Technology Consultant"])
+        self.assertEqual(careers.ats_name("https://jobs.smartrecruiters.com/acme"), "smartrecruiters")
+
+    def test_postings_linked_without_text_take_their_label(self):
+        page = """<a class="tile" aria-labelledby="4165" href="/en/sites/CX_1/job/4165"></a>
+          <div id="4165"><span>Senior SRE</span><span>Krakow, Poland</span></div>
+          <a aria-label="Data Analyst" href="/en/sites/CX_1/job/4166"><svg></svg></a><a href="/en/sites/CX_1/job/4167"></a>"""
+        jobs = careers.parse_page(page, "https://jobs.acme.com/en/sites/CX_1/jobs")
+        self.assertEqual([j["title"] for j in jobs], ["Senior SRE", "Data Analyst"])
+
+    def test_button_texts(self):
+        for text in ("View and Apply", "Apply", "Apply now", "Learn more", "View details", "See job details", "Read more →"):
+            self.assertTrue(careers.BUTTON_TEXT.match(text), text)
+        for text in ("Apply Scientist", "Viewer Growth Lead", "Learning Designer", "Moreover Analyst"):
+            self.assertFalse(careers.BUTTON_TEXT.match(text), text)
+
     def test_search_over_pages(self):
         fetcher = StubFetcher({"https://acme.dev/careers": fixture("careers_jsonld.html"),
                                "https://initech.com/careers": fixture("careers_links.html")})

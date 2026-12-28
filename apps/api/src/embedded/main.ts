@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { app as phone, channel } from 'nodejs-mobile-react-native-reborn/rn-bridge';
-import { createCore } from '@jobbuddy/core';
+import { createCore, type CoreDeps } from '@jobbuddy/core';
 import { createDb, runMigrations } from '@jobbuddy/db';
 import { createApp } from '@api/app';
 import { ensureDnsServers } from '@api/embedded/dns';
@@ -29,22 +29,22 @@ process.on('unhandledRejection', reason => console.error('[server] unhandled rej
 const BROWSE_TIMEOUT_MS = 40_000;
 const browsing = new Map<string, { resolve: (body: string) => void; reject: (e: Error) => void }>();
 let browseSeq = 0;
-const browser = {
-  fetchCaptured(url: string, match: string): Promise<string> {
-    const id = `b${++browseSeq}`;
-    return new Promise<string>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        browsing.delete(id);
-        reject(new Error('The in-app browser did not answer in time.'));
-      }, BROWSE_TIMEOUT_MS);
-      browsing.set(id, {
-        resolve: body => (clearTimeout(timer), resolve(body)),
-        reject: e => (clearTimeout(timer), reject(e)),
-      });
-      send({ type: 'browse', id, url, match });
+/** `match`: the network response to return; without it, the page itself. */
+function browse(url: string, match?: string): Promise<string> {
+  const id = `b${++browseSeq}`;
+  return new Promise<string>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      browsing.delete(id);
+      reject(new Error('The in-app browser did not answer in time.'));
+    }, BROWSE_TIMEOUT_MS);
+    browsing.set(id, {
+      resolve: body => (clearTimeout(timer), resolve(body)),
+      reject: e => (clearTimeout(timer), reject(e)),
     });
-  },
-};
+    send({ type: 'browse', id, url, match });
+  });
+}
+const browser: CoreDeps['browser'] = { fetchCaptured: browse, fetchPage: url => browse(url) };
 
 async function boot(source: Record<string, string>) {
   logs.redactor.addEnv(source);

@@ -155,10 +155,12 @@ export type JobSourceStatus = {
   source: FetchSource;
   /** the user has not turned it off */
   enabled: boolean;
-  /** it can run: its API key is set, its country is supported, or (company boards) there are boards to read */
+  /** it can run: its API key is set, it covers the user's country (or they want remote work), or (company boards) there are boards to read */
   ready: boolean;
   /** what it needs to be ready, when it is not */
   needs: 'key' | 'boards' | 'country' | 'scraper' | null;
+  /** it does not cover the user's country, so only its remote jobs are fetched */
+  remoteOnly: boolean;
   /** it fetches with Scrapy: the worker reads its pages, and Scrapy runs there */
   scrapy: boolean;
   /** the most recent refresh that ran it; null if no refresh has run it yet */

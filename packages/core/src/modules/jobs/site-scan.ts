@@ -10,7 +10,7 @@ import {
   type SiteScanRow,
 } from '@core/modules/jobs/repository';
 import { fetchBoard } from '@core/modules/jobs/sources/ats';
-import { createScraperRun } from '@core/modules/jobs/sources/scraper';
+import { createScraperRun, readInBrowser } from '@core/modules/jobs/sources/scraper';
 import type { AtsType, NormalizedJob, SourceContext } from '@core/modules/jobs/types';
 
 /*
@@ -82,13 +82,15 @@ function siteError(err: unknown): string {
  * The site gave a definite answer (not found, blocked) or none for the whole time it had (too slow to wait for twice).
  * Anything else may be a bad connection: worth a second try.
  */
-const isFinal = (err: unknown) => /HTTP 4(?!29)\d\d|robots\.txt|time budget/.test(messageOf(err));
+const isFinal = (err: unknown) => /HTTP 4(?!29)\d\d|robots\.txt|bot protection|time budget/.test(messageOf(err));
 
 /** One site's openings that suit the user. Throws when the site cannot be read. */
 async function readSite(ctx: SourceContext, site: CompanySite): Promise<NormalizedJob[]> {
   if (site.board) return fetchBoard(ctx, site.board);
-  const page = { ...ctx, careerPages: [site.url] };
-  const found = await createScraperRun(ctx.scraper!, page, ['careers']).search('careers');
+  const page = { ...ctx, careerPages: [site.url], ignoreRobots: !!site.ignoreRobots };
+  const found = site.inBrowser
+    ? await readInBrowser(ctx, site.url)
+    : await createScraperRun(ctx.scraper!, page, ['careers']).search('careers');
   // most career pages only link to the company's job board: read the board itself for the real openings. A page
   // that links to several boards (an investor's portfolio) lists other companies, so its links stay as they are.
   const links = new Map(found.flatMap(j => parseAtsUrl(j.url) ?? []).map(l => [`${l.type}:${l.slug}`, l]));

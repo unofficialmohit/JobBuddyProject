@@ -32,10 +32,14 @@ ATS_HOSTS = {
     "workable": re.compile(r"(^|\.)workable\.com$"),
     "pinpoint": re.compile(r"(^|\.)pinpointhq\.com$"),
     "recruitee": re.compile(r"(^|\.)recruitee\.com$"),
-    "smartrecruiters": re.compile(r"(^|\.)smartrecruiters\.com$"),
+    "smartrecruiters": re.compile(r"^(?!.*\bwinstonchat\.)(.*\.)?smartrecruiters\.com$"),  # winstonchat: a chat widget
     "teamtailor": re.compile(r"(^|\.)teamtailor\.com$"),
 }
 JOBISH_PATH = re.compile(r"/(jobs?|careers?|positions?|openings?|vacanc\w*|roles?|opportunit\w+)(/|$)", re.I)
+# one posting, also on another site (Keka and other HR systems): /jobdetails/123, /job_details/123, /jobDetail?id=123
+POSTING_PATH = re.compile(r"/job[-_]?((details?|openings?|postings?|descriptions?)/[^/?]*\d"
+                          r"|details?/?\?([^#]*&)?(job_?)?id=)", re.I)
+NUMBERED_JOB = re.compile(r"/jobs?/\d{4,}[a-z]?/?$", re.I)
 TITLE_WORDS = re.compile(
     r"\b(engineer|developer|designer|manager|analyst|scientist|architect|lead|intern|"
     r"specialist|consultant|recruiter|writer|marketer|administrator|devops|qa|sde)\b", re.I)
@@ -44,7 +48,11 @@ NAV_TEXT = re.compile(r"^(careers?|jobs?|view (all )?(jobs|openings|roles)|open 
                       r"search jobs)$", re.I)
 JOBS_LINK_TEXT = re.compile(r"^(view |see |browse |explore )?(all |current |our )?"
                             r"(open )?(jobs|openings|positions|roles|vacancies|job openings|opportunities)( here)?$", re.I)
-JOBS_LINK_PATH = re.compile(r"/(jobs|openings|open-positions|positions|vacancies|job-openings)/?$", re.I)
+JOBS_LINK_PATH = re.compile(r"/(jobs|all-?jobs|openings|open-positions|positions|vacancies|job-openings)/?$", re.I)
+# a posting's button; the title is elsewhere in its card (Darwinbox)
+BUTTON_TEXT = re.compile(r"^((view|see|read|learn|know|show)( (and|&) apply| more| (full )?(job|role|position|details?)"
+                         r"( details?)?)?|apply( (here|now|online))?|more( (info|details?))?|details?)\W*$", re.I)
+CARD_TITLE_CLASS = re.compile(r"^(job|position|role|opening)[-_]?(title|name)$", re.I)
 MAX_PAGES = 25
 WORKERS = 4
 BUDGET_SECONDS = 45
@@ -79,6 +87,27 @@ def _hash_id(url):
     return hashlib.sha1(url.encode("utf-8")).hexdigest()[:12]
 
 
+def _posting_title(link):
+    """A posting's link is often a whole card (title, place, team): its title is the first line. When the link is only
+    a button, the title is in the card around it, which holds no other posting."""
+    text = clean_text(next(link.stripped_strings, ""))
+    if text and not BUTTON_TEXT.match(text):
+        return text
+    for box in list(link.parents)[:6]:
+        if len({a["href"] for a in box.find_all("a", href=POSTING_PATH)}) > 1:
+            break
+        title = box.find(class_=CARD_TITLE_CLASS) or box.find(re.compile(r"^h[1-6]$"))
+        if title:
+            return clean_text(title.get_text())
+    return None
+
+
+def _label(link, soup):
+    """The text a screen reader gives a link that has none of its own (Oracle's job tiles)."""
+    ref = soup.find(id=link["aria-labelledby"]) if link.get("aria-labelledby") else None
+    return clean_text(next(ref.stripped_strings, "") if ref else link.get("aria-label"))
+
+
 def parse_page(html, page_url, keywords=None):
     soup = BeautifulSoup(html, "html.parser")
     domain = domain_of(page_url)
@@ -103,7 +132,7 @@ def parse_page(html, page_url, keywords=None):
         name = ats_name(url)
         if not name:
             continue
-        text = clean_text(el.get_text()) if el.name == "a" else None
+        text = clean_text(el.get_text(" ")) if el.name == "a" else None
         is_posting = bool(text) and not NAV_TEXT.match(text) and len(text.split()) <= 12 \
             and (TITLE_WORDS.search(text) or re.search(r"/(jobs?|\d{5,}|[0-9a-f-]{20,})", url))
         title = text if is_posting else "Open roles (%s)" % name.title()
@@ -115,15 +144,18 @@ def parse_page(html, page_url, keywords=None):
 
     # 3. heuristic link extraction
     for a in soup.find_all("a", href=True):
-        text = clean_text(a.get_text())
-        if not text or NAV_TEXT.match(text) or len(text) > 120 or len(text.split()) > 14:
-            continue
         url = urljoin(page_url, a["href"]).split("#")[0]
         parts = urlsplit(url)
-        if parts.scheme not in ("http", "https") or domain_of(url) != domain:
-            continue
         path = parts.path
-        deeper = JOBISH_PATH.search(path) and len([p for p in path.split("/") if p]) >= 2
+        posting = POSTING_PATH.search(url)
+        if parts.scheme not in ("http", "https") or not (posting or domain_of(url) == domain):
+            continue
+        text = _posting_title(a) if posting else clean_text(a.get_text(" ")) or _label(a, soup)
+        if text and len(text) > 120 and NUMBERED_JOB.search(path):
+            text = clean_text(next(a.stripped_strings, ""))  # the whole card is the link: its first line is the title
+        if not text or NAV_TEXT.match(text) or len(text) > 120 or len(text.split()) > 14:
+            continue
+        deeper = posting or JOBISH_PATH.search(path) and len([p for p in path.split("/") if p]) >= 2
         if not (deeper or (TITLE_WORDS.search(text) and JOBISH_PATH.search(path))):
             continue
         job = make_job("careers", _hash_id(url), text, url, company=company, company_domain=domain)
@@ -147,6 +179,13 @@ def find_jobs_link(html, page_url):
         if JOBS_LINK_TEXT.match(text) or (JOBS_LINK_PATH.search(parts.path) and len(text.split()) <= 6):
             return url
     return None
+
+
+def read_html(html, page_url, keywords):
+    """A career page the caller already has (the phone's own browser opened it): its jobs, and the page's
+    "open positions" link when it lists none itself."""
+    jobs = parse_page(html, page_url, keywords)
+    return jobs, None if jobs else find_jobs_link(html, page_url)
 
 
 def _read_page(fetcher, page_url, keywords):
@@ -177,8 +216,10 @@ def _no_jobs_error(errors, skipped, total, budget):
     return None
 
 
-def _search_scrapy(pages, keywords, budget):
-    """All pages in one Scrapy crawl. A page without jobs follows its "open positions" link once."""
+def _search_scrapy(pages, keywords, budget, robots=True):
+    """All pages in one Scrapy crawl. A page without jobs follows its "open positions" link once.
+
+    ``robots=False`` reads them whatever their robots.txt says (the API asks for that for the sites the owner chose)."""
     jobs, seen, second_hop = [], set(), set()
 
     def on_page(url, html):
@@ -196,7 +237,7 @@ def _search_scrapy(pages, keywords, budget):
         return [(link, 10)]
 
     # two requests per page at most (the page and its jobs link)
-    result = crawler.crawl(pages, on_page, max_pages=len(pages) * 2, budget=budget, per_site_delay=0.5,
+    result = crawler.crawl(pages, on_page, max_pages=len(pages) * 2, budget=budget, robots=robots, per_site_delay=0.5,
                            page_timeout=SINGLE_PAGE_TIMEOUT_SECONDS if len(pages) == 1 else None)
     log.info("career pages (Scrapy): %d pages, %d jobs; %s", len(pages), len(jobs), result.summary())
     for error in result.errors[:3]:
@@ -219,7 +260,8 @@ def search(fetcher, params, budget=None, workers=WORKERS):
     if budget is None:
         budget = BUDGET_SECONDS if len(pages) > 1 else SINGLE_PAGE_BUDGET_SECONDS
     if crawler.use_scrapy(fetcher):
-        return _search_scrapy(pages, params.get("keywords"), budget)[: params["limit"]]
+        found = _search_scrapy(pages, params.get("keywords"), budget, robots=not params.get("ignoreRobots"))
+        return found[: params["limit"]]
     deadline = time.monotonic() + budget
     stop = threading.Event()
     errors = []

@@ -3,6 +3,9 @@ import type { AtsType } from '@core/modules/jobs/types';
 /** What a careers or job URL points at. `jobId` is set when the link is a single posting. */
 export type AtsLink = { type: AtsType; slug: string; jobId: string | null };
 
+/** The address of a Workday tenant: "acme" + "wd5" → acme.wd5.myworkdayjobs.com, and with just "wd" acme.myworkdayjobs.com. */
+export const workdayHost = (tenant: string, wd: string) => `${tenant}${wd === 'wd' ? '' : `.${wd}`}.myworkdayjobs.com`;
+
 /**
  * Recognises job board links:
  *   job-boards.greenhouse.io/acme/jobs/123 · boards.eu.greenhouse.io/acme · boards.greenhouse.io/embed/job_board?for=acme
@@ -75,14 +78,15 @@ export function parseAtsUrl(raw: string): AtsLink | null {
     return { type: 'teamtailor', slug: tt[1]!, jobId: id ? id[1]! : null };
   }
 
-  const wd = /^([\w-]+)\.(wd[\w-]*)\.myworkdayjobs\.com$/.exec(host);
+  // some tenants have no data centre in their address: nxp.myworkdayjobs.com → "nxp/wd/careers"
+  const wd = /^(?!www\.)([\w-]+)(?:\.(wd[\w-]*))?\.myworkdayjobs\.com$/.exec(host);
   if (wd) {
     const rest = /^[a-z]{2}-[A-Z]{2}$/.test(parts[0] ?? '') ? parts.slice(1) : parts;
     if (!rest[0]) return null;
     const jobAt = rest.indexOf('job');
     return {
       type: 'workday',
-      slug: `${wd[1]}/${wd[2]}/${rest[0]}`,
+      slug: `${wd[1]}/${wd[2] ?? 'wd'}/${rest[0]}`,
       jobId: jobAt > 0 ? `/${rest.slice(jobAt).join('/')}` : null,
     };
   }

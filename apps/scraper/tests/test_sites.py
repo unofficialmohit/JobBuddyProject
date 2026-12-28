@@ -97,9 +97,21 @@ class JobBankTests(unittest.TestCase):
         urls = jobbank.listing_urls({"keywords": ["Frontend Developer"], "location": "Toronto"})
         self.assertEqual(urls, ["https://www.jobbank.gc.ca/jobsearch/jobsearch"
                                 "?searchstring=Frontend+Developer&locationstring=Toronto&sort=D"])
+        remote = jobbank.listing_urls({"keywords": ["Frontend Developer"], "location": "", "remoteOnly": True})
+        self.assertEqual(remote, ["https://www.jobbank.gc.ca/jobsearch/jobsearch"
+                                  "?searchstring=Frontend+Developer&fskl=15141&sort=D"])
 
 
 class JobbermanTests(unittest.TestCase):
+    def test_verified_employers_badges_and_cards_without_a_company(self):
+        card = """<article data-cy="listing-cards-components"><h3><a data-cy="listing-title-link"
+          href="/listings/%s">UI/UX Designer</a></h3><p>%s</p><span class="inline-flex">Skill assessment</span>
+          <span class="inline-flex">Remote (Work From Home)</span></article>"""
+        page = card % ("a1", '<a class="truncate text-text-link" href="/company/x">Med Bill, L.L.C</a>') + card % ("b2", "")
+        jobs = network.parse_listing("brightermonday")(page, "https://www.brightermonday.co.ke/jobs/remote")
+        self.assertEqual([(j["company"], j["location"], j["remote"]) for j in jobs],
+                         [("Med Bill, L.L.C", "Remote (Work From Home)", True)])
+
     def test_parse_listing(self):
         jobs = network.parse_listing("jobberman")(fixture("jobberman_listing.html"),
                                                   "https://www.jobberman.com/jobs/software-data")
@@ -122,6 +134,17 @@ class JobbermanTests(unittest.TestCase):
                          "https://www.brightermonday.co.ug/jobs")
         self.assertEqual(network.listing_urls("brightermonday", {"keywords": ["developer"]})[0],
                          "https://www.brightermonday.co.ke/jobs/software-data")
+
+    def test_remote_only_reads_the_remote_listings(self):
+        self.assertEqual(network.listing_urls("jobberman", {"keywords": ["developer"], "remoteOnly": True}),
+                         ["https://www.jobberman.com/jobs/software-data/remote",
+                          "https://www.jobberman.com/jobs/software-data/remote?page=2"])
+        fetcher = StubFetcher({
+            "https://www.jobberman.com/robots.txt": ROBOTS_OPEN,
+            "https://www.jobberman.com/jobs/software-data/remote": fixture("jobberman_listing.html"),
+        })
+        jobs = SOURCES["jobberman"].search(fetcher, {"keywords": ["software developer"], "remoteOnly": True})
+        self.assertEqual([j["remote"] for j in jobs], [True])  # its card names a city, not "remote"
 
     def test_search_fills_from_job_page(self):
         fetcher = StubFetcher({

@@ -8,10 +8,12 @@ export const manageArea = {
     off: 'Désactivée. Les actualisations l’ignorent.',
     needs: {
       key: 'Nécessite une clé API (Réglages → Clés API).',
-      country: 'Ne couvre pas le pays de votre profil.',
+      country:
+        'Ne couvre pas votre pays. Choisissez « À distance » dans votre profil pour recevoir ses offres à distance.',
       boards: 'Aucune page entreprise ajoutée.',
       scraper: 'Nécessite le worker de scraping.',
     },
+    remoteOnly: 'Hors de votre pays : seules ses offres à distance sont récupérées.',
     notRun: 'Pas encore exécutée. Elle le sera à la prochaine actualisation.',
     failed: 'Échec {{when}} : {{error}}',
     ok: '{{jobs}} récupérées {{when}}',

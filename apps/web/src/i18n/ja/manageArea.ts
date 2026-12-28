@@ -22,7 +22,8 @@ export const manageArea = {
     sources: {
       off: 'オフ。更新時にスキップされます。',
       needsKey: 'APIキーが必要です。',
-      needsCountry: 'プロフィールの国には対応していません。',
+      needsCountry: 'お住まいの国には対応していません。プロフィールで「リモート」を選ぶと、リモート求人を取得します。',
+      remoteOnly: '対象国外のため、リモート求人のみ取得します。',
       needsBoards: '企業の採用ボードがまだ追加されていません。',
       needsScraper: 'スクレイパーワーカーが必要です (SCRAPER_URL)。',
       notRun: 'まだ実行されていません。次の更新時に実行されます。',
