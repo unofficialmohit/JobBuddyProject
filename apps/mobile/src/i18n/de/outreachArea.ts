@@ -61,8 +61,6 @@ export const outreachArea = {
     title: 'Postausgang',
     subtitle:
       'Jede freigegebene E-Mail und ihre Nachfass-Mails. Antworten und Rückläufer werden alle 10 Minuten aus deinem Posteingang gelesen.',
-    threadOne: '{{n}} Verlauf',
-    threadMany: '{{n}} Verläufe',
     ofTotal: '{{shown}} von {{total}}',
     olderNotLoaded: 'Ältere Verläufe sind noch nicht geladen',
     loadOlder: 'Ältere Verläufe laden',
@@ -89,14 +87,11 @@ export const outreachArea = {
     followUpDays: 'Nachfassen, sobald deine Versandtage es erlauben',
     followUpNow: 'Jetzt nachfassen',
     sentAt: 'Gesendet {{when}}',
-    rowLabel: 'Verlauf mit {{name}} bei {{company}} öffnen',
   },
   thread: {
-    back: 'Zurück',
     toLine: 'An {{who}}',
     notFoundTitle: 'Verlauf nicht gefunden',
     notFoundBody: 'Er ist vielleicht älter als das Geladene oder wurde entfernt.',
-    stepLoadError: 'Diese E-Mail konnte nicht geladen werden',
     notSentYet: 'Noch nicht gesendet. Abbrechen stoppt den ganzen Verlauf.',
     followUpsWaiting: 'Die noch wartenden Nachfass-Mails können gestoppt werden.',
     cancelEmail: 'Diese E-Mail abbrechen',

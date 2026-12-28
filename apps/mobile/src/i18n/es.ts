@@ -2,6 +2,7 @@ import { aboutArea } from '@mobile/i18n/es/about';
 import { accountArea } from '@mobile/i18n/es/accountArea';
 import { base } from '@mobile/i18n/es/base';
 import { campaignArea } from '@mobile/i18n/es/campaignArea';
+import { conversationArea } from '@mobile/i18n/es/conversationArea';
 import { findersArea } from '@mobile/i18n/es/finders';
 import { jobsArea } from '@mobile/i18n/es/jobsArea';
 import { manageArea } from '@mobile/i18n/es/manageArea';
@@ -28,4 +29,5 @@ export const es = {
   ...jobToolsArea,
   ...siteScanArea,
   ...aboutArea,
+  ...conversationArea,
 } satisfies Strings;

@@ -20,7 +20,6 @@ export const manageArea = {
     empty: 'Nenhuma fonte de vagas',
   },
   settingsScreen: {
-    sectionApp: 'App',
     language: 'Idioma',
     languageDevice: 'Igual ao celular',
     theme: 'Tema',

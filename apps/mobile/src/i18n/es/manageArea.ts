@@ -20,7 +20,6 @@ export const manageArea = {
     empty: 'No hay fuentes de empleo',
   },
   settingsScreen: {
-    sectionApp: 'Aplicación',
     language: 'Idioma',
     languageDevice: 'Igual que el teléfono',
     theme: 'Tema',

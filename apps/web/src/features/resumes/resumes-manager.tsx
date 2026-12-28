@@ -1,10 +1,10 @@
 'use client';
 
-import { FileText } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { FileText, Plus } from 'lucide-react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import type { ResumeView } from '@jobbuddy/shared';
-import { ErrorNote } from '@web/components/common/empty-state';
+import { EmptyState, ErrorNote } from '@web/components/common/empty-state';
 import { Field } from '@web/components/common/field';
 import {
   AlertDialog,
@@ -17,6 +17,7 @@ import {
   AlertDialogTitle,
 } from '@web/components/ui/alert-dialog';
 import { Button } from '@web/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { Input } from '@web/components/ui/input';
 import { Skeleton } from '@web/components/ui/skeleton';
 import {
@@ -26,11 +27,9 @@ import {
   useResumes,
   useSetDefaultResume,
 } from '@web/features/resumes/api';
+import { readResumeFile, resumeFileProblem } from '@web/features/resumes/file';
 import { day } from '@web/lib/format';
-import { pdfText, toBase64 } from '@web/lib/pdf-text';
 import { tx } from '@web/i18n';
-
-const MAX_BYTES = 2 * 1024 * 1024;
 
 function ResumeRow({ resume, onDelete }: { resume: ResumeView; onDelete: () => void }) {
   const rename = useRenameResume();
@@ -132,9 +131,8 @@ function ResumeRow({ resume, onDelete }: { resume: ResumeView; onDelete: () => v
   );
 }
 
-function AddResume() {
+function AddResume({ onAdded }: { onAdded: () => void }) {
   const add = useAddResume();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [link, setLink] = useState('');
@@ -142,12 +140,9 @@ function AddResume() {
   const [busy, setBusy] = useState(false);
 
   const pick = (f: File | undefined) => {
-    setError(null);
-    if (!f) return setFile(null);
-    if (f.type !== 'application/pdf' && !f.name.toLowerCase().endsWith('.pdf'))
-      return setError(tx('settings.resume.notPdf'));
-    if (f.size > MAX_BYTES) return setError(tx('settings.resume.tooBig'));
-    setFile(f);
+    const problem = f ? resumeFileProblem(f) : null;
+    setError(problem);
+    if (!problem) setFile(f ?? null);
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -156,20 +151,13 @@ function AddResume() {
     setError(null);
     setBusy(true);
     try {
-      const bytes = await file.arrayBuffer();
-      const text = await pdfText(bytes).catch(() => '');
       await add.mutateAsync({
-        fileName: file.name,
-        contentBase64: toBase64(bytes),
+        ...(await readResumeFile(file)),
         ...(name.trim() ? { name: name.trim() } : {}),
         ...(link.trim() ? { publicLink: link.trim() } : {}),
-        ...(text ? { text } : {}),
       });
       toast.success(tx('resumes.added'));
-      setName('');
-      setLink('');
-      setFile(null);
-      if (fileRef.current) fileRef.current.value = '';
+      onAdded();
     } catch (err) {
       setError(err instanceof Error ? err.message : tx('settings.resume.uploadFailed'));
     } finally {
@@ -178,8 +166,7 @@ function AddResume() {
   };
 
   return (
-    <form onSubmit={e => void submit(e)} className="flex flex-col gap-4 border-t pt-6" noValidate>
-      <h3 className="text-sm font-semibold">{tx('resumes.addTitle')}</h3>
+    <form onSubmit={e => void submit(e)} className="flex flex-col gap-4" noValidate>
       <Field label={tx('resumes.nameLabel')} htmlFor="resume-name" optional hint={tx('resumes.nameHint')}>
         <Input
           id="resume-name"
@@ -192,7 +179,6 @@ function AddResume() {
       </Field>
       <Field label={tx('settings.resume.label')} htmlFor="resume-new-file" hint={tx('settings.resume.hint')}>
         <Input
-          ref={fileRef}
           id="resume-new-file"
           type="file"
           accept="application/pdf,.pdf"
@@ -226,17 +212,24 @@ function AddResume() {
   );
 }
 
-/** The resumes tab in settings: every resume, which one is the default, and adding another. */
+/** The resumes tab in settings: every resume, which one is the default, and adding another in a dialog. */
 export function ResumesManager() {
   const { data: resumes, isPending, error } = useResumes();
   const remove = useDeleteResume();
   const [deleting, setDeleting] = useState<ResumeView | null>(null);
+  const [adding, setAdding] = useState(false);
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h2 className="text-base font-semibold">{tx('resumes.title')}</h2>
-        <p className="text-sm text-muted-foreground">{tx('resumes.intro')}</p>
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1 basis-72">
+          <h2 className="text-base font-semibold">{tx('resumes.title')}</h2>
+          <p className="text-sm text-muted-foreground">{tx('resumes.intro')}</p>
+        </div>
+        <Button onClick={() => setAdding(true)}>
+          <Plus />
+          {tx('resumes.add')}
+        </Button>
       </div>
       {isPending ? (
         <Skeleton className="h-24" />
@@ -246,11 +239,19 @@ export function ResumesManager() {
             <ResumeRow key={r.id} resume={r} onDelete={() => setDeleting(r)} />
           ))}
         </ul>
-      ) : (
-        <p className="text-sm text-muted-foreground">{tx('resumes.empty')}</p>
+      ) : error ? null : (
+        <EmptyState title={tx('resumes.empty')} />
       )}
       <ErrorNote error={error} />
-      <AddResume />
+
+      <Dialog open={adding} onOpenChange={setAdding}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>{tx('resumes.addTitle')}</DialogTitle>
+          </DialogHeader>
+          <AddResume onAdded={() => setAdding(false)} />
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={!!deleting} onOpenChange={open => !open && setDeleting(null)}>
         <AlertDialogContent>

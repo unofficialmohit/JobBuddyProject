@@ -69,6 +69,7 @@ export type MatchReason = {
 export type JobView = {
   id: string;
   source: JobSource;
+  companyId: string;
   company: string;
   title: string;
   location: string | null;
@@ -88,10 +89,24 @@ export type JobView = {
   };
 };
 
-export type JobDetail = JobView & { description: string };
+export type JobDetail = JobView & {
+  description: string;
+  /** the user blocked this company: its jobs are left out of the lists */
+  companyBlocked: boolean;
+  /** drafts and approved emails that still wait to go to this company */
+  companyWaiting: number;
+};
 
 /** Cursor pagination: pass `nextCursor` back as `cursor` to get the next page; null means the end. */
 export type JobListResponse = { jobs: JobView[]; nextCursor: string | null; total: number };
+
+/** A company whose jobs the user does not want to see. */
+export type BlockedCompany = { id: string; name: string; blockedAt: string };
+
+export const blockCompanySchema = z.object({
+  /** also cancel the drafts and approved emails that still wait to go to this company */
+  cancelEmails: z.boolean().default(false),
+});
 
 /** A company job board the refresh scans (seeded or added by a user). */
 export type BoardView = {

@@ -1,6 +1,14 @@
 import { Router } from 'express';
-import { AppError, type Core } from '@jobbuddy/core';
-import { runtimeLogsQuerySchema, type RuntimeLogs, type SystemStatus } from '@jobbuddy/shared';
+import { AppError, logsPdf, type Core } from '@jobbuddy/core';
+import {
+  logsRuntimeQuerySchema,
+  logsPdfName,
+  runtimeLogsQuerySchema,
+  type ClearedLogs,
+  type Runtime,
+  type RuntimeLogs,
+  type SystemStatus,
+} from '@jobbuddy/shared';
 import { requireAuth } from '@api/http/middleware';
 import type { LogBuffer } from '@api/system/logs';
 
@@ -45,19 +53,45 @@ export function systemRoutes(core: Core, opts: SystemOptions) {
     res.json({ node, python } satisfies SystemStatus);
   });
 
+  const requireLogs = () => {
+    if (!opts.logsEnabled) throw new AppError('LOGS_DISABLED', 'Logs are turned off on this server (SYSTEM_LOGS=off).');
+  };
+
+  async function read(runtime: Runtime, after: number): Promise<RuntimeLogs> {
+    if (runtime === 'node') return opts.logs.since(after);
+    const unavailable: RuntimeLogs = { lines: [], nextAfter: after, reset: false, available: false };
+    if (!core.scraper) return unavailable;
+    return core.scraper.logs(after).then(
+      page => ({ ...page, available: true }),
+      () => unavailable,
+    );
+  }
+
   r.get('/system/logs', async (req, res) => {
     const { runtime, after } = runtimeLogsQuerySchema.parse(req.query);
-    if (!opts.logsEnabled) throw new AppError('LOGS_DISABLED', 'Logs are turned off on this server (SYSTEM_LOGS=off).');
-    if (runtime === 'node') return void res.json(opts.logs.since(after));
+    requireLogs();
+    res.json(await read(runtime, after));
+  });
 
-    const unavailable: RuntimeLogs = { lines: [], nextAfter: after, reset: false, available: false };
-    if (!core.scraper) return void res.json(unavailable);
-    try {
-      const page = await core.scraper.logs(after);
-      res.json({ ...page, available: true } satisfies RuntimeLogs);
-    } catch {
-      res.json(unavailable);
-    }
+  r.get('/system/logs/pdf', async (req, res) => {
+    const { runtime } = logsRuntimeQuerySchema.parse(req.query);
+    requireLogs();
+    const { lines, available } = await read(runtime, 0);
+    if (!available) throw new AppError('BUSY', 'The Python runtime cannot be reached right now.');
+    const now = new Date();
+    res
+      .type('application/pdf')
+      .set('Content-Disposition', `attachment; filename="${logsPdfName(runtime, now)}"`)
+      .send(await logsPdf(runtime, lines, now));
+  });
+
+  r.delete('/system/logs', async (req, res) => {
+    const { runtime } = logsRuntimeQuerySchema.parse(req.query);
+    requireLogs();
+    if (runtime === 'node') return void res.json(opts.logs.clear() satisfies ClearedLogs);
+    const cleared = await core.scraper?.clearLogs().catch(() => null);
+    if (!cleared) throw new AppError('BUSY', 'The Python runtime cannot be reached right now.');
+    res.json(cleared satisfies ClearedLogs);
   });
 
   return r;

@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { CopyIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { CopyIcon, DownloadIcon, Trash2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 import { logsAsText, type LogLevel, type Runtime } from '@jobbuddy/shared';
 import { cn } from 'cn';
@@ -22,7 +22,8 @@ type Props = { runtime: Runtime; name: string; open: boolean; onOpenChange: (ope
 
 /** Everything the runtime logged since it started, newest at the bottom, following new lines while you are at the bottom. */
 export function RuntimeLogsDialog({ runtime, name, open, onOpenChange }: Props) {
-  const { lines, phase } = useRuntimeLogs(runtime);
+  const { lines, phase, clear } = useRuntimeLogs(runtime);
+  const [clearing, setClearing] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const following = useRef(true);
 
@@ -34,6 +35,19 @@ export function RuntimeLogsDialog({ runtime, name, open, onOpenChange }: Props) 
   const onScroll = () => {
     const el = box.current;
     if (el) following.current = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_SLACK_PX;
+  };
+
+  const clearLogs = async () => {
+    setClearing(true);
+    try {
+      await clear();
+      following.current = true;
+      toast.success(tx('system.cleared'));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : tx('errors.generic'));
+    } finally {
+      setClearing(false);
+    }
   };
 
   const copy = async () => {
@@ -61,15 +75,39 @@ export function RuntimeLogsDialog({ runtime, name, open, onOpenChange }: Props) 
           <DialogTitle>{tx('system.logsTitle', { name })}</DialogTitle>
           <DialogDescription>{tx('system.logsHint')}</DialogDescription>
         </DialogHeader>
-        <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
           <span className="tabular" aria-live="polite">
             {phase === 'live' ? `${tx('system.live')} · ` : ''}
             {tx('system.lines', { count: lines.length })}
           </span>
-          <Button variant="outline" size="sm" onClick={() => void copy()} disabled={!lines.length}>
-            <CopyIcon />
-            {tx('system.copy')}
-          </Button>
+          <div className="flex flex-wrap gap-2 text-foreground">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void clearLogs()}
+              disabled={!lines.length || clearing || phase !== 'live'}
+            >
+              <Trash2Icon />
+              {tx('system.clear')}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => void copy()} disabled={!lines.length}>
+              <CopyIcon />
+              {tx('system.copy')}
+            </Button>
+            {lines.length && phase === 'live' ? (
+              <Button variant="outline" size="sm" asChild>
+                <a href={`/api/v1/system/logs/pdf?runtime=${runtime}`} download>
+                  <DownloadIcon />
+                  {tx('system.downloadPdf')}
+                </a>
+              </Button>
+            ) : (
+              <Button variant="outline" size="sm" disabled>
+                <DownloadIcon />
+                {tx('system.downloadPdf')}
+              </Button>
+            )}
+          </div>
         </div>
         {note ? (
           <p role="status" className="text-sm text-muted-foreground">

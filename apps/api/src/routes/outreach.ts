@@ -5,12 +5,12 @@ import {
   composeRequestSchema,
   rephraseSchema,
   directSendSchema,
-  resumeMatchSchema,
   campaignInputSchema,
   campaignUpdateSchema,
   draftRequestSchema,
   emailListQuerySchema,
   emailUpdateSchema,
+  replySchema,
   resumeCreateSchema,
   resumeRenameSchema,
   resumeUploadSchema,
@@ -126,10 +126,15 @@ export function outreachRoutes(core: Core) {
     res.json({ campaign: (await core.outreach.jobCampaigns(userIdOf(req), idParam(req, 'Job')))[0] ?? null });
   });
 
-  /* ---------- one job: history, direct email, resume match ---------- */
+  /* ---------- one job: history, conversation, direct email ---------- */
 
   r.get('/jobs/:id/emails', async (req, res) => {
     res.json({ emails: await core.outreach.jobEmails(userIdOf(req), idParam(req, 'Job')) });
+  });
+
+  /** Every email sent and received about the job. */
+  r.get('/jobs/:id/conversation', async (req, res) => {
+    res.json({ conversation: await core.outreach.jobConversation(userIdOf(req), idParam(req, 'Job')) });
   });
 
   r.get('/jobs/:id/emailed', async (req, res) => {
@@ -151,16 +156,6 @@ export function outreachRoutes(core: Core) {
     res.json({ email: await core.sendJobEmail(userIdOf(req), id, bodyOf(req, directSendSchema)) });
   });
 
-  r.get('/jobs/:id/resume-matches', async (req, res) => {
-    res.json({ matches: await core.resumeMatches(userIdOf(req), idParam(req, 'Job')) });
-  });
-
-  r.post('/jobs/:id/resume-match', async (req, res) => {
-    const id = idParam(req, 'Job');
-    const { resumeId } = bodyOf(req, resumeMatchSchema);
-    res.json({ match: await core.resumeMatch(userIdOf(req), id, resumeId) });
-  });
-
   /* ---------- emails ---------- */
 
   r.get('/emails', async (req, res) => {
@@ -178,6 +173,17 @@ export function outreachRoutes(core: Core) {
   r.patch('/emails/:id', async (req, res) => {
     const id = idParam(req, 'Email');
     res.json({ email: await core.outreach.edit(userIdOf(req), id, bodyOf(req, emailUpdateSchema)) });
+  });
+
+  /** The conversation an email is part of: its whole job's, or its thread's when the job no longer exists. */
+  r.get('/emails/:id/conversation', async (req, res) => {
+    res.json({ conversation: await core.outreach.conversation(userIdOf(req), idParam(req, 'Email')) });
+  });
+
+  /** Answers in the email's thread now. */
+  r.post('/emails/:id/reply', async (req, res) => {
+    const id = idParam(req, 'Email');
+    res.status(201).json({ message: await core.replyToEmail(userIdOf(req), id, bodyOf(req, replySchema)) });
   });
 
   r.post('/emails/:id/rewrite', async (req, res) => {

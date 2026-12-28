@@ -23,6 +23,7 @@ import { Button } from '@web/components/ui/button';
 import { Checkbox } from '@web/components/ui/checkbox';
 import { Input } from '@web/components/ui/input';
 import { Skeleton } from '@web/components/ui/skeleton';
+import { useSettings } from '@web/features/account/api';
 import { useJobs, useLastRefresh, useRefreshJobs, useRefreshProgress, type JobFilters } from '@web/features/jobs/api';
 import { sourceName } from '@web/features/jobs/labels';
 import { ApiError } from '@web/lib/api';
@@ -132,6 +133,7 @@ export function JobsScreen() {
   const { filters, bucketParam, view, mode, selected, set } = useFilters();
   const jobs = useJobs(filters);
   const last = useLastRefresh();
+  const { data: settings } = useSettings();
   const refresh = useRefreshJobs();
   const { progress, watch } = useRefreshProgress();
   const refreshing = refresh.isPending || !!progress;
@@ -226,6 +228,11 @@ export function JobsScreen() {
                 </>
               ) : null}
             </span>
+          ) : null}
+          {settings?.jobs.hideEmailed ? (
+            <Link className="underline" href={'/settings?section=profile'}>
+              {tx('emailedJobs.hidden')}
+            </Link>
           ) : null}
           {progress ? (
             <span className="text-primary" aria-live="polite">

@@ -61,8 +61,6 @@ export const outreachArea = {
   outboxScreen: {
     title: 'आउटबॉक्स',
     subtitle: 'हर मंज़ूर ईमेल और उसके फ़ॉलो-अप। जवाब और बाउंस हर 10 मिनट में आपके इनबॉक्स से पढ़े जाते हैं।',
-    threadOne: '{{n}} थ्रेड',
-    threadMany: '{{n}} थ्रेड',
     ofTotal: '{{total}} में से {{shown}}',
     olderNotLoaded: 'पुराने थ्रेड अभी लोड नहीं हुए',
     loadOlder: 'पुराने थ्रेड लोड करें',
@@ -89,14 +87,11 @@ export const outreachArea = {
     followUpDays: 'आपके भेजने के दिन आने पर फ़ॉलो-अप',
     followUpNow: 'अभी फ़ॉलो-अप',
     sentAt: '{{when}} भेजा गया',
-    rowLabel: '{{company}} में {{name}} के साथ थ्रेड खोलें',
   },
   thread: {
-    back: 'पीछे',
     toLine: '{{who}} को',
     notFoundTitle: 'थ्रेड नहीं मिला',
     notFoundBody: 'हो सकता है यह लोड किए गए थ्रेड से पुराना हो, या हटा दिया गया हो।',
-    stepLoadError: 'यह ईमेल लोड नहीं हो सका',
     notSentYet: 'अभी भेजा नहीं गया। रद्द करने से पूरा थ्रेड रुक जाता है।',
     followUpsWaiting: 'प्रतीक्षा में पड़े फ़ॉलो-अप रोके जा सकते हैं।',
     cancelEmail: 'यह ईमेल रद्द करें',

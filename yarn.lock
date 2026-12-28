@@ -2089,6 +2089,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@expo-google-fonts/noto-sans@npm:^0.4.2":
+  version: 0.4.2
+  resolution: "@expo-google-fonts/noto-sans@npm:0.4.2"
+  checksum: 10c0/e0afdc140efe4f0abe18eb5183bbc3abc60f8fc5d05f054320737e2a73c2d816c55f763ab9a88224b14b51c70fc6b5a2187e02a2d5c44850e5b381b5bbea7e07
+  languageName: node
+  linkType: hard
+
 "@floating-ui/core@npm:^1.8.1":
   version: 1.8.1
   resolution: "@floating-ui/core@npm:1.8.1"
@@ -2607,18 +2614,22 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@jobbuddy/core@workspace:packages/core"
   dependencies:
+    "@expo-google-fonts/noto-sans": "npm:^0.4.2"
     "@jobbuddy/config": "workspace:*"
     "@jobbuddy/db": "workspace:*"
     "@jobbuddy/shared": "workspace:*"
     "@types/jsonwebtoken": "npm:^9.0.10"
     "@types/node": "npm:^24.10.0"
     "@types/nodemailer": "npm:^8.0.2"
+    "@types/pdfkit": "npm:^0.17.7"
     bcryptjs: "npm:^3.0.3"
     drizzle-orm: "npm:^0.45.4"
+    fontkit: "npm:^3.1.1"
     imapflow: "npm:^2.15.2"
     jsonwebtoken: "npm:^9.0.3"
     nodemailer: "npm:^11.4.1"
     pdfjs-dist: "npm:^6.5.438"
+    pdfkit: "npm:^0.21.0"
     typescript: "npm:^6.0.3"
     vite: "npm:^8.4.4"
     vite-tsconfig-paths: "npm:^6.1.1"
@@ -2653,8 +2664,10 @@ __metadata:
     "@babel/runtime": "npm:^7.25.0"
     "@dr.pogodin/react-native-fs": "npm:^2.41.0"
     "@jobbuddy/shared": "workspace:*"
+    "@react-native-clipboard/clipboard": "npm:^1.17.2"
     "@react-native-community/cli": "npm:21.1.2"
     "@react-native-documents/picker": "npm:^12.1.0"
+    "@react-native-documents/viewer": "npm:^4.1.0"
     "@react-native/babel-preset": "npm:0.89.1"
     "@react-native/community-cli-plugin": "npm:0.89.1"
     "@react-native/metro-config": "npm:0.89.1"
@@ -3179,10 +3192,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@noble/ciphers@npm:^2.4.0":
+  version: 2.5.0
+  resolution: "@noble/ciphers@npm:2.5.0"
+  checksum: 10c0/8c35b67c70275ec2ce9fdf74c6c3272d85a1ccd99cb28f2e0298762666864f881aa60c183b1d4fa8a5e8cbf7d63a4daa25cbf6f5ba0d04a666ae42879242265f
+  languageName: node
+  linkType: hard
+
 "@noble/hashes@npm:^1.1.5":
   version: 1.8.2
   resolution: "@noble/hashes@npm:1.8.2"
   checksum: 10c0/4031b072e48cc552a676eacc11a353a929b86860a988cbb88b6f72804a2c8efcf607f02a4e7991e5af6ad7d387f067c87f7174c8cce3a0346e82f1d7c22e5a2a
+  languageName: node
+  linkType: hard
+
+"@noble/hashes@npm:^2.4.0":
+  version: 2.5.1
+  resolution: "@noble/hashes@npm:2.5.1"
+  checksum: 10c0/bfaff549b81b7e8f3c16fc8c4fd38d6c98f5e126d4f3c790c1f991a6f112a45185c5fcb625520a5fb318720941aa10ca596f7dead2f2ff13b8bc8e466fa91d5f
   languageName: node
   linkType: hard
 
@@ -4837,6 +4864,23 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@react-native-clipboard/clipboard@npm:^1.17.2":
+  version: 1.17.2
+  resolution: "@react-native-clipboard/clipboard@npm:1.17.2"
+  peerDependencies:
+    react: ">= 16.9.0"
+    react-native: ">= 0.61.5"
+    react-native-macos: ">= 0.61.0"
+    react-native-windows: ">= 0.61.0"
+  peerDependenciesMeta:
+    react-native-macos:
+      optional: true
+    react-native-windows:
+      optional: true
+  checksum: 10c0/403e3af714007cad22e224e1f237185fef357e999098b62e42f3af311f9a077d0ebfd53e7dbd19baecd095d9f6cf2f281c0a0ed8a3b44263cd5afcaaa5b7d0cc
+  languageName: node
+  linkType: hard
+
 "@react-native-community/cli-clean@npm:21.1.2":
   version: 21.1.2
   resolution: "@react-native-community/cli-clean@npm:21.1.2"
@@ -5024,6 +5068,16 @@ __metadata:
     react: "*"
     react-native: ">=0.79.0"
   checksum: 10c0/ead03c8ec7f71da20b6f0a21701a483e2346a86cb080495ad2d0da3e654996030929700311c64d99f074be17f7502008ba9275b175c60fc76635ee8f5a0f2d5f
+  languageName: node
+  linkType: hard
+
+"@react-native-documents/viewer@npm:^4.1.0":
+  version: 4.1.0
+  resolution: "@react-native-documents/viewer@npm:4.1.0"
+  peerDependencies:
+    react: "*"
+    react-native: ">=0.79.0"
+  checksum: 10c0/66c69bc1afe8ffb344a4147c8f2f0feeabd25741e2b04a9504234afe5e59699eb0a91c483c0fb500594a34b4c0eee8f3f4929278ed1e79c151b627cb4de62718
   languageName: node
   linkType: hard
 
@@ -6002,6 +6056,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/pdfkit@npm:^0.17.7":
+  version: 0.17.7
+  resolution: "@types/pdfkit@npm:0.17.7"
+  dependencies:
+    "@types/node": "npm:*"
+  checksum: 10c0/8cb673dce63d153c10bd0d6c4bff7ef919343d752a2d84f36bb1464ae4d73310b3c39ab330d4a8203c6ea4e60aff0112c2454f153e8a08b0d82b28b3b0b38fb8
+  languageName: node
+  linkType: hard
+
 "@types/pg@npm:^8.23.1":
   version: 8.23.1
   resolution: "@types/pg@npm:8.23.1"
@@ -6814,6 +6877,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"brotli@npm:^2.2.0":
+  version: 2.2.0
+  resolution: "brotli@npm:2.2.0"
+  checksum: 10c0/0dc01d904f810bed00c625ed0585cd68de90f12f70a03087ac44691f4d3202dd883c6399a2a23c543bf727cdc4f18242405e3408e078cd914a015cd4ccc756c8
+  languageName: node
+  linkType: hard
+
 "browserslist@npm:^4.24.0, browserslist@npm:^4.29.3":
   version: 4.29.6
   resolution: "browserslist@npm:4.29.6"
@@ -7599,6 +7669,13 @@ __metadata:
     asap: "npm:^2.0.0"
     wrappy: "npm:1"
   checksum: 10c0/8a870ed42eade9a397e6141fe5c025148a59ed52f1f28b1db5de216b4d57f0af7a257070c3af7ce3d5508c1ce9dd5009028a76f4b2cc9370dc56551d2355fad8
+  languageName: node
+  linkType: hard
+
+"dfa@npm:^2.0.0":
+  version: 2.0.0
+  resolution: "dfa@npm:2.0.0"
+  checksum: 10c0/5fd496b5c64e6f664b1798676537a07fc254911d0b5b754b7ab1583fc2ebe461ea64f4e3eeee9f9fbd5530fe9eb294a1dcf83d9b3a4d49eff6de619626713990
   languageName: node
   linkType: hard
 
@@ -8671,6 +8748,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"fflate@npm:^0.8.3, fflate@npm:^0.8.4":
+  version: 0.8.4
+  resolution: "fflate@npm:0.8.4"
+  checksum: 10c0/3153e13bf21afc3456eead0e895d12d964bfd89e36e67e2be1fb4197835b0618ef4f606049b4b712cc88aaada1175806d9821d7853adfc9cc8e7bc5e6a24e815
+  languageName: node
+  linkType: hard
+
 "figures@npm:^6.1.0":
   version: 6.1.0
   resolution: "figures@npm:6.1.0"
@@ -8829,6 +8913,20 @@ __metadata:
     debug:
       optional: true
   checksum: 10c0/0ad440d1d921ce8d7e8cbb3a2f25a15e682086209eb49a84cf2f1d5960d0f238b697d5613893f72e7deb9c915f0bc4c7924f04a0e0c5544b8b7d3b797af5121d
+  languageName: node
+  linkType: hard
+
+"fontkit@npm:^3.0.0, fontkit@npm:^3.1.1":
+  version: 3.1.1
+  resolution: "fontkit@npm:3.1.1"
+  dependencies:
+    brotli: "npm:^2.2.0"
+    dfa: "npm:^2.0.0"
+    fflate: "npm:^0.8.4"
+    restructure: "npm:^3.0.2"
+    unicode-properties: "npm:^2.0.2"
+    unicode-trie: "npm:^3.0.0"
+  checksum: 10c0/28d2993876a7a63964697bd652ca8507b5aaa6c6c91f397364e251e2686d297d6fee3ae4df7d5a19e7c1005a1185c77b1f4216109b86a605c9ffcdc15d10fe5b
   languageName: node
   linkType: hard
 
@@ -10181,6 +10279,15 @@ __metadata:
     lightningcss-win32-x64-msvc:
       optional: true
   checksum: 10c0/ce1f8279fbae636dbf37fa6e7385d5f98ed881d72af3362f24afbd4685e19c1fcdfecf17e5dd77f2ebee3d0c23ade276230d85842d07292229a2cffba8ff20a3
+  languageName: node
+  linkType: hard
+
+"linebreak@npm:^2.0.0":
+  version: 2.2.0
+  resolution: "linebreak@npm:2.2.0"
+  dependencies:
+    unicode-trie: "npm:^3.0.0"
+  checksum: 10c0/4d3f8c3f5ab612105ffe0b9e213f9fa1427ea6b9fba4735f3ece5ed86a411b0d7dffa54f65530a6ad6be4b321f9a9da55729248c4dfd6740f13e195ba1c46fd8
   languageName: node
   linkType: hard
 
@@ -11679,6 +11786,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"pdfkit@npm:^0.21.0":
+  version: 0.21.0
+  resolution: "pdfkit@npm:0.21.0"
+  dependencies:
+    "@noble/ciphers": "npm:^2.4.0"
+    "@noble/hashes": "npm:^2.4.0"
+    fflate: "npm:^0.8.3"
+    fontkit: "npm:^3.0.0"
+    linebreak: "npm:^2.0.0"
+    png-js: "npm:^3.0.0"
+  checksum: 10c0/ee1a253b55103eb6492033fd7166f863c2f719934b847bd15b016a0e2158b6ad6572f70d1174988dd890bb500fe47328bd7c5cc310b946714d37de6112986767
+  languageName: node
+  linkType: hard
+
 "pg-cloudflare@npm:^1.4.1":
   version: 1.4.1
   resolution: "pg-cloudflare@npm:1.4.1"
@@ -11824,6 +11945,15 @@ __metadata:
   dependencies:
     find-up: "npm:^3.0.0"
   checksum: 10c0/ecb60e1f8e1f611c0bdf1a0b6a474d6dfb51185567dc6f29cdef37c8d480ecba5362e006606bb290519bbb6f49526c403fabea93c3090c20368d98bb90c999ab
+  languageName: node
+  linkType: hard
+
+"png-js@npm:^3.0.0":
+  version: 3.2.0
+  resolution: "png-js@npm:3.2.0"
+  dependencies:
+    fflate: "npm:^0.8.3"
+  checksum: 10c0/5e873173c98f5a1fe446536be68a9974ef46d62588919a3b0254162c554466d05e4693ccd42db578e368e7997c09c09359b3c1fc89587c61afe36f2d3860c0f5
   languageName: node
   linkType: hard
 
@@ -12682,6 +12812,13 @@ __metadata:
     onetime: "npm:^7.0.0"
     signal-exit: "npm:^4.1.0"
   checksum: 10c0/c2ba89131eea791d1b25205bdfdc86699767e2b88dee2a590b1a6caa51737deac8bad0260a5ded2f7c074b7db2f3a626bcf1fcf3cdf35974cbeea5e2e6764f60
+  languageName: node
+  linkType: hard
+
+"restructure@npm:^3.0.2":
+  version: 3.0.2
+  resolution: "restructure@npm:3.0.2"
+  checksum: 10c0/f13536c094ba40a9af704e6a9fc030afd48d6112e9a3bec5f9cf5bad50416a22a7cf9aaece542bbac8c82204ad4901bf455e6204613abedbc075bc221ea6bdef
   languageName: node
   linkType: hard
 
@@ -13917,10 +14054,28 @@ __metadata:
   languageName: node
   linkType: hard
 
+"unicode-properties@npm:^2.0.2":
+  version: 2.0.2
+  resolution: "unicode-properties@npm:2.0.2"
+  dependencies:
+    unicode-trie: "npm:^3.0.0"
+  checksum: 10c0/1a7f12ffe2da22982c64aba546d67742e84626f96092b193f87540a485ffa13dd1e7822537c808a79d93ab4161a8976efa4e0b3babc7e9aaeedd1bc539e17ef4
+  languageName: node
+  linkType: hard
+
 "unicode-property-aliases-ecmascript@npm:^2.0.0":
   version: 2.2.0
   resolution: "unicode-property-aliases-ecmascript@npm:2.2.0"
   checksum: 10c0/b338529831c988ac696f2bdbcd4579d1c5cc844b24eda7269973c457fa81989bdb49a366af37a448eb1a60f1dae89559ea2a5854db2797e972a0162eee0778c6
+  languageName: node
+  linkType: hard
+
+"unicode-trie@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "unicode-trie@npm:3.0.0"
+  dependencies:
+    fflate: "npm:^0.8.3"
+  checksum: 10c0/a4157a9cbf48a5ae4bc0991ce3118fa26dece823b856c9fb6979d0dec78aae40498f1d60fb56dd0ebba7d5c07db5674bc1cd223cb93fdb3c26fbf6dc1585948a
   languageName: node
   linkType: hard
 

@@ -61,8 +61,6 @@ export const outreachArea = {
     title: 'Saída',
     subtitle:
       'Todo e-mail aprovado e seus acompanhamentos. Respostas e devoluções são lidas na sua caixa de entrada a cada 10 minutos.',
-    threadOne: '{{n}} conversa',
-    threadMany: '{{n}} conversas',
     ofTotal: '{{shown}} de {{total}}',
     olderNotLoaded: 'Conversas mais antigas ainda não carregadas',
     loadOlder: 'Carregar conversas mais antigas',
@@ -89,14 +87,11 @@ export const outreachArea = {
     followUpDays: 'Acompanhamento quando seus dias de envio permitirem',
     followUpNow: 'Acompanhamento agora',
     sentAt: 'Enviado {{when}}',
-    rowLabel: 'Abrir a conversa com {{name}} na {{company}}',
   },
   thread: {
-    back: 'Voltar',
     toLine: 'Para {{who}}',
     notFoundTitle: 'Conversa não encontrada',
     notFoundBody: 'Ela pode ser mais antiga que o conteúdo carregado, ou foi removida.',
-    stepLoadError: 'Não foi possível carregar este e-mail',
     notSentYet: 'Ainda não enviado. Cancelar interrompe toda a conversa.',
     followUpsWaiting: 'Os acompanhamentos que ainda aguardam podem ser interrompidos.',
     cancelEmail: 'Cancelar este e-mail',

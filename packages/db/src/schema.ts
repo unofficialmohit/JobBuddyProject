@@ -24,6 +24,7 @@ import {
   type MatchReason,
   type MatchStatus,
   type RefreshResult,
+  type ResumeNotes,
   type SmtpPreset,
   type SuppressionReason,
   type TemplateKind,
@@ -149,13 +150,22 @@ export const resumes = pgTable(
     publicLink: text(),
     /** the default resume: used by campaigns with no resume of their own. One per user at most. */
     isPrimary: boolean().notNull().default(false),
+    /** set for a resume made for one job only (one per job): it is not in the user's list of resumes */
+    jobId: uuid().references(() => jobs.id, { onDelete: 'cascade' }),
+    /** what the AI changed, when it wrote this resume */
+    notes: jsonb().$type<ResumeNotes>(),
     createdAt: createdAt(),
   },
   t => [
     index().on(t.userId),
+    index().on(t.jobId), // FK index
     uniqueIndex('resumes_one_default')
       .on(t.userId)
       .where(sql`${t.isPrimary}`),
+    uniqueIndex('resumes_one_per_job')
+      .on(t.userId, t.jobId)
+      .where(sql`${t.jobId} is not null`),
+    check('resumes_default_check', sql`not (${t.isPrimary} and ${t.jobId} is not null)`),
   ],
 ).enableRLS();
 
@@ -174,8 +184,11 @@ export type StoredSmtp = {
   imapPort: number;
 };
 
-/** Where the reply/bounce check stopped reading the inbox. */
-export type StoredImapState = { uidValidity: string; lastUid: number };
+/**
+ * Where the reply/bounce check stopped reading the inbox. `repliesKept` is set once the text of earlier replies was
+ * read too: app versions that did not keep replies save the state without it.
+ */
+export type StoredImapState = { uidValidity: string; lastUid: number; repliesKept?: boolean };
 
 /** provider → field → encrypted value (user overrides of .env keys) */
 export type StoredProviderKeys = Record<string, Record<string, string>>;
@@ -196,6 +209,8 @@ export const userSettings = pgTable('user_settings', {
   disabledSources: text().array().notNull().default([]),
   /** email finders (contact discovery steps) the user turned off */
   disabledFinders: text().array().notNull().default([]),
+  /** leave jobs the user already sent an email for out of the job lists */
+  hideEmailedJobs: boolean().notNull().default(false),
   updatedAt: updatedAt(),
 }).enableRLS();
 
@@ -216,6 +231,22 @@ export const companies = pgTable(
     createdAt: createdAt(),
   },
   t => [index().on(t.atsType)],
+).enableRLS();
+
+/** Companies whose jobs a user does not want to see. */
+export const blockedCompanies = pgTable(
+  'blocked_companies',
+  {
+    userId: userRef(),
+    companyId: uuid()
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+  },
+  t => [
+    primaryKey({ columns: [t.userId, t.companyId] }),
+    index().on(t.companyId), // FK index
+  ],
 ).enableRLS();
 
 export const jobs = pgTable(
@@ -241,6 +272,8 @@ export const jobs = pgTable(
     hash: text().notNull().unique(),
     fetchedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** when the company was last seen to post this opening again, as a new listing */
+    repostedAt: timestamp({ withTimezone: true }),
     archived: boolean().notNull().default(false),
     createdAt: createdAt(),
   },
@@ -280,6 +313,8 @@ export const jobMatches = pgTable(
     /** status before the last shortlist/dismiss, so "undo" can restore it */
     previousStatus: text().$type<MatchStatus>(),
     statusChangedAt: timestamp({ withTimezone: true }),
+    /** the resume to send for this job; null: the campaign's, else the default one */
+    resumeId: uuid().references(() => resumes.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -287,6 +322,7 @@ export const jobMatches = pgTable(
     primaryKey({ columns: [t.userId, t.jobId] }),
     index().on(t.userId, t.bucket, t.score),
     index().on(t.jobId), // FK index: fast cascades when jobs are deleted
+    index().on(t.resumeId), // FK index
     check('job_matches_bucket_check', sql`${t.bucket} in ${oneOf(MATCH_BUCKETS)}`),
     check('job_matches_status_check', sql`${t.status} in ${oneOf(MATCH_STATUSES)}`),
     check('job_matches_score_check', sql`${t.score} between 0 and 100`),
@@ -542,6 +578,46 @@ export const emailEvents = pgTable(
     index().on(t.emailId),
     index().on(t.userId, t.type, t.createdAt),
     check('email_events_type_check', sql`${t.type} in ${oneOf(EMAIL_EVENT_TYPES)}`),
+  ],
+).enableRLS();
+
+/**
+ * The rest of a conversation: replies that came in, and the answers the user wrote to them. The emails of the thread
+ * itself (first email and follow-ups) are in outbound_emails.
+ */
+export const emailMessages = pgTable(
+  'email_messages',
+  {
+    id: id7(),
+    userId: userRef(),
+    /** the sent email it belongs to */
+    emailId: uuid()
+      .notNull()
+      .references(() => outboundEmails.id, { onDelete: 'cascade' }),
+    threadId: uuid().notNull(),
+    direction: text().$type<'in' | 'out'>().notNull(),
+    /** who wrote it (in) or who it went to (out), lowercased */
+    address: text().notNull(),
+    name: text(),
+    /** where the sender asked for answers to go, when that is another address */
+    replyTo: text(),
+    subject: text().notNull(),
+    body: text().notNull(),
+    /** Message-ID header with its angle brackets: an incoming mail is stored once, and answers refer to it */
+    messageId: text(),
+    /** an automatic answer such as an out-of-office note: it does not count as a reply */
+    auto: boolean().notNull().default(false),
+    /** file names only */
+    attachments: text().array().notNull().default([]),
+    /** when it was received or sent */
+    at: timestamp({ withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  t => [
+    uniqueIndex().on(t.userId, t.messageId),
+    index().on(t.userId, t.threadId, t.at),
+    index().on(t.emailId), // FK index
+    check('email_messages_direction_check', sql`${t.direction} in ('in', 'out')`),
   ],
 ).enableRLS();
 

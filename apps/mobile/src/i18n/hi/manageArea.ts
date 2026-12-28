@@ -20,7 +20,6 @@ export const manageArea = {
     empty: 'कोई नौकरी स्रोत नहीं',
   },
   settingsScreen: {
-    sectionApp: 'ऐप',
     language: 'भाषा',
     languageDevice: 'फ़ोन जैसी',
     theme: 'थीम',

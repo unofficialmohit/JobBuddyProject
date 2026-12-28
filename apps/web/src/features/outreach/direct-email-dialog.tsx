@@ -20,7 +20,7 @@ import { Textarea } from '@web/components/ui/textarea';
 import { useJobContacts } from '@web/features/jobs/api';
 import { useComposeEmail, useJobEmailed, useSendDirect, useTemplates } from '@web/features/outreach/api';
 import { SetupHint } from '@web/features/outreach/setup-hint';
-import { useResumes } from '@web/features/resumes/api';
+import { useJobResumeList } from '@web/features/resumes/api';
 import { tx } from '@web/i18n';
 
 const TYPED = 'typed';
@@ -43,7 +43,7 @@ export function DirectEmailDialog({
   const { data: contacts } = useJobContacts(jobId);
   const { data: emailed } = useJobEmailed(jobId);
   const emailedSet = new Set(emailed?.map(e => e.email) ?? []);
-  const { data: resumes } = useResumes();
+  const resumes = useJobResumeList(jobId);
   const { data: templates } = useTemplates();
   const compose = useComposeEmail(jobId);
   const send = useSendDirect(jobId);
@@ -59,13 +59,12 @@ export function DirectEmailDialog({
 
   const found = contacts ?? [];
   const initials = templates?.filter(t => t.kind === 'initial') ?? [];
-  const resumeList = resumes ?? [];
   const contactChoice = contactPick || found[0]?.id || TYPED;
   const typing = contactChoice === TYPED;
   const contact = typing ? undefined : found.find(c => c.id === contactChoice);
   const to = typing ? typed.trim() : (contact?.email ?? '');
   const ready = typing ? validAddress(typed) : !!contact;
-  const resumeChoice = resumePick || resumeList.find(r => r.isDefault)?.id || resumeList[0]?.id || NONE;
+  const resumeChoice = resumePick || resumes.preferredId || NONE;
   const resumeId = resumeChoice === NONE ? null : resumeChoice;
   const template = templateId || initials[0]?.id || '';
 
@@ -73,7 +72,7 @@ export function DirectEmailDialog({
   const contactId = contact?.id;
   const { mutate: runCompose, reset: resetCompose } = compose;
   useEffect(() => {
-    if (!open || !ready || !resumes || !templates) return;
+    if (!open || !ready || !resumes.ready || !templates) return;
     const id = ++latest.current;
     const timer = setTimeout(() => {
       runCompose(
@@ -94,7 +93,7 @@ export function DirectEmailDialog({
       );
     }, 400);
     return () => clearTimeout(timer);
-  }, [open, ready, contactId, to, resumeId, template, resumes, templates, runCompose]);
+  }, [open, ready, contactId, to, resumeId, template, resumes.ready, templates, runCompose]);
 
   const close = (next: boolean) => {
     if (!next) {
@@ -162,9 +161,9 @@ export function DirectEmailDialog({
           ) : null}
           <Field label={tx('direct.compose.resume')} htmlFor="direct-resume">
             <NativeSelect id="direct-resume" value={resumeChoice} onChange={e => setResumePick(e.target.value)}>
-              {resumeList.map(r => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
+              {resumes.options.map(o => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
                 </option>
               ))}
               <option value={NONE}>{tx('direct.compose.noAttachment')}</option>

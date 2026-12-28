@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   AiProvider,
   AiSettingsInput,
+  JobListSettings,
   OnboardingStatus,
   Profile,
   ProfileInput,
@@ -64,13 +65,17 @@ export const useSaveProfile = () =>
     [qk.jobs()], // saving the profile rescores jobs
   );
 
-const saveSettings = (group: 'ai' | 'smtp' | 'sending' | 'providers') => async (body: unknown) =>
+const saveSettings = (group: 'ai' | 'smtp' | 'sending' | 'providers' | 'jobs') => async (body: unknown) =>
   (await api<{ settings: SettingsView }>(`/settings/${group}`, { method: 'PUT', body })).settings;
 
 export const useSaveAi = () => useSave<AiSettingsInput, SettingsView>(saveSettings('ai'), qk.settings);
 export const useSaveSmtp = () => useSave<SmtpSettingsInput, SettingsView>(saveSettings('smtp'), qk.settings);
 export const useSaveSending = () => useSave<SendingRulesInput, SettingsView>(saveSettings('sending'), qk.settings);
 export const useSaveProviders = () => useSave<ProviderKeysInput, SettingsView>(saveSettings('providers'), qk.settings);
+
+/** What the job list leaves out; the list is loaded again. */
+export const useSaveJobList = () =>
+  useSave<JobListSettings, SettingsView>(saveSettings('jobs'), qk.settings, [qk.jobs()]);
 
 export const useTestSmtp = () =>
   useMutation({ mutationFn: () => api<{ ok: true }>('/settings/smtp/test', { method: 'POST' }) });

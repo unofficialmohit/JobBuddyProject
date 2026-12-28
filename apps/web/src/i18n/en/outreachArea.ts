@@ -159,7 +159,7 @@ export const outreachArea = {
       noneHelp: 'Approved emails appear here, with each follow-up on the same line.',
       noneInView: 'No threads are {{view}}',
       caption: 'Email threads',
-      colCompany: 'Company',
+      colJob: 'Job',
       colTo: 'To',
       colThread: 'Thread',
       colStatus: 'Status',

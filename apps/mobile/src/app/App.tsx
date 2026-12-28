@@ -9,6 +9,7 @@ import { queryClient } from '@mobile/api/queryClient';
 import { BackendGate } from '@mobile/app/BackendGate';
 import { SendingNotice } from '@mobile/backend/SendingNotice';
 import { ErrorBoundary } from '@mobile/app/ErrorBoundary';
+import { IntroScreens } from '@mobile/features/appearance/IntroScreens';
 import { RootNavigator } from '@mobile/navigation/RootNavigator';
 import { usePreferences } from '@mobile/store/preferences';
 import { fonts, useTheme } from '@mobile/theme';
@@ -17,16 +18,23 @@ export default function App() {
   const { colors, dark } = useTheme();
   // Screens read their words when they render, so a new language redraws the whole tree.
   const language = usePreferences(s => s.language);
+  const introDone = usePreferences(s => s.introDone);
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <KeyboardProvider>
           <QueryClientProvider client={queryClient}>
             <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
-            <ErrorBoundary key={language ?? 'device'}>
+            <ErrorBoundary>
               <BackendGate>
-                <RootNavigator />
-                <SendingNotice />
+                {introDone ? (
+                  <ErrorBoundary key={language ?? 'device'}>
+                    <RootNavigator />
+                    <SendingNotice />
+                  </ErrorBoundary>
+                ) : (
+                  <IntroScreens />
+                )}
               </BackendGate>
             </ErrorBoundary>
             <Toaster

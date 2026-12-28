@@ -1,6 +1,7 @@
 import { accountArea } from '@web/i18n/hi/accountArea';
 import { base } from '@web/i18n/hi/base';
 import { contactsArea } from '@web/i18n/hi/contactsArea';
+import { conversationArea } from '@web/i18n/hi/conversationArea';
 import { directArea } from '@web/i18n/hi/directArea';
 import { findersArea } from '@web/i18n/hi/finders';
 import { jobsArea } from '@web/i18n/hi/jobsArea';
@@ -26,4 +27,5 @@ export const hi = {
   ...resumesArea,
   ...setupArea,
   ...directArea,
+  ...conversationArea,
 } satisfies Strings;

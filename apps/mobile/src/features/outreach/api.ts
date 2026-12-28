@@ -4,6 +4,7 @@ import type {
   CampaignInput,
   CampaignUpdate,
   CampaignView,
+  Conversation,
   DashboardSummary,
   DraftRequest,
   DraftResult,
@@ -12,6 +13,8 @@ import type {
   EmailStatus,
   EmailUpdate,
   EmailView,
+  MailMessage,
+  ReplyInput,
   SuppressionView,
   TemplateInput,
   TemplateView,
@@ -72,12 +75,16 @@ export function useSaveCampaign() {
 }
 
 /** Everything that shows email counts or lists. */
-const OUTREACH_KEYS = [qk.campaigns, qk.emails(), qk.summary, ['email'], ['job']] as const;
-function useOutreachMutation<I, O>(fn: (input: I) => Promise<O>) {
+const OUTREACH_KEYS = [qk.campaigns, qk.emails(), qk.summary, qk.conversation(), ['email'], ['job']] as const;
+export function useOutreachMutation<I, O>(fn: (input: I) => Promise<O>, { sends = false } = {}) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => Promise.all(OUTREACH_KEYS.map(queryKey => client.invalidateQueries({ queryKey }))),
+    onSuccess: () => {
+      // the job lists may leave out emailed jobs; not waited for, so what is on screen finishes first
+      if (sends) void client.invalidateQueries({ queryKey: qk.jobs() });
+      return Promise.all(OUTREACH_KEYS.map(queryKey => client.invalidateQueries({ queryKey })));
+    },
   });
 }
 
@@ -131,11 +138,41 @@ export const useSendNow = () =>
     async (id: string) =>
       (await api<{ email: EmailDetail }>(`/emails/${id}/send-now`, { method: 'POST', timeoutMs: SLOW_TIMEOUT_MS }))
         .email,
+    { sends: true },
   );
 
 export const useCancelEmail = () =>
   useOutreachMutation(
     async (id: string) => (await api<{ email: EmailView }>(`/emails/${id}/cancel`, { method: 'POST' })).email,
+  );
+
+/* ---------- conversations ---------- */
+
+/** A job, or an email: that opens the conversation of its job. */
+export type ConversationSource = { jobId: string } | { emailId: string };
+
+/** Every email sent and received about one job. New answers show within a minute. */
+export const useConversation = (source: ConversationSource) =>
+  useQuery({
+    queryKey: qk.conversation(source),
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const path = 'jobId' in source ? `/jobs/${source.jobId}` : `/emails/${source.emailId}`;
+      return (await api<{ conversation: Conversation }>(`${path}/conversation`)).conversation;
+    },
+  });
+
+/** Answers in the thread of an email, now. */
+export const useReply = (emailId: string) =>
+  useOutreachMutation(
+    async (input: ReplyInput) =>
+      (
+        await api<{ message: MailMessage }>(`/emails/${emailId}/reply`, {
+          method: 'POST',
+          body: input,
+          timeoutMs: SLOW_TIMEOUT_MS,
+        })
+      ).message,
   );
 
 /* ---------- suppressions and summary ---------- */

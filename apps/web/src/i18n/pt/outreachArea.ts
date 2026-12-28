@@ -163,7 +163,7 @@ export const outreachArea = {
       noneHelp: 'Os e-mails aprovados aparecem aqui, com cada acompanhamento na mesma linha.',
       noneInView: 'Nenhuma conversa: {{view}}',
       caption: 'Conversas por e-mail',
-      colCompany: 'Empresa',
+      colJob: 'Vaga',
       colTo: 'Para',
       colThread: 'Conversa',
       colStatus: 'Status',

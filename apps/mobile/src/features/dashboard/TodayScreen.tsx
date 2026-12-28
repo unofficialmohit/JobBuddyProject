@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { groupThreads } from '@jobbuddy/shared';
 import {
   Button,
   EmptyState,
@@ -16,7 +17,6 @@ import { useSettings } from '@mobile/features/account/api';
 import { useJobs } from '@mobile/features/jobs/api';
 import { useEmails, useSummary } from '@mobile/features/outreach/api';
 import { count } from '@mobile/features/outreach/review/helpers';
-import { groupThreads } from '@mobile/features/outreach/threads';
 import { tx } from '@mobile/i18n';
 import { day, num, WORK_MODE_LABEL } from '@mobile/lib/format';
 import type { TabScreen } from '@mobile/navigation/types';
@@ -111,7 +111,7 @@ function Replies({ navigation }: { navigation: Nav }) {
           {threads.map(t => {
             const last = [...t.steps].reverse().find(s => s.status === 'replied') ?? t.first;
             return (
-              <Row key={t.id} onPress={() => navigation.navigate('Thread', { threadId: t.id })}>
+              <Row key={t.id} onPress={() => navigation.navigate('Conversation', { emailId: t.id })}>
                 <Text variant="bodyMedium" numberOfLines={1}>
                   {t.first.contact?.name ?? t.first.to}
                 </Text>

@@ -10,41 +10,17 @@ import {
   type TemplateView,
 } from '@jobbuddy/shared';
 import { createTestApp, signup, type TestApp } from '@api-test/helpers';
+import { inboxMail, mailFakes } from '@api-test/mail-fakes';
 
 /* In-memory database only: companies are shared rows, test data must not reach a real project. */
 const onRealDb = !!process.env.TEST_DATABASE_URL;
 
-type Mailer = NonNullable<CoreDeps['mailer']>;
-type Inbox = NonNullable<CoreDeps['inbox']>;
-type Sent = Parameters<Mailer['send']>[1];
-type InboxMsg = Awaited<ReturnType<Inbox['scan']>>['messages'][number];
-
-/* ---------- fakes: clock, mailer, inbox, AI ---------- */
+/* ---------- fakes: clock, mail server, AI ---------- */
 
 let clock = new Date('2026-12-21T05:00:00Z'); // Monday 10:30 in India
 const advance = (minutes: number) => (clock = new Date(clock.getTime() + minutes * 60_000));
 
-const sent: Sent[] = [];
-const failNext: unknown[] = [];
-const mailer: Mailer = {
-  send(_creds, mail) {
-    const err = failNext.shift();
-    if (err) return Promise.reject(err as Error);
-    sent.push(mail);
-    return Promise.resolve();
-  },
-};
-
-let incoming: InboxMsg[] = [];
-const scans: unknown[] = [];
-const inbox: Inbox = {
-  scan(_creds, state, _since, wanted) {
-    scans.push(state);
-    const messages = incoming.filter(m => wanted(m).want);
-    incoming = [];
-    return Promise.resolve({ messages, state: { uidValidity: '7', lastUid: 100 + scans.length } });
-  },
-};
+const { mailer, inbox, sent, failNext, scans, receive } = mailFakes();
 
 const json = (body: unknown) => new Response(JSON.stringify(body));
 const fetch: NonNullable<CoreDeps['fetch']> = (url, init) => {
@@ -303,35 +279,24 @@ describe.skipIf(onRealDb)('cold email: draft, review, send, track', () => {
 
   it('a reply stops the follow-ups; a bounce suppresses the address', async () => {
     const id = (to: string) => sent.find(m => m.to === to)!.messageId;
-    incoming = [
-      {
+    receive([
+      inboxMail({
         uid: 101,
         from: 'nina@acme.dev',
         subject: 'Re: React Native role at Acme',
         inReplyTo: id('nina@acme.dev'),
         references: [id('nina@acme.dev').slice(1, -1).toLowerCase()],
-        headers: {},
         text: "Thanks Asha, let's talk on Tuesday.\n\nOn Mon, Asha wrote:\n> Hi Nina",
-      },
-      {
+      }),
+      inboxMail({
         uid: 102,
         from: 'mailer-daemon@googlemail.com',
         subject: 'Delivery Status Notification (Failure)',
-        inReplyTo: null,
-        references: [],
         headers: { 'content-type': 'multipart/report; report-type=delivery-status' },
         text: `Final-Recipient: rfc822; raj@betalabs.io\nAction: failed\nStatus: 5.1.1\n\nMessage-ID: ${id('raj@betalabs.io')}`,
-      },
-      {
-        uid: 103,
-        from: 'newsletter@shop.com',
-        subject: 'Sale',
-        inReplyTo: null,
-        references: [],
-        headers: {},
-        text: 'buy',
-      },
-    ];
+      }),
+      inboxMail({ uid: 103, from: 'newsletter@shop.com', subject: 'Sale', text: 'buy' }),
+    ]);
     expect(await t.core.engine.checkInbox(u.userId)).toEqual({ replies: 1, bounces: 1, optOuts: 0 });
 
     expect((await thread('nina@acme.dev')).map(e => e.status)).toEqual(['replied', 'cancelled', 'cancelled']);
@@ -355,20 +320,18 @@ describe.skipIf(onRealDb)('cold email: draft, review, send, track', () => {
     expect(follow.references).toEqual([firstGamma.messageId]);
     expect(follow.attachment).toBeUndefined();
 
-    incoming = [
-      {
+    receive([
+      inboxMail({
         uid: 104,
         from: 'careers@gamma.dev',
         subject: 'Re: React Native Engineer at Gamma',
-        inReplyTo: null,
-        references: [],
-        headers: {},
         text: 'No thanks.',
-      },
-    ];
+      }),
+    ]);
     expect(await t.core.engine.checkInbox(u.userId)).toEqual({ replies: 1, bounces: 0, optOuts: 1 });
     expect((await thread('careers@gamma.dev')).map(e => e.status)).toEqual(['replied', 'replied', 'cancelled']);
-    expect(scans[1]).toEqual({ uidValidity: '7', lastUid: 101 }); // the inbox is read from where it stopped
+    // the inbox is read from where it stopped
+    expect(scans[1]).toEqual({ uidValidity: '7', lastUid: 101, repliesKept: true });
 
     const summary = await t.http.get('/api/v1/dashboard/summary').set(auth(u.access));
     expect(summary.body.summary.today).toMatchObject({ sent: 1, replies: 1 });
@@ -527,7 +490,11 @@ describe.skipIf(onRealDb)('cold email: draft, review, send, track', () => {
     const extra = await t.http
       .post('/api/v1/campaigns')
       .set(auth(u.access))
-      .send({ name: 'Urgent', templateId: campaign.templateId });
+      .send({
+        name: 'Urgent',
+        templateId: campaign.templateId,
+        followUpTemplateIds: campaign.followUpTemplateIds.slice(0, 1),
+      });
     const drafted = await t.http
       .post(`/api/v1/campaigns/${extra.body.campaign.id}/drafts`)
       .set(auth(u.access))
@@ -539,6 +506,12 @@ describe.skipIf(onRealDb)('cold email: draft, review, send, track', () => {
       .post('/api/v1/emails/approve')
       .set(auth(u.access))
       .send({ ids: [draft.id] });
+    // a follow-up cannot go out before the email it follows
+    const waiting = await t.http.get('/api/v1/emails?status=queued').set(auth(u.access));
+    const followUp = (waiting.body.emails as EmailView[]).find(e => e.threadId === draft.threadId && e.step === 1)!;
+    expect(followUp.scheduledAt).toBeNull();
+    const early = await t.http.post(`/api/v1/emails/${followUp.id}/send-now`).set(auth(u.access));
+    expect([early.status, early.body.error.message]).toEqual([400, 'The email before this one has not gone out yet.']);
     clock = new Date('2026-12-26T20:00:00Z'); // Saturday night: outside the window
     const now = await t.http.post(`/api/v1/emails/${draft.id}/send-now`).set(auth(u.access));
     expect(now.status).toBe(200);

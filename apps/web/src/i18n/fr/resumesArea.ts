@@ -4,7 +4,7 @@ export const resumesArea = {
     title: 'Vos CV',
     intro:
       'Ajoutez un CV pour chaque type de poste. Une campagne envoie celui que vous choisissez ; sans choix, le CV par défaut est utilisé.',
-    empty: 'Aucun CV pour l’instant. Ajoutez le premier ci-dessous.',
+    empty: 'Aucun CV pour l’instant.',
     addTitle: 'Ajouter un CV',
     nameLabel: 'Nom',
     nameHint: 'Pour vous seul, par ex. « CV front-end ».',

@@ -13,8 +13,10 @@ import { ProvidersForm } from '@web/features/settings/forms/providers-form';
 import { ResumesManager } from '@web/features/resumes/resumes-manager';
 import { SendingForm } from '@web/features/settings/forms/sending-form';
 import { SmtpForm } from '@web/features/settings/forms/smtp-form';
-import { Appearance } from '@web/features/settings/appearance';
+import { AppearanceButtons } from '@web/features/appearance/appearance-buttons';
+import { BlockedCompanies } from '@web/features/settings/blocked-companies';
 import { EmailFinders } from '@web/features/settings/email-finders';
+import { JobListSettings } from '@web/features/settings/job-list';
 import { JobSources } from '@web/features/settings/job-sources';
 import { Suppressions } from '@web/features/settings/suppressions';
 import { SystemSection } from '@web/features/settings/system/system-section';
@@ -30,8 +32,8 @@ const SECTIONS = [
   { key: 'sources', labelKey: 'settings.sections.sources' },
   { key: 'finders', labelKey: 'finders.title' },
   { key: 'keys', labelKey: 'settings.sections.keys' },
+  { key: 'companies', labelKey: 'companies.title' },
   { key: 'blocked', labelKey: 'settings.sections.blocked' },
-  { key: 'appearance', labelKey: 'settings.sections.appearance' },
 ] as const;
 
 export function SettingsScreen() {
@@ -42,7 +44,7 @@ export function SettingsScreen() {
   const { data: profile, isPending } = useProfile();
 
   return (
-    <Workspace title={tx('settings.title')}>
+    <Workspace title={tx('settings.title')} tools={<AppearanceButtons />}>
       <div className="flex flex-col gap-10">
         <Tabs
           value={section}
@@ -58,6 +60,7 @@ export function SettingsScreen() {
           </TabsList>
           <div className="max-w-3xl">
             <TabsContent value="profile">
+              <JobListSettings />
               {isPending ? (
                 <Skeleton className="h-96" />
               ) : (
@@ -88,11 +91,11 @@ export function SettingsScreen() {
             <TabsContent value="keys">
               <ProvidersForm />
             </TabsContent>
+            <TabsContent value="companies">
+              <BlockedCompanies />
+            </TabsContent>
             <TabsContent value="blocked">
               <Suppressions />
-            </TabsContent>
-            <TabsContent value="appearance">
-              <Appearance />
             </TabsContent>
           </div>
         </Tabs>

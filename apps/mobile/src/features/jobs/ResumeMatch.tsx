@@ -5,7 +5,8 @@ import type { ResumeMatch as Match } from '@jobbuddy/shared';
 import { Button, ErrorNote, Section, Select, Text } from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
 import { useResumeMatch, useResumeMatches } from '@mobile/features/jobs/api';
-import { useResumes } from '@mobile/features/resumes/api';
+import { OptimizeResume } from '@mobile/features/jobs/OptimizeResume';
+import { useJobResumeList, useOptimizeResume, useResumePrompt } from '@mobile/features/resumes/api';
 import { tx } from '@mobile/i18n';
 import { dayTime } from '@mobile/lib/format';
 import { radius, spacing, useTheme, type Colors } from '@mobile/theme';
@@ -90,73 +91,84 @@ function Result({ match }: { match: Match }) {
   );
 }
 
-/** AI reads one resume against this posting and lists what to add or change, so it can be tailored per job. */
+/** AI reads one resume against this posting, lists what to add or change, and can write it anew for the job. */
 export function ResumeMatch({ jobId }: { jobId: string }) {
   const { data: settings } = useSettings();
-  const { data: resumes } = useResumes();
+  const { options, preferredId } = useJobResumeList(jobId);
   const run = useResumeMatch(jobId);
+  const optimize = useOptimizeResume(jobId);
+  const ask = useResumePrompt(jobId);
   // the last successful check per resume, saved on the server
   const { data: saved } = useResumeMatches(jobId);
   const [picked, setPicked] = useState<string | null>(null);
 
   const aiOn = !!settings?.ai.enabled;
-  const list = resumes ?? [];
-  // open on the resume checked last, else the default one
-  const resumeId =
-    picked ??
-    (saved?.[0] && list.some(r => r.id === saved[0]!.resumeId) ? saved[0].resumeId : null) ??
-    list.find(r => r.isDefault)?.id ??
-    list[0]?.id ??
-    null;
+  // open on the resume checked last, else the one this job uses; a picked one may have been deleted since
+  const exists = (id: string | null | undefined) => options.some(o => o.value === id);
+  const lastChecked = saved?.find(m => exists(m.resumeId))?.resumeId;
+  const resumeId = [picked, lastChecked, preferredId].find(exists) ?? null;
   const result = saved?.find(m => m.resumeId === resumeId);
 
   const check = () => {
-    if (resumeId) run.mutate(resumeId);
+    if (!resumeId) return;
+    setPicked(resumeId); // stays picked when a resume written from it becomes the job's
+    run.mutate(resumeId);
   };
 
   return (
     <Section title={tx('jobTools.matchTitle')}>
-      {!aiOn ? (
+      {settings && !aiOn ? (
         <Text variant="small" color="textDim">
           {tx('jobTools.matchAiOff')}
         </Text>
-      ) : !list.length ? (
-        <Text variant="small" color="textDim">
-          {tx('jobTools.matchNoResumes')}
-        </Text>
+      ) : null}
+      {!options.length ? (
+        aiOn ? (
+          <Text variant="small" color="textDim">
+            {tx('jobTools.matchNoResumes')}
+          </Text>
+        ) : null
       ) : (
         <View style={styles.gap}>
-          {!result ? (
+          {aiOn && !result ? (
             <Text variant="small" color="textDim">
               {tx('jobTools.matchHint')}
             </Text>
           ) : null}
-          {list.length > 1 ? (
+          {options.length > 1 ? (
             <Select
               label={tx('jobTools.matchPick')}
               value={resumeId ?? undefined}
               onChange={id => {
                 setPicked(id);
                 run.reset();
+                optimize.reset();
+                ask.reset();
               }}
-              options={list.map(r => ({ value: r.id, label: r.name || r.fileName }))}
+              options={options}
             />
           ) : null}
-          <Button
-            label={
-              run.isPending
-                ? tx('jobTools.matchRunning')
-                : result
-                  ? tx('jobTools.matchRunAgain')
-                  : tx('jobTools.matchRun')
-            }
-            icon={FileSearch}
-            variant="outline"
-            busy={run.isPending}
-            onPress={check}
-          />
+          {aiOn ? (
+            <Button
+              label={
+                run.isPending
+                  ? tx('jobTools.matchRunning')
+                  : result
+                    ? tx('jobTools.matchRunAgain')
+                    : tx('jobTools.matchRun')
+              }
+              icon={FileSearch}
+              variant="outline"
+              busy={run.isPending}
+              onPress={check}
+            />
+          ) : null}
           <ErrorNote error={run.error} />
           {result ? <Result match={result} /> : null}
+          {/* after a check; without an AI the prompt for another one is all there is */}
+          {resumeId && (result || optimize.data || ask.data || (settings && !aiOn)) ? (
+            <OptimizeResume jobId={jobId} resumeId={resumeId} aiOn={aiOn} optimize={optimize} ask={ask} />
+          ) : null}
         </View>
       )}
     </Section>

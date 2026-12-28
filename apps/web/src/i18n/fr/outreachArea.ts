@@ -164,7 +164,7 @@ export const outreachArea = {
       noneHelp: 'Les e-mails approuvés apparaissent ici, avec chaque relance sur la même ligne.',
       noneInView: 'Aucun fil : {{view}}',
       caption: 'Fils d’e-mails',
-      colCompany: 'Entreprise',
+      colJob: 'Offre',
       colTo: 'À',
       colThread: 'Fil',
       colStatus: 'Statut',

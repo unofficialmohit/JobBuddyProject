@@ -20,7 +20,6 @@ export const manageArea = {
     empty: 'No job sources',
   },
   settingsScreen: {
-    sectionApp: 'App',
     language: 'Language',
     languageDevice: 'Same as phone',
     theme: 'Theme',

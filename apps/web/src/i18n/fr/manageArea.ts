@@ -10,7 +10,6 @@ export const manageArea = {
     },
     title: 'Réglages',
     sections: {
-      appearance: 'Apparence',
       profile: 'Profil',
       resume: 'CV',
       email: 'Compte e-mail',
@@ -109,7 +108,7 @@ export const manageArea = {
     },
     resume: {
       notPdf: 'Choisissez un fichier PDF.',
-      tooBig: 'Ce PDF dépasse 5 Mo. Exportez-en un plus léger et réessayez.',
+      tooBig: 'Ce PDF dépasse 2 Mo. Exportez-en un plus léger et réessayez.',
       choose: 'Choisissez le PDF de votre CV.',
       saved: 'CV enregistré',
       uploadFailed: 'Échec du téléversement. Réessayez.',
@@ -118,7 +117,7 @@ export const manageArea = {
       hasLink: 'a un lien public',
       replace: 'Remplacer par un nouveau PDF',
       label: 'CV (PDF)',
-      hint: 'Joint à vos e-mails quand une campagne le joint. 5 Mo maximum.',
+      hint: 'Joint à vos e-mails quand une campagne le joint. 2 Mo maximum.',
       linkLabel: 'Lien public vers le même CV',
       linkHint: 'Un lien Drive ou portfolio. Utilisé comme {{resumeLink}} dans les e-mails.',
       stage: {

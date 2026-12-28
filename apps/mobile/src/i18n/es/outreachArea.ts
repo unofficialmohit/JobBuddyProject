@@ -62,8 +62,6 @@ export const outreachArea = {
     title: 'Bandeja de salida',
     subtitle:
       'Cada correo aprobado y sus seguimientos. Las respuestas y los rebotes se leen de tu bandeja de entrada cada 10 minutos.',
-    threadOne: '{{n}} hilo',
-    threadMany: '{{n}} hilos',
     ofTotal: '{{shown}} de {{total}}',
     olderNotLoaded: 'Los hilos más antiguos aún no se han cargado',
     loadOlder: 'Cargar hilos más antiguos',
@@ -90,14 +88,11 @@ export const outreachArea = {
     followUpDays: 'Seguimiento cuando lo permitan tus días de envío',
     followUpNow: 'Seguimiento ahora',
     sentAt: 'Enviado {{when}}',
-    rowLabel: 'Abrir el hilo con {{name}} de {{company}}',
   },
   thread: {
-    back: 'Atrás',
     toLine: 'Para {{who}}',
     notFoundTitle: 'Hilo no encontrado',
     notFoundBody: 'Puede ser más antiguo que lo cargado, o fue eliminado.',
-    stepLoadError: 'No se pudo cargar este correo',
     notSentYet: 'Aún no se ha enviado. Cancelar detiene todo el hilo.',
     followUpsWaiting: 'Los seguimientos que siguen en espera se pueden detener.',
     cancelEmail: 'Cancelar este correo',

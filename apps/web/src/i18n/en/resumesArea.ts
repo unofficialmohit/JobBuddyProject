@@ -4,7 +4,7 @@ export const resumesArea = {
     title: 'Your resumes',
     intro:
       'Add a resume for each kind of role. A campaign sends the one you pick; the default is used when a campaign has none.',
-    empty: 'No resumes yet. Add your first one below.',
+    empty: 'No resumes yet.',
     addTitle: 'Add a resume',
     nameLabel: 'Name',
     nameHint: 'For you only, e.g. “Frontend resume”.',

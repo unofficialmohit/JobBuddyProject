@@ -19,6 +19,7 @@ type AppInfoModule = {
   info(): Promise<AppInfo>;
   sha256?(path: string): Promise<string>;
   install?(path: string): Promise<boolean>;
+  shareFile?(path: string, mimeType: string): Promise<boolean>;
 };
 
 const native = (NativeModules as { JobBuddyAppInfo?: AppInfoModule }).JobBuddyAppInfo;
@@ -31,3 +32,6 @@ export const fileSha256 = (path: string): Promise<string> => native!.sha256!(pat
 
 /** Android: opens the system installer on a downloaded APK. */
 export const installApk = (path: string): Promise<boolean> => native!.install!(path);
+
+/** Android: the share sheet for a file in the app's cache (React Native's own Share only sends text there). */
+export const shareFile = (path: string, mimeType: string): Promise<boolean> => native!.shareFile!(path, mimeType);

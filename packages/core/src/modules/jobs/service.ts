@@ -77,7 +77,7 @@ type Deps = {
   profile: ReturnType<typeof createProfileService>;
   settings: Pick<
     ReturnType<typeof createSettingsService>,
-    'resolveProviderKeys' | 'getAiCredentials' | 'disabledSources' | 'saveDisabledSources'
+    'resolveProviderKeys' | 'getAiCredentials' | 'disabledSources' | 'saveDisabledSources' | 'hidesEmailedJobs'
   >;
   resume: Pick<ResumeService, 'file'>;
   log: (msg: string) => void;
@@ -90,6 +90,7 @@ type Deps = {
 const toView = ({ job, match }: ListedRow): JobView => ({
   id: job.id,
   source: job.source,
+  companyId: job.companyId,
   company: job.company,
   title: job.title,
   location: job.location,
@@ -183,15 +184,21 @@ export function createJobsService(db: Db, deps: Deps) {
     }
   }
 
-  /** Scores every active job this user has not seen yet whose title is relevant to them. */
+  /**
+   * Scores every active job this user has not seen yet whose title is relevant to them. Jobs of blocked companies are
+   * scored too, so they are there if the company is unblocked, but they are not in the results.
+   */
   async function scoreNewJobs(userId: string, profile: Profile): Promise<MatchResult[]> {
     const skills = canonicalSkills(profile.skills);
+    const blocked = await repo.blockedCompanyIds(userId);
     const wanted = (await repo.unmatchedTitles(userId))
       .filter(j => isRelevant(j.title, profile, skills))
       .map(j => j.id);
     const results: MatchResult[] = [];
     for (let i = 0; i < wanted.length; i += SCORE_BATCH) {
-      results.push(...(await scoreRows(userId, profile, await repo.jobsByIds(wanted.slice(i, i + SCORE_BATCH)))));
+      const rows = await repo.jobsByIds(wanted.slice(i, i + SCORE_BATCH));
+      const scored = await scoreRows(userId, profile, rows);
+      results.push(...scored.filter((_, n) => !blocked.has(rows[n]!.companyId)));
     }
     return results;
   }
@@ -495,14 +502,21 @@ export function createJobsService(db: Db, deps: Deps) {
     },
 
     async list(userId: string, query: JobListQuery): Promise<JobListResponse> {
-      const { rows, nextCursor, total } = await repo.list(userId, query);
+      const hideEmailed = await deps.settings.hidesEmailedJobs(userId);
+      const { rows, nextCursor, total } = await repo.list(userId, query, { hideEmailed });
       return { jobs: rows.map(toView), nextCursor, total };
     },
 
     async get(userId: string, jobId: string): Promise<JobDetail> {
       const row = await repo.get(userId, jobId);
       if (!row) throw new AppError('NOT_FOUND', 'Job not found');
-      return { ...toView(row), description: row.job.description };
+      const company = await repo.companyState(userId, row.job.companyId);
+      return {
+        ...toView(row),
+        description: row.job.description,
+        companyBlocked: company.blocked,
+        companyWaiting: company.waiting,
+      };
     },
 
     /** The AI fit score (1–5) for one job, saved with the match. Needs AI set up in settings. */
@@ -512,7 +526,7 @@ export function createJobsService(db: Db, deps: Deps) {
       const creds = await deps.settings.getAiCredentials(userId);
       if (!creds) throw new AppError('SETUP_REQUIRED', 'Set up an AI provider in settings first.');
       const profile = await profileOf(userId);
-      const resume = await deps.resume.file(userId);
+      const resume = await deps.resume.file(userId, row.match.resumeId);
       const view = toView(row);
       const salary = view.salary
         ? `${view.salary.min ?? '?'} to ${view.salary.max ?? '?'} ${view.salary.currency ?? ''} per ${view.salary.period ?? 'year'}`

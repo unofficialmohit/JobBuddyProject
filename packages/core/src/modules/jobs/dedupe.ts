@@ -137,6 +137,41 @@ export function gapsToFill(stored: Stored, other: Stored): Partial<Stored> | nul
   return Object.keys(patch).length ? patch : null;
 }
 
+const DAY_MS = 86_400_000;
+type Listing = Pick<NormalizedJob, 'source' | 'externalId' | 'postedAt'>;
+
+/**
+ * The company posted a stored opening again. On the board it is stored from, that is a later listing with its own id
+ * (a board that only renews a listing's date keeps the id). From another board a later date may just be a copy of the
+ * live listing, so it counts only when the opening had not been seen anywhere for days.
+ */
+export function isRepost(stored: Listing & { createdAt: Date; lastSeenAt: Date }, job: Listing): boolean {
+  const posted = job.postedAt?.getTime();
+  if (!posted || posted <= (stored.postedAt ?? stored.createdAt).getTime() + DAY_MS) return false;
+  if (job.source === stored.source) return job.externalId !== stored.externalId;
+  return posted > stored.lastSeenAt.getTime() + 3 * DAY_MS;
+}
+
+/** What a stored job takes from its new listing: the link and date always, the rest where the new one has it. */
+export function repostPatch(stored: Pick<Stored, 'description'>, job: NormalizedJob) {
+  const hasSalary = job.salaryMin != null || job.salaryMax != null;
+  return {
+    source: job.source,
+    externalId: job.externalId,
+    url: job.url,
+    postedAt: job.postedAt,
+    ...(job.description.length >= stored.description.length * 0.6 ? { description: job.description } : {}),
+    ...(hasSalary
+      ? {
+          salaryMin: job.salaryMin,
+          salaryMax: job.salaryMax,
+          salaryCurrency: job.salaryCurrency,
+          salaryPeriod: job.salaryPeriod,
+        }
+      : {}),
+  };
+}
+
 /** Collapse duplicates inside one fetch batch: same company, same title, compatible places → one job. */
 export function dedupeBatch(jobs: NormalizedJob[]): Map<string, NormalizedJob> {
   const groups = new Map<string, NormalizedJob[]>();

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo } from 'react';
+import { groupThreads } from '@jobbuddy/shared';
 import { EmptyState, ErrorNote } from '@web/components/common/empty-state';
 import { FitScore } from '@web/components/common/status';
 import { Block, Workspace } from '@web/components/common/workspace';
@@ -11,7 +12,6 @@ import { useSettings } from '@web/features/account/api';
 import { useJobs } from '@web/features/jobs/api';
 import { useEmails, useSummary } from '@web/features/outreach/api';
 import { Rate } from '@web/features/outreach/campaigns-screen';
-import { groupThreads } from '@web/features/outreach/threads';
 import { day, num, plural, workModeLabel } from '@web/lib/format';
 import { tx } from '@web/i18n';
 

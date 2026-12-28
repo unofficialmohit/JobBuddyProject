@@ -14,7 +14,7 @@ import {
   useSendJobEmail,
 } from '@mobile/features/jobs/api';
 import { useTemplates } from '@mobile/features/outreach/api';
-import { useResumes } from '@mobile/features/resumes/api';
+import { useJobResumeList } from '@mobile/features/resumes/api';
 import { tx } from '@mobile/i18n';
 import { leave } from '@mobile/navigation/actions';
 import type { AppScreen } from '@mobile/navigation/types';
@@ -31,7 +31,7 @@ export function SendEmailComposeScreen({ route, navigation }: AppScreen<'SendEma
   const { colors } = useTheme();
   const { data: job } = useJob(jobId);
   const { data: contacts } = useJobContacts(jobId);
-  const { data: resumes } = useResumes();
+  const resumes = useJobResumeList(jobId);
   const { data: templates } = useTemplates();
   const { data: settings } = useSettings();
   const aiOn = !!settings?.ai.enabled;
@@ -42,7 +42,6 @@ export function SendEmailComposeScreen({ route, navigation }: AppScreen<'SendEma
   const contact = contactId ? contacts?.find(c => c.id === contactId) : undefined;
   const to = contactId ? (contact?.email ?? '') : (typed ?? '');
   const initial = templates?.filter(t => t.kind === 'initial') ?? [];
-  const defaultResume = resumes?.find(r => r.isDefault)?.id ?? resumes?.[0]?.id ?? NO_RESUME;
 
   const [resume, setResume] = useState('');
   const [templateId, setTemplateId] = useState('');
@@ -51,7 +50,7 @@ export function SendEmailComposeScreen({ route, navigation }: AppScreen<'SendEma
   const [warnings, setWarnings] = useState<string[]>([]);
   const [aiFallback, setAiFallback] = useState(false);
 
-  const chosenResume = resume || defaultResume;
+  const chosenResume = resume || resumes.preferredId || NO_RESUME;
   const chosenTemplate = templateId || initial[0]?.id || '';
 
   /** Refills subject, body and warnings for the current picks (a typed edit is replaced). */
@@ -76,11 +75,11 @@ export function SendEmailComposeScreen({ route, navigation }: AppScreen<'SendEma
   // the first prefill, once resumes and templates have loaded
   const started = useRef(false);
   useEffect(() => {
-    if (started.current || !resumes || !templates) return;
+    if (started.current || !resumes.ready || !templates) return;
     started.current = true;
     prefill();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resumes, templates]);
+  }, [resumes.ready, templates]);
 
   const polish = () =>
     rephrase.mutate(
@@ -167,10 +166,7 @@ export function SendEmailComposeScreen({ route, navigation }: AppScreen<'SendEma
           setResume(v);
           prefill({ resume: v });
         }}
-        options={[
-          ...(resumes ?? []).map(r => ({ value: r.id, label: r.name || r.fileName })),
-          { value: NO_RESUME, label: tx('jobTools.noAttachment') },
-        ]}
+        options={[...resumes.options, { value: NO_RESUME, label: tx('jobTools.noAttachment') }]}
       />
       {initial.length > 1 ? (
         <Select

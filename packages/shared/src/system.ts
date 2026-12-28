@@ -31,6 +31,14 @@ export const runtimeLogsQuerySchema = z.object({
   after: z.coerce.number().int().min(0).default(0),
 });
 
+export const logsRuntimeQuerySchema = z.object({ runtime: z.enum(RUNTIMES) });
+/** Logs were cleared: only lines numbered above `nextAfter` are new. */
+export type ClearedLogs = { nextAfter: number };
+
+/** e.g. "jobbuddy-node-logs-2026-12-28-1430.pdf" */
+export const logsPdfName = (runtime: Runtime, at: Date): string =>
+  `jobbuddy-${runtime}-logs-${at.toISOString().slice(0, 16).replace('T', '-').replace(':', '')}.pdf`;
+
 export const systemStatusSchema = z.object({
   node: z.object({
     status: z.literal('up'),

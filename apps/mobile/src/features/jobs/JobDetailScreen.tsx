@@ -7,7 +7,8 @@ import { useProfile, useSettings } from '@mobile/features/account/api';
 import { BackBar } from '@mobile/features/jobs/BackBar';
 import { JobCampaignAction } from '@mobile/features/jobs/JobCampaignAction';
 import { JobContacts } from '@mobile/features/jobs/JobContacts';
-import { JobEmailsModal } from '@mobile/features/jobs/JobEmails';
+import { BlockCompany, BlockedNote } from '@mobile/features/jobs/BlockCompany';
+import { JobResume } from '@mobile/features/jobs/JobResume';
 import { ResumeMatch } from '@mobile/features/jobs/ResumeMatch';
 import { useAiScore, useJob, useJobAction, useJobDetails } from '@mobile/features/jobs/api';
 import { sourceName } from '@mobile/features/jobs/labels';
@@ -17,7 +18,7 @@ import type { AppScreen } from '@mobile/navigation/types';
 import { Screen } from '@mobile/components/ui';
 import { radius, spacing, useTheme } from '@mobile/theme';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
-import { leave } from '@mobile/navigation/actions';
+import { leave, openOrBack } from '@mobile/navigation/actions';
 
 function Reasons({ reasons }: { reasons: MatchReason[] }) {
   const { colors } = useTheme();
@@ -123,7 +124,6 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
   const pull = usePullRefresh(refetch);
   const act = useJobAction();
   const [showFull, setShowFull] = useState(false);
-  const [history, setHistory] = useState(false);
   const { data: profile } = useProfile();
   const details = useJobDetails();
   // a job listed without its text (e.g. Wellfound search pages): read its own page once when opened
@@ -179,11 +179,16 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
         <BackBar
           title={job.company}
           onBack={back}
-          right={<IconButton icon={History} label={tx('jobTools.historyTitle')} onPress={() => setHistory(true)} />}
+          right={
+            <IconButton
+              icon={History}
+              label={tx('jobTools.historyTitle')}
+              onPress={() => openOrBack(navigation, 'Conversation', { jobId: job.id })}
+            />
+          }
         />
       }
     >
-      <JobEmailsModal jobId={job.id} open={history} onClose={() => setHistory(false)} />
       <View style={styles.head}>
         <Text variant="title">{job.title}</Text>
         <Text color="textDim">
@@ -231,8 +236,10 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
               onPress={() => void Linking.openURL(job.url)}
             />
           )}
+          {job.companyBlocked ? null : <BlockCompany job={job} />}
         </View>
         <ErrorNote error={act.error} />
+        {job.companyBlocked ? <BlockedNote job={job} /> : null}
       </View>
 
       <Section
@@ -252,6 +259,8 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
       </Section>
 
       <AiFit job={job} />
+
+      <JobResume jobId={job.id} />
 
       <ResumeMatch jobId={job.id} />
 

@@ -163,7 +163,7 @@ export const outreachArea = {
       noneHelp: 'Los correos aprobados aparecen aquí, con cada seguimiento en la misma línea.',
       noneInView: 'No hay hilos en “{{view}}”',
       caption: 'Hilos de correo',
-      colCompany: 'Empresa',
+      colJob: 'Empleo',
       colTo: 'Para',
       colThread: 'Hilo',
       colStatus: 'Estado',

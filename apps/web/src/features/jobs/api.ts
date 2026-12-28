@@ -7,6 +7,7 @@ import type {
   JobSourcesInput,
   JobSourceStatus,
   AiFit,
+  BlockedCompany,
   ContactView,
   DiscoveryResult,
   DiscoveryStepName,
@@ -198,6 +199,36 @@ export function useDiscoverContacts() {
     onSuccess: (result, { jobId }) => {
       client.setQueryData(qk.jobContacts(jobId), result.contacts);
       return client.invalidateQueries({ queryKey: qk.contacts() });
+    },
+  });
+}
+
+/* ---------- blocked companies ---------- */
+
+export const useBlockedCompanies = () =>
+  useQuery({
+    queryKey: qk.blockedCompanies,
+    queryFn: async () => (await api<{ blocked: BlockedCompany[] }>('/companies/blocked')).blocked,
+  });
+
+/** Blocks or unblocks a company: its jobs leave the lists, or come back. */
+export function useBlockCompany() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, block, cancelEmails = false }: { id: string; block: boolean; cancelEmails?: boolean }) =>
+      api<{ blocked: BlockedCompany[]; cancelled?: number }>(
+        `/companies/${id}/block`,
+        block ? { method: 'PUT', body: { cancelEmails } } : { method: 'DELETE' },
+      ),
+    onSuccess: ({ blocked, cancelled }) => {
+      client.setQueryData(qk.blockedCompanies, blocked);
+      const changed = [
+        qk.jobs(),
+        ['job'],
+        ...(cancelled ? [qk.emails(), qk.conversation(), qk.campaigns, qk.summary] : []),
+      ];
+      // not waited for: the job on screen may leave the list, and the open dialog has to close first
+      for (const queryKey of changed) void client.invalidateQueries({ queryKey });
     },
   });
 }

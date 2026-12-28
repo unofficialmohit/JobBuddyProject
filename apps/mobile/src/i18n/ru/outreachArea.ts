@@ -62,8 +62,6 @@ export const outreachArea = {
     title: 'Исходящие',
     subtitle:
       'Все одобренные письма и их напоминания. Ответы и уведомления о недоставке читаются из вашей почты каждые 10 минут.',
-    threadOne: 'Переписок: {{n}}',
-    threadMany: 'Переписок: {{n}}',
     ofTotal: '{{shown}} из {{total}}',
     olderNotLoaded: 'Более старые переписки ещё не загружены',
     loadOlder: 'Загрузить более старые',
@@ -90,14 +88,11 @@ export const outreachArea = {
     followUpDays: 'Напоминание, когда позволят ваши дни отправки',
     followUpNow: 'Напоминание сейчас',
     sentAt: 'Отправлено {{when}}',
-    rowLabel: 'Открыть переписку с {{name}}, {{company}}',
   },
   thread: {
-    back: 'Назад',
     toLine: 'Кому: {{who}}',
     notFoundTitle: 'Переписка не найдена',
     notFoundBody: 'Возможно, она старше загруженных или была удалена.',
-    stepLoadError: 'Не удалось загрузить письмо',
     notSentYet: 'Ещё не отправлено. Отмена остановит всю переписку.',
     followUpsWaiting: 'Ожидающие напоминания можно остановить.',
     cancelEmail: 'Отменить это письмо',

@@ -12,6 +12,9 @@ function deviceLanguage(): Language {
 
 const currentLanguage = (): Language => usePreferences.getState().language ?? deviceLanguage();
 
+/** The language the app speaks right now: the chosen one, else the phone's. */
+export const useLanguage = (): Language => usePreferences(s => s.language) ?? deviceLanguage();
+
 void i18next.use(initReactI18next).init({
   lng: currentLanguage(),
   fallbackLng: 'en',

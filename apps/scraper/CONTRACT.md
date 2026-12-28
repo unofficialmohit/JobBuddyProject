@@ -26,6 +26,10 @@ Token required. Everything the worker logged since it started (its own logging, 
 - `reset: true` means `after` was past the newest line, so the worker restarted since the last call: all lines are returned and the caller should replace what it holds.
 - `400` when `after` is not an integer.
 
+### `DELETE /v1/logs`
+Token required. Forgets every line kept so far. The numbering goes on, so a cursor from before stays valid.
+`200 { "nextAfter": 41 }`
+
 ### `POST /v1/jobs/search`
 Request:
 ```json

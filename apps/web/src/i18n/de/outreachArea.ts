@@ -166,7 +166,7 @@ export const outreachArea = {
       noneHelp: 'Freigegebene E-Mails erscheinen hier, jede Nachfass-Mail in derselben Zeile.',
       noneInView: 'Keine Verläufe: {{view}}',
       caption: 'E-Mail-Verläufe',
-      colCompany: 'Firma',
+      colJob: 'Job',
       colTo: 'An',
       colThread: 'Verlauf',
       colStatus: 'Status',

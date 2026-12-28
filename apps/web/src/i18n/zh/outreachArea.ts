@@ -158,7 +158,7 @@ export const outreachArea = {
       noneHelp: '已批准的邮件会显示在这里，每封的跟进在同一行。',
       noneInView: '没有“{{view}}”的会话',
       caption: '邮件会话',
-      colCompany: '公司',
+      colJob: '职位',
       colTo: '收件人',
       colThread: '会话',
       colStatus: '状态',

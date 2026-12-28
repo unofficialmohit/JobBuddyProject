@@ -1,8 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { mergeLogLines, type LogLine, type Runtime, type RuntimeLogs, type SystemStatus } from '@jobbuddy/shared';
+import {
+  mergeLogLines,
+  type ClearedLogs,
+  type LogLine,
+  type Runtime,
+  type RuntimeLogs,
+  type SystemStatus,
+} from '@jobbuddy/shared';
 import { ApiError, api } from '@web/lib/api';
 import { qk } from '@web/lib/query-keys';
 
@@ -26,23 +33,30 @@ export type LogsState = {
 };
 
 /** Follows one runtime's log: every 2 s it asks for the lines after the last one it holds. Starts empty on every mount. */
-export function useRuntimeLogs(runtime: Runtime): LogsState {
+export function useRuntimeLogs(runtime: Runtime): LogsState & { clear: () => Promise<void> } {
   const [state, setState] = useState<LogsState>({ lines: [], phase: 'loading' });
+  const cursor = useRef(0);
+  // counts the clears: the answer to a poll sent before one still holds the old lines
+  const clears = useRef(0);
 
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let after = 0;
+    cursor.current = 0;
 
     const tick = async () => {
-      let next: LogsState['phase'] = 'live';
       if (!document.hidden) {
+        const sentAt = clears.current;
         try {
-          const page = await api<RuntimeLogs>('/system/logs', { query: { runtime, after } });
+          const page = await api<RuntimeLogs>('/system/logs', { query: { runtime, after: cursor.current } });
           if (stopped) return;
-          after = page.nextAfter;
-          next = page.available ? 'live' : 'unavailable';
-          setState(prev => ({ lines: mergeLogLines(prev.lines, page), phase: next }));
+          if (sentAt === clears.current) {
+            cursor.current = page.nextAfter;
+            setState(prev => ({
+              lines: mergeLogLines(prev.lines, page),
+              phase: page.available ? 'live' : 'unavailable',
+            }));
+          }
         } catch (err) {
           if (stopped) return;
           if (err instanceof ApiError && err.code === 'LOGS_DISABLED') {
@@ -62,5 +76,12 @@ export function useRuntimeLogs(runtime: Runtime): LogsState {
     };
   }, [runtime]);
 
-  return state;
+  const clear = useCallback(async () => {
+    const { nextAfter } = await api<ClearedLogs>('/system/logs', { method: 'DELETE', query: { runtime } });
+    clears.current++;
+    cursor.current = nextAfter;
+    setState({ lines: [], phase: 'live' });
+  }, [runtime]);
+
+  return { ...state, clear };
 }

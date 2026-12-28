@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { toast } from 'sonner-native';
+import { groupThreads } from '@jobbuddy/shared';
 import { Button, EmptyState, ErrorNote, Header, ListSkeleton, Screen, Segmented, Text } from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
 import { useApprove, useCancelEmail, useEmail, useEmails } from '@mobile/features/outreach/api';
@@ -8,7 +9,7 @@ import { BackBar } from '@mobile/features/outreach/review/BackBar';
 import { DraftEditor } from '@mobile/features/outreach/review/DraftEditor';
 import { count } from '@mobile/features/outreach/review/helpers';
 import { SetupHint } from '@mobile/features/outreach/review/SetupHint';
-import { groupThreads, stepName } from '@mobile/features/outreach/threads';
+import { stepName } from '@mobile/features/outreach/threads';
 import { tx } from '@mobile/i18n';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing } from '@mobile/theme';
@@ -103,7 +104,7 @@ export function EmailEditScreen({ navigation, route }: AppScreen<'EmailEdit'>) {
             <Button
               label={tx('emailEdit.openThread')}
               variant="outline"
-              onPress={() => navigation.replace('Thread', { threadId: email.threadId })}
+              onPress={() => navigation.replace('Conversation', { emailId: email.threadId })}
             />
           }
         />

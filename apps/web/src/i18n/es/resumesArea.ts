@@ -4,7 +4,7 @@ export const resumesArea = {
     title: 'Tus currículums',
     intro:
       'Añade un currículum para cada tipo de puesto. Cada campaña envía el que elijas; si no tiene uno, se usa el predeterminado.',
-    empty: 'Aún no hay currículums. Añade el primero abajo.',
+    empty: 'Aún no hay currículums.',
     addTitle: 'Añadir un currículum',
     nameLabel: 'Nombre',
     nameHint: 'Solo para ti, por ejemplo «Currículum frontend».',

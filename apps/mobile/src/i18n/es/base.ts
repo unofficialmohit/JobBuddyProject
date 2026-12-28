@@ -7,6 +7,7 @@ export const base = {
     source: { one: 'fuente', many: 'fuentes' },
     draft: { one: 'borrador', many: 'borradores' },
     opener: { one: 'frase inicial', many: 'frases iniciales' },
+    email: { one: 'correo', many: 'correos' },
   },
   common: {
     optional: 'Opcional',
@@ -86,6 +87,14 @@ export const base = {
     server: 'Servidor: {{url}}',
   },
 
+  /** the two pages shown when the app is opened for the first time */
+  intro: {
+    languageTitle: 'Elige tu idioma',
+    themeTitle: 'Elige un tema',
+    later: 'Puedes cambiarlo más tarde en Ajustes.',
+    next: 'Continuar',
+    start: 'Empezar',
+  },
   setup: {
     title: 'Configurar JobBuddy',
     stepOf: 'Paso {{n}} de {{total}}',

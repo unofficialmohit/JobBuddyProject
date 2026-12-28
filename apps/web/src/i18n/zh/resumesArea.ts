@@ -3,7 +3,7 @@ export const resumesArea = {
   resumes: {
     title: '你的简历',
     intro: '为每类职位添加一份简历。活动会发送你选的那份；活动未选择时使用默认简历。',
-    empty: '还没有简历。请在下方添加第一份。',
+    empty: '还没有简历。',
     addTitle: '添加简历',
     nameLabel: '名称',
     nameHint: '仅自己可见，例如“前端简历”。',

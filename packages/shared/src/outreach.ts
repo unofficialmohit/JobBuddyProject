@@ -244,6 +244,8 @@ export type EmailView = {
   attempts: number;
   /** the resume file attached when it was sent */
   attachmentName: string | null;
+  /** when the latest answer in its thread came in (automatic answers do not count) */
+  repliedAt: string | null;
   createdAt: string;
 };
 

@@ -18,6 +18,7 @@ import {
   TextField,
   type Option,
 } from '@mobile/components/ui';
+import { useSettings } from '@mobile/features/account/api';
 import {
   useJobs,
   useJobsRefreshing,
@@ -118,6 +119,7 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
     [bucket, view, mode, q, sort],
   );
   const jobs = useJobs(filters);
+  const { data: settings } = useSettings();
   const last = useLastRefresh();
   const refresh = useRefreshJobs();
   const { progress, watch } = useRefreshProgress();
@@ -232,6 +234,17 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
             ) : null}
           </View>
         ) : null}
+        {settings?.jobs.hideEmailed ? (
+          <Text
+            variant="caption"
+            color="textDim"
+            accessibilityRole="link"
+            onPress={() => navigation.navigate('SettingsForm', { form: 'profile' })}
+            style={styles.setting}
+          >
+            {tx('emailedJobs.hidden')}
+          </Text>
+        ) : null}
         {progress ? (
           <Text variant="caption" color="primary" accessibilityLiveRegion="polite" numberOfLines={2}>
             {!progress.total
@@ -331,6 +344,7 @@ const styles = StyleSheet.create({
   updatedRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   updatedText: { flexShrink: 1 },
   link: { textDecorationLine: 'underline', marginLeft: 'auto' },
+  setting: { textDecorationLine: 'underline', alignSelf: 'flex-start' },
   content: { paddingBottom: spacing.xxl },
   filters: { gap: spacing.sm, paddingBottom: spacing.sm },
   pair: { flexDirection: 'row', gap: spacing.sm },

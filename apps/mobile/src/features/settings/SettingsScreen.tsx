@@ -2,6 +2,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import {
   Ban,
   Bot,
+  Building2,
   FileText,
   Info,
   KeyRound,
@@ -18,8 +19,7 @@ import {
 } from 'lucide-react-native';
 import { Button, Header, Screen, Section, Text } from '@mobile/components/ui';
 import { logout, useMe } from '@mobile/features/account/api';
-import { ThemeRow } from '@mobile/features/settings/parts/ThemeRow';
-import { LanguageRow } from '@mobile/features/settings/parts/LanguageRow';
+import { AppearanceButtons } from '@mobile/features/appearance/AppearanceButtons';
 import { BackgroundRow } from '@mobile/features/settings/parts/BackgroundRow';
 import { NavRow } from '@mobile/features/settings/parts/NavRow';
 import { SystemSection } from '@mobile/features/settings/system/SystemSection';
@@ -39,18 +39,12 @@ export function SettingsScreen({ navigation }: TabScreen<'Settings'>) {
 
   return (
     <Screen>
-      <Header title={tx('settingsScreen.title')} />
+      <Header title={tx('settingsScreen.title')} right={<AppearanceButtons />} />
       {data ? (
         <Text variant="small" color="textDim" numberOfLines={1}>
           {tx('settingsScreen.signedIn')} {data.user.email}
         </Text>
       ) : null}
-      <Section title={tx('settingsScreen.sectionApp')}>
-        <View style={styles.app}>
-          <ThemeRow />
-          <LanguageRow />
-        </View>
-      </Section>
       <Section title={tx('settingsScreen.sectionAccount')}>
         <View style={styles.list}>
           <NavRow icon={UserRound} title={tx('settingsScreen.profileRow')} onPress={form('profile')} />
@@ -104,6 +98,12 @@ export function SettingsScreen({ navigation }: TabScreen<'Settings'>) {
             onPress={() => navigation.navigate('EmailFinders')}
           />
           <NavRow
+            icon={Building2}
+            title={tx('companies.title')}
+            hint={tx('companies.intro')}
+            onPress={() => navigation.navigate('BlockedCompanies')}
+          />
+          <NavRow
             icon={Ban}
             title={tx('settingsScreen.suppressions')}
             hint={tx('settingsScreen.suppressionsHint')}
@@ -128,7 +128,6 @@ export function SettingsScreen({ navigation }: TabScreen<'Settings'>) {
 }
 
 const styles = StyleSheet.create({
-  app: { gap: spacing.md },
   list: { gap: spacing.xs },
   about: { marginTop: spacing.xs },
   logout: { marginTop: spacing.xl },

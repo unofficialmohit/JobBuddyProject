@@ -159,7 +159,7 @@ export const outreachArea = {
       noneHelp: '承認したメールがここに表示されます。フォローアップも同じ行にまとまります。',
       noneInView: '「{{view}}」のスレッドはありません',
       caption: 'メールのスレッド',
-      colCompany: '会社',
+      colJob: '求人',
       colTo: '宛先',
       colThread: 'スレッド',
       colStatus: 'ステータス',

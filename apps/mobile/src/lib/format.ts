@@ -1,5 +1,5 @@
 import i18next from 'i18next';
-import { formatPostedAt, type JobView, type WorkMode } from '@jobbuddy/shared';
+import { formatPostedAt, type JobView, type ResumeView, type WorkMode } from '@jobbuddy/shared';
 import { tx } from '@mobile/i18n';
 
 const dateFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
@@ -15,6 +15,10 @@ export function day(iso: string | null | undefined): string {
   const d = new Date(iso);
   return (d.getFullYear() === new Date().getFullYear() ? dateFmt : dateYearFmt).format(d);
 }
+
+/** A resume's file name, and on the next line its size and date. */
+export const fileInfo = (r: Pick<ResumeView, 'fileName' | 'sizeBytes' | 'createdAt'>) =>
+  tx('resumes.previewBody', { file: r.fileName, size: (r.sizeBytes / 1024).toFixed(0), date: day(r.createdAt) });
 
 /** "Today 3:40 pm", "Yesterday 9:05 am" or "12 Dec 3:40 pm". */
 export function dayTime(iso: string | null | undefined): string {

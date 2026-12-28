@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
-import { Button, Screen, Section, Skeleton, Text, TextField } from '@mobile/components/ui';
+import { Button, RadioRow, Screen, Section, Skeleton, Text, TextField } from '@mobile/components/ui';
 import { BackBar } from '@mobile/features/jobs/BackBar';
-import { RadioRow } from '@mobile/features/jobs/RadioRow';
 import { useJob, useJobContacts, useJobEmailed } from '@mobile/features/jobs/api';
 import { tx } from '@mobile/i18n';
 import { dayTime } from '@mobile/lib/format';

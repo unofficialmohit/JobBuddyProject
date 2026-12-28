@@ -1,19 +1,14 @@
-import { useCallback, useRef } from 'react';
-import {
-  FlatList,
-  Platform,
-  Share,
-  StyleSheet,
-  View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { FlatList, Platform, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import Clipboard from '@react-native-clipboard/clipboard';
 import { toast } from 'sonner-native';
-import { Copy } from 'lucide-react-native';
+import { Copy, Share2, Trash2 } from 'lucide-react-native';
 import { logsAsText, type LogLevel, type LogLine } from '@jobbuddy/shared';
+import { errorMessage } from '@mobile/api/client';
 import { Button, EmptyState, Screen, Text } from '@mobile/components/ui';
 import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { useRuntimeLogs } from '@mobile/features/settings/system/api';
+import { shareLogsPdf } from '@mobile/features/settings/system/logsPdf';
 import { tx } from '@mobile/i18n';
 import { leave } from '@mobile/navigation/actions';
 import type { AppScreen } from '@mobile/navigation/types';
@@ -23,12 +18,15 @@ const LEVEL_COLOR: Record<LogLevel, keyof Colors> = { info: 'text', warn: 'state
 const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
 /** within this many points of the bottom counts as "reading the newest line" */
 const FOLLOW_SLACK = 48;
+/** Android's clipboard refuses more than about 1 MB; the newest lines matter most */
+const COPY_CHARS = 200_000;
 
 /** Everything one runtime logged since it started, newest at the bottom, following new lines live. */
 export function RuntimeLogsScreen({ navigation, route }: AppScreen<'RuntimeLogs'>) {
   const { runtime } = route.params;
   const { colors } = useTheme();
-  const { lines, phase } = useRuntimeLogs(runtime);
+  const { lines, phase, clear } = useRuntimeLogs(runtime);
+  const [busy, setBusy] = useState<'clear' | 'pdf' | null>(null);
   const list = useRef<FlatList<LogLine>>(null);
   const following = useRef(true);
   const name = tx(runtime === 'node' ? 'system.node' : 'system.python');
@@ -41,13 +39,24 @@ export function RuntimeLogsScreen({ navigation, route }: AppScreen<'RuntimeLogs'
     if (following.current) list.current?.scrollToEnd({ animated: false });
   }, []);
 
-  // The system share sheet has "Copy" on both platforms; there is no clipboard module in this build.
-  const copy = async () => {
+  const copy = () => {
+    Clipboard.setString(logsAsText(lines).slice(-COPY_CHARS));
+    toast.success(tx('system.copied'));
+  };
+  const run = async (what: 'clear' | 'pdf', action: () => Promise<void>) => {
+    setBusy(what);
     try {
-      await Share.share({ message: logsAsText(lines) });
-    } catch {
-      toast.error(tx('system.copyFailed'));
+      await action();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(null);
     }
+  };
+  const clearLogs = async () => {
+    await clear();
+    following.current = true;
+    toast.success(tx('system.cleared'));
   };
 
   const note =
@@ -71,13 +80,34 @@ export function RuntimeLogsScreen({ navigation, route }: AppScreen<'RuntimeLogs'
           {phase === 'live' ? `${tx('system.live')} · ` : ''}
           {tx('system.lines', { count: lines.length })}
         </Text>
-        <Button
-          variant="outline"
-          icon={Copy}
-          label={tx('system.copy')}
-          onPress={() => void copy()}
-          disabled={!lines.length}
-        />
+        <View style={styles.actions}>
+          <Button
+            variant="outline"
+            size="sm"
+            icon={Trash2}
+            label={tx('system.clear')}
+            onPress={() => void run('clear', clearLogs)}
+            busy={busy === 'clear'}
+            disabled={!lines.length || busy !== null}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            icon={Copy}
+            label={tx('system.copy')}
+            onPress={copy}
+            disabled={!lines.length}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            icon={Share2}
+            label={tx('system.sharePdf')}
+            onPress={() => void run('pdf', () => shareLogsPdf(runtime))}
+            busy={busy === 'pdf'}
+            disabled={!lines.length || busy !== null}
+          />
+        </View>
       </View>
       {note ? (
         <Text variant="small" color="textDim" accessibilityLiveRegion="polite">
@@ -114,13 +144,8 @@ export function RuntimeLogsScreen({ navigation, route }: AppScreen<'RuntimeLogs'
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
+  bar: { gap: spacing.xs, marginBottom: spacing.md },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   box: { flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md },
   boxContent: { padding: spacing.xs, gap: 2 },
   line: { fontFamily: MONO, fontSize: 12, lineHeight: 17 },

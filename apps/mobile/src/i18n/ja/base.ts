@@ -7,6 +7,7 @@ export const base = {
     source: { one: '件のソース', many: '件のソース' },
     draft: { one: '件の下書き', many: '件の下書き' },
     opener: { one: '件の書き出し', many: '件の書き出し' },
+    email: { one: '通のメール', many: '通のメール' },
   },
   common: {
     optional: '任意',
@@ -86,6 +87,14 @@ export const base = {
     server: 'サーバー：{{url}}',
   },
 
+  /** the two pages shown when the app is opened for the first time */
+  intro: {
+    languageTitle: '言語を選択',
+    themeTitle: 'テーマを選択',
+    later: 'あとで設定から変更できます。',
+    next: '次へ',
+    start: 'はじめる',
+  },
   setup: {
     title: 'JobBuddyの設定',
     stepOf: 'ステップ {{n}} / {{total}}',

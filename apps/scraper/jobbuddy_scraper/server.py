@@ -178,6 +178,13 @@ def make_handler(token, fetcher_factory):
                 return self._send(200, logs.BUFFER.since(max(0, after)))
             self._error(404, "BAD_REQUEST", "Unknown route")
 
+        def do_DELETE(self):
+            if not self._authorized():
+                return self._error(401, "UNAUTHORIZED", "Missing or invalid X-Scraper-Token")
+            if self.path.split("?")[0] == "/v1/logs":
+                return self._send(200, logs.BUFFER.clear())
+            self._error(404, "BAD_REQUEST", "Unknown route")
+
         def do_POST(self):
             path = self.path.split("?")[0]
             if not self._authorized():

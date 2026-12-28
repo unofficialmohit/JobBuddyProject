@@ -16,6 +16,15 @@ export const base = {
     logIn: 'ログイン',
     createAccount: 'アカウント作成',
   },
+  /** the two pages shown on the first visit */
+  intro: {
+    languageTitle: '言語を選択',
+    themeTitle: 'テーマを選択',
+    later: 'あとで設定から変更できます。',
+    next: '次へ',
+    start: 'はじめる',
+    back: '戻る',
+  },
   common: {
     optional: '任意',
     close: '閉じる',

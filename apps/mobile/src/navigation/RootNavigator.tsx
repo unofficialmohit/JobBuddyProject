@@ -24,12 +24,14 @@ import { JobDetailScreen } from '@mobile/features/jobs/JobDetailScreen';
 import { JobsScreen } from '@mobile/features/jobs/JobsScreen';
 import { CampaignScreen } from '@mobile/features/outreach/CampaignScreen';
 import { CampaignsScreen } from '@mobile/features/outreach/CampaignsScreen';
+import { ConversationScreen } from '@mobile/features/outreach/ConversationScreen';
 import { EmailEditScreen } from '@mobile/features/outreach/EmailEditScreen';
 import { OutboxScreen } from '@mobile/features/outreach/OutboxScreen';
 import { ReviewScreen } from '@mobile/features/outreach/ReviewScreen';
 import { TemplateScreen } from '@mobile/features/outreach/TemplateScreen';
 import { TemplatesScreen } from '@mobile/features/outreach/TemplatesScreen';
-import { ThreadScreen } from '@mobile/features/outreach/ThreadScreen';
+import { AddResumeScreen } from '@mobile/features/resumes/AddResumeScreen';
+import { BlockedCompaniesScreen } from '@mobile/features/settings/BlockedCompaniesScreen';
 import { ChangePasswordScreen } from '@mobile/features/settings/ChangePasswordScreen';
 import { EmailFindersScreen } from '@mobile/features/settings/EmailFindersScreen';
 import { AboutScreen } from '@mobile/features/settings/about/AboutScreen';
@@ -120,14 +122,16 @@ function SignedIn() {
       <AppStack.Screen name="SendEmail" component={SendEmailScreen} />
       <AppStack.Screen name="SendEmailCompose" component={SendEmailComposeScreen} />
       <AppStack.Screen name="EmailEdit" component={EmailEditScreen} />
-      <AppStack.Screen name="Thread" component={ThreadScreen} />
+      <AppStack.Screen name="Conversation" component={ConversationScreen} />
       <AppStack.Screen name="Campaigns" component={CampaignsScreen} />
       <AppStack.Screen name="Campaign" component={CampaignScreen} />
       <AppStack.Screen name="Templates" component={TemplatesScreen} />
       <AppStack.Screen name="Template" component={TemplateScreen} />
       <AppStack.Screen name="Contacts" component={ContactsScreen} />
       <AppStack.Screen name="SettingsForm" component={SettingsFormScreen} />
+      <AppStack.Screen name="AddResume" component={AddResumeScreen} />
       <AppStack.Screen name="Suppressions" component={SuppressionsScreen} />
+      <AppStack.Screen name="BlockedCompanies" component={BlockedCompaniesScreen} />
       <AppStack.Screen name="JobSources" component={JobSourcesScreen} />
       <AppStack.Screen name="EmailFinders" component={EmailFindersScreen} />
       <AppStack.Screen name="RuntimeLogs" component={RuntimeLogsScreen} />

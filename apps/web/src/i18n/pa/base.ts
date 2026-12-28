@@ -16,6 +16,15 @@ export const base = {
     logIn: 'ਲੌਗ ਇਨ ਕਰੋ',
     createAccount: 'ਖਾਤਾ ਬਣਾਓ',
   },
+  /** the two pages shown on the first visit */
+  intro: {
+    languageTitle: 'ਆਪਣੀ ਭਾਸ਼ਾ ਚੁਣੋ',
+    themeTitle: 'ਥੀਮ ਚੁਣੋ',
+    later: 'ਇਸਨੂੰ ਬਾਅਦ ਵਿੱਚ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਬਦਲ ਸਕਦੇ ਹੋ।',
+    next: 'ਅੱਗੇ ਵਧੋ',
+    start: 'ਸ਼ੁਰੂ ਕਰੋ',
+    back: 'ਪਿੱਛੇ',
+  },
   common: {
     optional: 'ਵਿਕਲਪਿਕ',
     close: 'ਬੰਦ ਕਰੋ',

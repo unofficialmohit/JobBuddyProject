@@ -60,8 +60,6 @@ export const outreachArea = {
   outboxScreen: {
     title: 'Outbox',
     subtitle: 'Every approved email and its follow-ups. Replies and bounces are read from your inbox every 10 minutes.',
-    threadOne: '{{n}} thread',
-    threadMany: '{{n}} threads',
     ofTotal: '{{shown}} of {{total}}',
     olderNotLoaded: 'Older threads not loaded yet',
     loadOlder: 'Load older threads',
@@ -88,14 +86,11 @@ export const outreachArea = {
     followUpDays: 'Follow-up when your sending days allow',
     followUpNow: 'Follow-up now',
     sentAt: 'Sent {{when}}',
-    rowLabel: 'Open the thread with {{name}} at {{company}}',
   },
   thread: {
-    back: 'Back',
     toLine: 'To {{who}}',
     notFoundTitle: 'Thread not found',
     notFoundBody: 'It may be older than what is loaded, or it was removed.',
-    stepLoadError: 'Could not load this email',
     notSentYet: 'Not sent yet. Cancelling stops the whole thread.',
     followUpsWaiting: 'The follow-ups still waiting can be stopped.',
     cancelEmail: 'Cancel this email',

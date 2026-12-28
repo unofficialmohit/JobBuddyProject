@@ -7,9 +7,13 @@ import { useSendNow } from '@web/features/outreach/api';
 import { dayTime } from '@web/lib/format';
 import { tx } from '@web/i18n';
 
-/** For an approved email still waiting for its slot: send it now, with a note saying when it would go anyway. */
+/**
+ * For an approved email still waiting for its slot: send it now, with a note saying when it would go anyway.
+ * A follow-up gets its time once the email before it is sent; until then there is only the note.
+ */
 export function SendNow({ id, scheduledAt }: { id: string; scheduledAt: string | null }) {
   const send = useSendNow();
+  if (!scheduledAt) return <p className="text-sm text-muted-foreground">{tx('direct.sendNow.waits')}</p>;
   return (
     <div className="flex flex-col gap-1.5">
       <Button
@@ -21,9 +25,7 @@ export function SendNow({ id, scheduledAt }: { id: string; scheduledAt: string |
       >
         {send.isPending ? tx('direct.sendNow.sending') : tx('direct.sendNow.button')}
       </Button>
-      <p className="text-sm text-muted-foreground">
-        {scheduledAt ? tx('direct.sendNow.note', { when: dayTime(scheduledAt) }) : tx('direct.sendNow.noteNoTime')}
-      </p>
+      <p className="text-sm text-muted-foreground">{tx('direct.sendNow.note', { when: dayTime(scheduledAt) })}</p>
       <SetupHint error={send.error} />
     </div>
   );

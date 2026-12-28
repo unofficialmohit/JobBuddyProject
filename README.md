@@ -36,6 +36,8 @@ Every download is the app with its own built-in server: it works with the laptop
 - Profile: designations, skills, cities, work mode (remote / hybrid / office), salary range, experience, signature links (phone, LinkedIn, GitHub, portfolio)
 - Upload a resume PDF (2 MB at most) and fill the profile from it, with an AI provider or with built-in patterns when there is none
 - Several resumes: name them, pick a default, and choose which one each campaign attaches
+- A resume per job: pick one of yours or upload one for that job alone; it goes with every email about the job
+- Optimize Resume: after checking a resume against a posting, the AI rewrites it for that job as a new PDF, lists what it changed and flags what your original resume does not say. When your AI cannot do it (or you have none), you get a prompt to paste into another AI, and upload the PDF it makes
 
 ### Finding jobs
 - Company job boards (Greenhouse, Lever, Ashby, Workday, Workable, Pinpoint, Recruitee, SmartRecruiters, Teamtailor): about 80 built-in boards, a catalog of about 1,000 more checked boards from large companies and startups worldwide, and about 900 company career pages
@@ -56,6 +58,8 @@ Every download is the app with its own built-in server: it works with the laptop
 ### Matching
 - An explainable 0–100 score per job (skills, title, experience, location and remote eligibility, salary, freshness) with a reason for every point
 - Sorted into Qualified, Review and Rejected; shortlist, dismiss and undo
+- Hide jobs you already emailed (Settings → Profile): only that job leaves the list, other and new jobs of the company still show
+- Block a company from one of its jobs: its jobs leave your lists until you unblock it (Settings → Blocked companies)
 - Optional AI fit score (1–5 with a reason: apply / consider / skip)
 
 ### Finding who to email
@@ -75,7 +79,8 @@ Every download is the app with its own built-in server: it works with the laptop
 - Reply tracking over IMAP: a reply stops the follow-ups, bounces and "please don't email me" replies add the address to the do-not-email list, auto-replies are ignored
 - Every email ends with an opt-out line
 - Today screen: drafts waiting for review, queued emails, today's sends and replies, new qualified jobs and per-campaign results
-- Outbox: every thread with its steps, status and when the next email goes out
+- Outbox: one row per job with its company, status and when the next email goes out
+- Every email sent and received about a job on one page, each one unfolds; answer a reply from there, in the same thread and with a resume attached if you like
 
 ### Mobile app (Android and iPhone)
 - Website check button on the Jobs screen: a spinner while it runs and a tick when every site was checked; tap it for the progress, the time of the last full check and the status of each site
@@ -83,16 +88,16 @@ Every download is the app with its own built-in server: it works with the laptop
 - Keeps sending in the background (Android) with a foreground service and a live notification ("3 of 8 emails sent today · 4 waiting to send · 1 reply today"); shows only while emails are waiting to send, comes back a moment after it is swiped away, and has a Close button; asks to be excluded from battery optimisation
 - Runs the Python worker on the phone too (job scraping and email finding), on Android and iPhone
 - Live status while jobs refresh (which source is being read) and while looking up who to email (which finder is being checked), streamed from the server
-- Settings → System: status of the built-in server and the Python worker, with live logs you can copy
+- Settings → System: status of the built-in server and the Python worker, with live logs you can clear, copy or share as a PDF
 - Settings → About app: version, build time and commit, and the React Native, Node.js, Python and Scrapy versions inside; checks GitHub for a newer build (also one replaced under the same version), downloads it with a progress bar, verifies it and opens Android's installer (on iPhone it opens the download page)
-- Animated launch screen, light and dark themes, 10 languages (English, Hindi, Punjabi, Chinese, Russian, Japanese, Spanish, French, German, Portuguese)
+- Animated launch screen, light and dark themes, 10 languages (English, Hindi, Punjabi, Chinese, Russian, Japanese, Spanish, French, German, Portuguese), both chosen on the first open and later from the icons on the login screen and in Settings
 - Import every API key from one JSON file in Settings → API keys
 - Tap back twice to exit from the jobs list or the login screen
 
 ### Web app
 - A setup wizard: AI provider (optional), resume, job preferences, email account with a login check, sending rules, extra job sources
 - Every screen of the phone app: jobs, review, outbox, campaigns, templates, contacts, resumes, all settings and the do-not-email list
-- Works on phones, in light and dark themes
+- Works on phones, in light and dark themes; language and theme are asked on the first visit and can be changed from the icons on the login page and in Settings
 
 ### AI is optional everywhere
 Gemini, Claude, OpenAI, Groq, OpenRouter, Mistral or DeepSeek, called with plain `fetch`. Skip it and JobBuddy works with templates and rule-based matching. With AI on, resume text and job descriptions are sent to the provider you chose.
@@ -233,7 +238,7 @@ All routes are under `/api/v1`. Everything except `/auth/*` needs `Authorization
 | POST | `/account/password` | Change the password (current one required) |
 | GET / PUT | `/profile` | Read or save the job-search profile |
 | GET | `/settings` | All settings, with secrets masked |
-| PUT | `/settings/ai`, `/settings/smtp`, `/settings/sending`, `/settings/providers` | Save one settings group |
+| PUT | `/settings/ai`, `/settings/smtp`, `/settings/sending`, `/settings/providers`, `/settings/jobs` | Save one settings group |
 | GET / PUT | `/jobs/sources` | Job sources with on/off state, readiness and last result / turn sources on or off |
 | GET / PUT | `/contacts/finders` | Email finders with on/off state and readiness / turn finders on or off |
 | POST | `/settings/smtp/test` | Check the saved SMTP login |
@@ -253,6 +258,15 @@ All routes are under `/api/v1`. Everything except `/auth/*` needs `Authorization
 | GET | `/jobs/site-scan/stream` | Live progress (server-sent events) |
 | PATCH | `/jobs/:id/match` | `{ "action": "shortlist" \| "dismiss" \| "undo" }` |
 | POST | `/jobs/:id/ai-score` | AI fit score for one job (needs an AI provider) |
+| GET / PUT | `/jobs/:id/resume` | Which resume goes with the job's emails, and the one made for it / pick one `{ resumeId }` (`null`: the usual one) |
+| POST / DELETE | `/jobs/:id/resume` | Upload a resume for this job alone / remove it |
+| GET | `/jobs/:id/resume-matches` | Saved checks of your resumes against this job |
+| POST | `/jobs/:id/resume-match` | Check one resume against the job with AI `{ resumeId }` |
+| POST | `/jobs/:id/resume/optimize` | The AI writes the resume anew for this job; when it cannot, the answer is a prompt for another AI |
+| POST | `/jobs/:id/resume/prompt` | Only that prompt (works without an AI provider) |
+| GET | `/jobs/:id/conversation` | Every email sent and received about the job, by the person it went to |
+| GET | `/companies/blocked` | Companies whose jobs are left out of the lists |
+| PUT / DELETE | `/companies/:id/block` | Block a company, `{ "cancelEmails": true }` also cancels emails waiting to go to it / unblock it |
 | POST | `/jobs/import` | Add a job from a link or pasted text |
 | GET / POST | `/jobs/boards` | List the company boards that are scanned / add a careers page |
 | POST | `/jobs/:id/contacts/discover` | Find HR contacts for the job's company; `{ "force": true }` repeats lookups done in the last 30 days |
@@ -267,12 +281,16 @@ All routes are under `/api/v1`. Everything except `/auth/*` needs `Authorization
 | POST | `/campaigns/:id/drafts` | `{ "items": [{ "jobId", "contactId?" }] }` drafts one thread per job; returns what was created and what was skipped and why |
 | GET | `/emails` | Emails by `status` (comma-separated) and `campaignId`, with cursor pagination |
 | GET / PATCH | `/emails/:id` | One email with its events / edit a draft's subject and body |
+| GET | `/emails/:id/conversation` | The conversation this email belongs to |
+| POST | `/emails/:id/reply` | Answer a received mail in its thread `{ body, messageId?, resumeId? }`; goes out at once |
 | POST | `/emails/:id/rewrite` | Draft the opener again |
 | POST | `/emails/approve` | `{ "ids": [...] }` or `{ "campaignId" }` queues drafts to send (needs SMTP settings) |
 | POST | `/emails/:id/cancel` | Cancel an email that has not been sent, and its follow-ups |
 | GET / POST | `/suppressions` | Addresses that are never emailed / add one |
 | DELETE | `/suppressions/:email` | Remove an address from the list |
 | GET | `/system/status`, `/system/logs` | Server and worker status / logs since start (secrets removed; off with `SYSTEM_LOGS=off`) |
+| DELETE | `/system/logs?runtime=node` | Clear the logs of the `node` server or the `python` worker |
+| GET | `/system/logs/pdf?runtime=node` | The same logs as a PDF |
 | GET | `/dashboard/summary` | Today's sends and replies, threads waiting for review (`drafts`), approved emails waiting to send (`queued`, follow-ups included), and per-campaign counts |
 
 Request bodies are validated with the zod schemas in `packages/shared`. Errors share one shape: `{ "error": { "code", "message", "details?" } }`.

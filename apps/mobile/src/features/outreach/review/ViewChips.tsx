@@ -3,17 +3,17 @@ import { Text } from '@mobile/components/ui';
 import { tx } from '@mobile/i18n';
 import { radius, spacing, TOUCH, useTheme } from '@mobile/theme';
 
-export type Chip = { key: string; label: string; count: number };
+type Chip<K extends string> = { key: K; label: string; count: number };
 
 /** Single-choice filter chips that scroll sideways, each with its count. */
-export function ViewChips({
+export function ViewChips<K extends string>({
   chips,
   value,
   onChange,
 }: {
-  chips: Chip[];
-  value: string;
-  onChange: (key: string) => void;
+  chips: Chip<K>[];
+  value: K;
+  onChange: (key: K) => void;
 }) {
   const { colors } = useTheme();
   return (

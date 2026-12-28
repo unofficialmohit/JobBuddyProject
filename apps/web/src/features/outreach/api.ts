@@ -8,6 +8,7 @@ import type {
   CampaignView,
   ComposeRequest,
   ComposedEmail,
+  Conversation,
   DirectSendInput,
   DashboardSummary,
   DraftRequest,
@@ -19,6 +20,8 @@ import type {
   EmailUpdate,
   EmailView,
   JobCampaign,
+  MailMessage,
+  ReplyInput,
   ResumeMatch,
   SuppressionView,
   TemplateInput,
@@ -84,16 +87,20 @@ const OUTREACH_KEYS = [
   qk.campaigns,
   qk.emails(),
   qk.summary,
-  ['email'],
   ['job-campaigns'],
-  ['job-emails'],
   ['job-emailed'],
+  qk.conversation(),
 ] as const;
-function useOutreachMutation<I, O>(fn: (input: I) => Promise<O>) {
+function useOutreachMutation<I, O>(fn: (input: I) => Promise<O>, { sends = false } = {}) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => Promise.all(OUTREACH_KEYS.map(queryKey => client.invalidateQueries({ queryKey }))),
+    onSuccess: () => {
+      // the list may leave out emailed jobs. Not waited for: the job on screen can be one of them, and what is open
+      // on it has to finish first
+      if (sends) void client.invalidateQueries({ queryKey: qk.jobs() });
+      return Promise.all(OUTREACH_KEYS.map(queryKey => client.invalidateQueries({ queryKey })));
+    },
   });
 }
 
@@ -110,12 +117,27 @@ export const useJobCampaigns = (jobId: string) =>
     queryFn: async () => (await api<{ campaigns: JobCampaign[] }>(`/jobs/${jobId}/campaigns`)).campaigns,
   });
 
-/** Every email about a job, campaign and direct, newest first. */
-export const useJobEmails = (jobId: string) =>
+/** A job, or an email: that opens the conversation of its job. */
+export type ConversationSource = { jobId: string } | { emailId: string };
+
+/** Every email sent and received about one job. `live` looks for new answers every minute. */
+export const useConversation = (source: ConversationSource | null, { live = false } = {}) =>
   useQuery({
-    queryKey: qk.jobEmails(jobId),
-    queryFn: async () => (await api<{ emails: EmailView[] }>(`/jobs/${jobId}/emails`)).emails,
+    queryKey: qk.conversation(source ?? {}),
+    enabled: !!source,
+    refetchInterval: live ? 60_000 : false,
+    queryFn: async () => {
+      const path = 'jobId' in source! ? `/jobs/${source.jobId}` : `/emails/${source!.emailId}`;
+      return (await api<{ conversation: Conversation }>(`${path}/conversation`)).conversation;
+    },
   });
+
+/** Answers in the thread of an email, now. */
+export const useReply = (emailId: string) =>
+  useOutreachMutation(
+    async (input: ReplyInput) =>
+      (await api<{ message: MailMessage }>(`/emails/${emailId}/reply`, { method: 'POST', body: input })).message,
+  );
 
 /** Prefill a direct email for a job. Nothing is saved. */
 export const useComposeEmail = (jobId: string) =>
@@ -129,12 +151,14 @@ export const useSendDirect = (jobId: string) =>
   useOutreachMutation(
     async (input: DirectSendInput) =>
       (await api<{ email: EmailDetail }>(`/jobs/${jobId}/send`, { method: 'POST', body: input })).email,
+    { sends: true },
   );
 
 /** Send an approved, waiting email now instead of at its scheduled time. */
 export const useSendNow = () =>
   useOutreachMutation(
     async (id: string) => (await api<{ email: EmailDetail }>(`/emails/${id}/send-now`, { method: 'POST' })).email,
+    { sends: true },
   );
 
 /** Addresses at this job's company that were emailed before, for "already emailed" labels. */
@@ -175,13 +199,6 @@ export const useEmails = (filters: EmailFilters, enabled = true) =>
     queryFn: ({ pageParam }) =>
       api<EmailListResponse>('/emails', { query: { ...filters, cursor: pageParam, limit: 100 } }),
     getNextPageParam: last => last.nextCursor ?? undefined,
-  });
-
-export const useEmail = (id: string | null) =>
-  useQuery({
-    queryKey: qk.email(id ?? ''),
-    enabled: !!id,
-    queryFn: async () => (await api<{ email: EmailDetail }>(`/emails/${id}`)).email,
   });
 
 export const useEditEmail = () =>

@@ -99,6 +99,17 @@ function fixMojibake(s: string): string {
 }
 
 /**
+ * Runs `clean` on the text up to the last `end`. Nothing after it closes any more, and looking for the end from every
+ * "<" there would block the server for minutes on a broken page or mail.
+ */
+function upToLast(s: string, end: string, clean: (part: string) => string): string {
+  const last = s.lastIndexOf(end);
+  if (last < 0) return s;
+  const cut = last + end.length;
+  return clean(s.slice(0, cut)) + s.slice(cut);
+}
+
+/**
  * HTML → readable plain text: drops script/style, turns block tags and <br> into line breaks,
  * keeps list items as "• item". Also handles HTML that arrives entity-escaped (&lt;p&gt;…).
  */
@@ -106,13 +117,15 @@ export function htmlToText(html: string | null | undefined): string {
   if (!html) return '';
   let s = fixMojibake(html);
   if (!/<[a-z!/]/i.test(s) && /&lt;\/?[a-z]/i.test(s)) s = decodeEntities(s);
-  s = s
-    .replace(/<(script|style|noscript|svg|head)\b[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<li\b[^>]*>/gi, '\n• ')
-    .replace(/<\/?(p|div|section|article|ul|ol|h[1-6]|tr|table|blockquote|header|footer)\b[^>]*>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ');
+  s = s.replace(/<(script|style|noscript|svg|head)\b[\s\S]*?<\/\1>/gi, ' ');
+  s = upToLast(s, '-->', part => part.replace(/<!--[\s\S]*?-->/g, ' '));
+  s = upToLast(s, '>', part =>
+    part
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<li\b[^>]*>/gi, '\n• ')
+      .replace(/<\/?(p|div|section|article|ul|ol|h[1-6]|tr|table|blockquote|header|footer)\b[^>]*>/gi, '\n')
+      .replace(/<[^>]+>/g, ' '),
+  );
   return decodeEntities(s)
     .replace(/[ \t\f\v\u00a0]+/g, ' ')
     .replace(/ *\n */g, '\n')

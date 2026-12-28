@@ -6,6 +6,7 @@ import {
   aiModelsQuerySchema,
   aiTestSchema,
   changePasswordSchema,
+  jobListSettingsSchema,
   profileSchema,
   type Profile,
   providerKeysSchema,
@@ -111,6 +112,11 @@ export function accountRoutes(
 
   r.put('/settings/sending', async (req, res) => {
     await core.settings.saveSending(userIdOf(req), bodyOf(req, sendingRulesSchema));
+    res.json({ settings: await core.settings.get(userIdOf(req)) });
+  });
+
+  r.put('/settings/jobs', async (req, res) => {
+    await core.settings.saveJobList(userIdOf(req), bodyOf(req, jobListSettingsSchema));
     res.json({ settings: await core.settings.get(userIdOf(req)) });
   });
 

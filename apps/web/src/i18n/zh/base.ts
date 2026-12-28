@@ -16,6 +16,15 @@ export const base = {
     logIn: '登录',
     createAccount: '创建账号',
   },
+  /** the two pages shown on the first visit */
+  intro: {
+    languageTitle: '选择语言',
+    themeTitle: '选择主题',
+    later: '之后可以在设置中更改。',
+    next: '继续',
+    start: '开始使用',
+    back: '返回',
+  },
   common: {
     optional: '可选',
     close: '关闭',

@@ -7,6 +7,7 @@ export const base = {
     source: { one: 'source', many: 'sources' },
     draft: { one: 'brouillon', many: 'brouillons' },
     opener: { one: 'accroche', many: 'accroches' },
+    email: { one: 'e-mail', many: 'e-mails' },
   },
   common: {
     optional: 'Facultatif',
@@ -86,6 +87,14 @@ export const base = {
     server: 'Serveur : {{url}}',
   },
 
+  /** the two pages shown when the app is opened for the first time */
+  intro: {
+    languageTitle: 'Choisissez votre langue',
+    themeTitle: 'Choisissez un thème',
+    later: 'Vous pourrez changer cela plus tard dans les réglages.',
+    next: 'Continuer',
+    start: 'Commencer',
+  },
   setup: {
     title: 'Configurer JobBuddy',
     stepOf: 'Étape {{n}} sur {{total}}',
@@ -151,9 +160,9 @@ export const base = {
     current: 'CV actuel',
     pick: 'Choisir un PDF',
     replace: 'Remplacer le PDF',
-    pickHint: 'Un PDF de 5 Mo maximum.',
+    pickHint: 'Un PDF de 2 Mo maximum.',
     choose: 'Choisissez le PDF de votre CV',
-    tooBig: 'Ce fichier dépasse 5 Mo. Exportez un PDF plus léger.',
+    tooBig: 'Ce fichier dépasse 2 Mo. Exportez un PDF plus léger.',
     readFailed: 'Impossible de lire ce fichier. Essayez un autre PDF.',
     link: 'Lien public',
     linkHint:

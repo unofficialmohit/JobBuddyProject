@@ -4,7 +4,7 @@ export const resumesArea = {
     title: 'Deine Lebensläufe',
     intro:
       'Füge für jede Art von Stelle einen Lebenslauf hinzu. Eine Kampagne sendet den, den du wählst; ohne Auswahl wird der Standard verwendet.',
-    empty: 'Noch keine Lebensläufe. Füge unten den ersten hinzu.',
+    empty: 'Noch keine Lebensläufe.',
     addTitle: 'Lebenslauf hinzufügen',
     nameLabel: 'Name',
     nameHint: 'Nur für dich, z. B. „Frontend-Lebenslauf“.',

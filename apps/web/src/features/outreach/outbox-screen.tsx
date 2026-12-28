@@ -4,7 +4,19 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { nextSendingTime, type EmailStatus, type SendingRules } from '@jobbuddy/shared';
+import {
+  OUTBOX_VIEWS,
+  groupThreads,
+  nextDue,
+  nextSendingTime,
+  outboxRows,
+  repliedAt,
+  threadStatus,
+  type OutboxRow,
+  type OutboxView,
+  type SendingRules,
+  type Thread,
+} from '@jobbuddy/shared';
 import { EmptyState, ErrorNote } from '@web/components/common/empty-state';
 import { StatusText } from '@web/components/common/status';
 import { ThreadLine } from '@web/components/common/thread-line';
@@ -12,25 +24,21 @@ import { Workspace } from '@web/components/common/workspace';
 import { Button } from '@web/components/ui/button';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { useSettings } from '@web/features/account/api';
-import { useEmails } from '@web/features/outreach/api';
-import { ThreadSheet } from '@web/features/outreach/thread-sheet';
-import { groupThreads, nextDue, threadStatus, type Thread } from '@web/features/outreach/threads';
+import { useEmails, type ConversationSource } from '@web/features/outreach/api';
+import { ConversationSheet } from '@web/features/outreach/conversation-sheet';
 import { dayTime, num, plural } from '@web/lib/format';
 import { tx } from '@web/i18n';
 
-const SENT_STATUSES: EmailStatus[] = ['queued', 'sending', 'sent', 'replied', 'bounced', 'failed', 'cancelled'];
+const VIEWS = Object.keys(OUTBOX_VIEWS) as OutboxView[];
+const viewLabel = (view: OutboxView) => tx(`outreach.outbox.views.${view}`);
 
-const VIEWS: { key: string; labelKey: string; match: (s: EmailStatus) => boolean }[] = [
-  { key: 'all', labelKey: 'outreach.outbox.views.all', match: () => true },
-  { key: 'waiting', labelKey: 'outreach.outbox.views.waiting', match: s => s === 'queued' || s === 'sending' },
-  { key: 'sent', labelKey: 'outreach.outbox.views.sent', match: s => s === 'sent' },
-  { key: 'replied', labelKey: 'outreach.outbox.views.replied', match: s => s === 'replied' },
-  { key: 'problems', labelKey: 'outreach.outbox.views.problems', match: s => s === 'bounced' || s === 'failed' },
-  { key: 'cancelled', labelKey: 'outreach.outbox.views.cancelled', match: s => s === 'cancelled' },
-];
-
-/** When the next email goes out: its due time moved into the sending window (the cap and gaps can add more). */
+/**
+ * When the last answer came, or when the next email goes out: its due time moved into the sending window (the cap
+ * and gaps can add more).
+ */
 function when(t: Thread, rules: SendingRules | undefined, now: number): string {
+  const replied = repliedAt(t);
+  if (replied) return tx('conversation.repliedAt', { when: dayTime(replied) });
   const due = nextDue(t);
   if (due?.scheduledAt) {
     const from = new Date(Math.max(new Date(due.scheduledAt).getTime(), now));
@@ -45,23 +53,44 @@ function when(t: Thread, rules: SendingRules | undefined, now: number): string {
   return lastSent ? tx('outreach.outbox.sentAt', { when: dayTime(lastSent.sentAt) }) : '';
 }
 
+const personOf = (t: Thread) => t.first.contact?.name ?? t.first.to;
+
+/** Who the row speaks for, and how many others got an email about the same job. */
+function People({ row }: { row: OutboxRow }) {
+  const others = row.threads.length - 1;
+  return (
+    <>
+      {personOf(row.lead)}
+      {others ? (
+        <span className="text-muted-foreground" title={row.threads.map(personOf).join(', ')}>
+          {' '}
+          +{num(others)}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 export function OutboxScreen() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const viewKey = params.get('view') ?? 'all';
-  const view = VIEWS.find(v => v.key === viewKey) ?? VIEWS[0]!;
-  const emails = useEmails({ status: SENT_STATUSES });
+  const view = VIEWS.find(v => v === params.get('view')) ?? 'all';
+  const emails = useEmails({ status: OUTBOX_VIEWS.all });
   const rules = useSettings().data?.sending;
   const [now] = useState(() => Date.now());
-  const all = useMemo(() => groupThreads(emails.data?.pages.flatMap(p => p.emails) ?? []), [emails.data]);
-  const counts = useMemo(() => {
-    const c: Record<string, number> = {};
-    for (const v of VIEWS) c[v.key] = all.filter(t => v.match(threadStatus(t))).length;
-    return c;
-  }, [all]);
-  const shown = all.filter(t => view.match(threadStatus(t)));
-  const open = all.find(t => t.id === params.get('thread')) ?? null;
+  const rows = useMemo(() => {
+    const threads = groupThreads(emails.data?.pages.flatMap(p => p.emails) ?? []);
+    return Object.fromEntries(VIEWS.map(v => [v, outboxRows(threads, v)])) as Record<OutboxView, OutboxRow[]>;
+  }, [emails.data]);
+  const all = rows.all;
+  const shown = rows[view];
+  const jobId = params.get('job');
+  const emailId = params.get('thread'); // links from other pages, and emails whose job no longer exists
+  const source = useMemo<ConversationSource | null>(
+    () => (jobId ? { jobId } : emailId ? { emailId } : null),
+    [jobId, emailId],
+  );
 
   const go = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -71,6 +100,7 @@ export function OutboxScreen() {
     }
     router.replace(`${pathname}?${next.toString()}` as Route, { scroll: false });
   };
+  const open = (row: OutboxRow) => go(row.job ? { job: row.job.id, thread: null } : { thread: row.id, job: null });
 
   return (
     <Workspace
@@ -80,8 +110,8 @@ export function OutboxScreen() {
         emails.data ? (
           <>
             <span>
-              {plural(shown.length, 'thread')}
-              {view.key !== 'all' ? ` ${tx('outreach.outbox.ofAll', { n: num(all.length) })}` : ''}
+              {plural(shown.length, 'job')}
+              {view !== 'all' ? ` ${tx('outreach.outbox.ofAll', { n: num(all.length) })}` : ''}
             </span>
             {emails.hasNextPage ? <span>{tx('outreach.outbox.older')}</span> : null}
           </>
@@ -91,13 +121,13 @@ export function OutboxScreen() {
       <div role="group" aria-label={tx('outreach.outbox.show')} className="mb-4 flex flex-wrap gap-1.5">
         {VIEWS.map(v => (
           <button
-            key={v.key}
+            key={v}
             type="button"
-            aria-pressed={v.key === view.key}
-            onClick={() => go({ view: v.key === 'all' ? null : v.key, thread: null })}
+            aria-pressed={v === view}
+            onClick={() => go({ view: v === 'all' ? null : v })}
             className="tabular rounded-md border px-3 py-1 text-sm text-muted-foreground aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
           >
-            {tx(v.labelKey)} <span className="opacity-80">{counts[v.key] ?? 0}</span>
+            {viewLabel(v)} <span className="opacity-80">{num(rows[v].length)}</span>
           </button>
         ))}
       </div>
@@ -118,30 +148,30 @@ export function OutboxScreen() {
           {tx('outreach.outbox.noneHelp')}
         </EmptyState>
       ) : !shown.length ? (
-        <EmptyState title={tx('outreach.outbox.noneInView', { view: tx(view.labelKey).toLowerCase() })} />
+        <EmptyState title={tx('outreach.outbox.noneInView', { view: viewLabel(view).toLowerCase() })} />
       ) : (
         <>
-          {/* phones: one stacked row per thread, so status and timing stay in view */}
+          {/* phones: one stacked row per job, so status and timing stay in view */}
           <ul className="divide-y rounded-lg border bg-card md:hidden">
-            {shown.map(t => (
-              <li key={t.id} className="relative flex flex-col gap-1.5 px-4 py-3 text-sm hover:bg-muted/50">
+            {shown.map(row => (
+              <li key={row.id} className="relative flex flex-col gap-1.5 px-4 py-3 text-sm hover:bg-muted/50">
                 <span className="flex items-baseline justify-between gap-3">
                   <button
                     type="button"
                     className="min-w-0 truncate text-left font-medium after:absolute after:inset-0"
-                    onClick={() => go({ thread: t.id })}
+                    onClick={() => open(row)}
                   >
-                    {t.first.company}
+                    {row.job?.title ?? row.company}
                   </button>
-                  <StatusText status={threadStatus(t)} />
+                  <StatusText status={threadStatus(row.lead)} />
                 </span>
                 <span className="truncate text-muted-foreground">
-                  {t.first.contact?.name ?? t.first.to}
-                  {t.first.job ? ` · ${t.first.job.title}` : ''}
+                  {row.job ? `${row.company} · ` : ''}
+                  <People row={row} />
                 </span>
                 <span className="flex items-center justify-between gap-3">
-                  <ThreadLine steps={t.steps} />
-                  <span className="tabular text-muted-foreground">{when(t, rules, now)}</span>
+                  <ThreadLine steps={row.lead.steps} />
+                  <span className="tabular text-muted-foreground">{when(row.lead, rules, now)}</span>
                 </span>
               </li>
             ))}
@@ -152,7 +182,7 @@ export function OutboxScreen() {
               <thead className="text-left text-muted-foreground">
                 <tr className="border-b">
                   <th scope="col" className="sticky left-0 bg-card px-4 py-2.5 font-medium">
-                    {tx('outreach.outbox.colCompany')}
+                    {tx('outreach.outbox.colJob')}
                   </th>
                   <th scope="col" className="px-4 py-2.5 font-medium">
                     {tx('outreach.outbox.colTo')}
@@ -169,26 +199,32 @@ export function OutboxScreen() {
                 </tr>
               </thead>
               <tbody>
-                {shown.map(t => (
-                  <tr key={t.id} className="border-b last:border-0 hover:bg-muted/50">
+                {shown.map(row => (
+                  <tr key={row.id} className="border-b last:border-0 hover:bg-muted/50">
                     <th scope="row" className="sticky left-0 bg-card px-4 py-3 text-left font-medium">
-                      <button type="button" className="text-left hover:underline" onClick={() => go({ thread: t.id })}>
-                        {t.first.company}
-                        {t.first.job ? (
-                          <span className="block max-w-[18rem] truncate font-normal text-muted-foreground">
-                            {t.first.job.title}
-                          </span>
+                      <button
+                        type="button"
+                        className="block max-w-[22rem] text-left hover:underline"
+                        onClick={() => open(row)}
+                      >
+                        <span className="block truncate">{row.job?.title ?? row.company}</span>
+                        {row.job ? (
+                          <span className="block truncate font-normal text-muted-foreground">{row.company}</span>
                         ) : null}
                       </button>
                     </th>
-                    <td className="max-w-[16rem] truncate px-4 py-3">{t.first.contact?.name ?? t.first.to}</td>
-                    <td className="px-4 py-3">
-                      <ThreadLine steps={t.steps} />
+                    <td className="max-w-[16rem] truncate px-4 py-3">
+                      <People row={row} />
                     </td>
                     <td className="px-4 py-3">
-                      <StatusText status={threadStatus(t)} />
+                      <ThreadLine steps={row.lead.steps} />
                     </td>
-                    <td className="tabular px-4 py-3 whitespace-nowrap text-muted-foreground">{when(t, rules, now)}</td>
+                    <td className="px-4 py-3">
+                      <StatusText status={threadStatus(row.lead)} />
+                    </td>
+                    <td className="tabular px-4 py-3 whitespace-nowrap text-muted-foreground">
+                      {when(row.lead, rules, now)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -207,7 +243,7 @@ export function OutboxScreen() {
         </Button>
       ) : null}
 
-      <ThreadSheet thread={open} onOpenChange={o => !o && go({ thread: null })} />
+      <ConversationSheet source={source} onClose={() => go({ job: null, thread: null })} />
     </Workspace>
   );
 }

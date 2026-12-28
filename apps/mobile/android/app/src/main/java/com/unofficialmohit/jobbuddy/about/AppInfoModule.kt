@@ -1,5 +1,6 @@
 package com.unofficialmohit.jobbuddy.about
 
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -15,7 +16,7 @@ import java.io.File
 import java.security.MessageDigest
 import kotlin.concurrent.thread
 
-/** Settings → About app: what this build is, and handing a downloaded update to Android's installer. */
+/** What this build is, and handing the app's own files on: an update to Android's installer, a PDF to another app. */
 class AppInfoModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
   override fun getName() = "JobBuddyAppInfo"
 
@@ -71,6 +72,25 @@ class AppInfoModule(private val context: ReactApplicationContext) : ReactContext
       promise.resolve(true)
     } catch (e: Exception) {
       promise.reject("install_failed", e.message, e)
+    }
+  }
+
+  /** Opens Android's share sheet for a file in one of the folders of update_paths.xml. */
+  @ReactMethod
+  fun shareFile(path: String, mimeType: String, promise: Promise) {
+    try {
+      val file = File(path)
+      val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", file)
+      val send = Intent(Intent.ACTION_SEND)
+        .setType(mimeType)
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      // the clip carries the read permission through the share sheet to the chosen app
+      send.clipData = ClipData.newRawUri(file.name, uri)
+      context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      promise.resolve(true)
+    } catch (e: Exception) {
+      promise.reject("share_failed", e.message, e)
     }
   }
 }

@@ -14,7 +14,10 @@ export const qk = {
   emailFinders: ['email-finders'] as const,
   jobCampaign: (jobId: string) => ['job', jobId, 'campaign'] as const,
   jobCampaigns: (jobId: string) => ['job', jobId, 'campaigns'] as const,
-  jobEmails: (jobId: string) => ['job', jobId, 'emails'] as const,
+  /** every email of a job, sent and received; without a source, all of them */
+  conversation: (source?: object) => (source ? (['conversation', source] as const) : (['conversation'] as const)),
+  jobResume: (jobId: string) => ['job', jobId, 'resume'] as const,
+  blockedCompanies: ['blocked-companies'] as const,
   jobEmailed: (jobId: string) => ['job', jobId, 'emailed'] as const,
   resumeMatches: (jobId: string) => ['job', jobId, 'resume-matches'] as const,
   jobContacts: (jobId: string) => ['job', jobId, 'contacts'] as const,

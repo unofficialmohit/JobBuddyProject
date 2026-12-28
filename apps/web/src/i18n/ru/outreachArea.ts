@@ -164,7 +164,7 @@ export const outreachArea = {
       noneHelp: 'Одобренные письма появляются здесь, а их напоминания идут в той же строке.',
       noneInView: 'Нет переписок в разделе «{{view}}»',
       caption: 'Переписки',
-      colCompany: 'Компания',
+      colJob: 'Вакансия',
       colTo: 'Кому',
       colThread: 'Переписка',
       colStatus: 'Статус',

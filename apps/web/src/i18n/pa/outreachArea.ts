@@ -158,7 +158,7 @@ export const outreachArea = {
       noneHelp: 'ਮਨਜ਼ੂਰ ਈਮੇਲਾਂ ਇੱਥੇ ਦਿਸਦੀਆਂ ਹਨ, ਹਰ ਫਾਲੋ-ਅੱਪ ਉਸੇ ਸਤਰ ਵਿੱਚ।',
       noneInView: '“{{view}}” ਵਿੱਚ ਕੋਈ ਥ੍ਰੈੱਡ ਨਹੀਂ',
       caption: 'ਈਮੇਲ ਥ੍ਰੈੱਡ',
-      colCompany: 'ਕੰਪਨੀ',
+      colJob: 'ਨੌਕਰੀ',
       colTo: 'ਪ੍ਰਾਪਤਕਰਤਾ',
       colThread: 'ਥ੍ਰੈੱਡ',
       colStatus: 'ਸਥਿਤੀ',

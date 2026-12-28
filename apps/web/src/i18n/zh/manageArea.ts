@@ -10,7 +10,6 @@ export const manageArea = {
     },
     title: '设置',
     sections: {
-      appearance: '外观',
       profile: '个人资料',
       resume: '简历',
       email: '邮箱账号',

@@ -64,6 +64,12 @@ class LogBuffer:
             lines = list(self._lines) if reset else [l for l in self._lines if l["seq"] > after]
             return {"lines": lines, "nextAfter": self._seq, "reset": reset}
 
+    def clear(self):
+        """Forgets every line. The numbering goes on, so cursors stay valid."""
+        with self._lock:
+            self._lines.clear()
+            return {"nextAfter": self._seq}
+
 
 BUFFER = LogBuffer()
 LOGGER = logging.getLogger("jobbuddy_scraper")

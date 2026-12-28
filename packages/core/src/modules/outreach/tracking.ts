@@ -1,3 +1,6 @@
+import { splitReply } from '@jobbuddy/shared';
+import { htmlToText } from '@core/modules/jobs/text';
+
 /*
  * Reading the inbox: which incoming mail is a reply to one of our emails, a bounce notice, an opt-out or an
  * auto-reply. Pure functions over headers and text, so they are tested without a mail server.
@@ -19,6 +22,10 @@ export type InboxHeader = {
 export type SentRef = { id: string; threadId: string; toEmail: string; messageId: string };
 
 export type SentIndex = { byMessageId: Map<string, SentRef>; byAddress: Map<string, SentRef> };
+
+/** The mail itself is one we sent: a copy of it lands in the inbox when it went to the user's own address. */
+export const isOurs = (messageId: string | null, index: SentIndex) =>
+  !!messageId && index.byMessageId.has(normalizeId(messageId));
 
 /** Builds lookups; for an address emailed more than once, the latest email wins (refs come oldest first). */
 export function indexSent(refs: SentRef[]): SentIndex {
@@ -77,15 +84,23 @@ export function isRelevant(h: InboxHeader, index: SentIndex): boolean {
   return !!h.from && index.byAddress.has(h.from);
 }
 
-/** The sent email this message replies to: by its thread headers first, then by the sender's address. */
-export function matchReply(h: InboxHeader, index: SentIndex): SentRef | null {
-  if (isBounce(h) || isAutoReply(h)) return null;
+const byThread = (h: InboxHeader, index: SentIndex): SentRef | null => {
   for (const id of h.references) {
     const hit = index.byMessageId.get(id);
     if (hit) return hit;
   }
-  return h.from ? (index.byAddress.get(h.from) ?? null) : null;
+  return null;
+};
+
+/** The sent email this message replies to: by its thread headers first, then by the sender's address. */
+export function matchReply(h: InboxHeader, index: SentIndex): SentRef | null {
+  if (isBounce(h) || isAutoReply(h)) return null;
+  return byThread(h, index) ?? (h.from ? (index.byAddress.get(h.from) ?? null) : null);
 }
+
+/** The sent email an automatic answer is about. By its thread headers only: a newsletter comes from an address too. */
+export const matchAutoReply = (h: InboxHeader, index: SentIndex): SentRef | null =>
+  !isBounce(h) && isAutoReply(h) ? byThread(h, index) : null;
 
 /**
  * The sent email a bounce notice is about. Only permanent failures count: a "delayed" notice (status 4.x.x)
@@ -108,16 +123,30 @@ export function matchBounce(h: InboxHeader, rawSource: string, index: SentIndex)
   return recipient ? (index.byAddress.get(recipient) ?? null) : null;
 }
 
-/** The reply's own words: the text above the quoted email. */
-function replyText(text: string): string {
-  const lines: string[] = [];
-  for (const line of text.replace(/\r\n/g, '\n').split('\n')) {
-    if (/^\s*>/.test(line)) break;
-    if (/^\s*On .+wrote:\s*$/i.test(line) || /^-{2,}\s*Original Message/i.test(line)) break;
-    if (/^\s*From:\s.+/i.test(line) && lines.some(l => l.trim())) break;
-    lines.push(line);
-  }
-  return lines.join('\n').trim();
+/** Tags inside a line: without them the words around stay as they were written. */
+const INLINE = /<\/?(a|abbr|b|code|em|font|i|mark|small|span|strike|strong|sub|sup|u|wbr)\b[^<>]*>/gi;
+const bareUrl = (url: string) => url.replace(/^https?:\/\/|\/$/gi, '');
+
+/**
+ * An HTML mail as text. A link keeps its address after its words ("Book a time (https://…)"): in plain text the
+ * reader could not open it otherwise. Pictures with a link, such as a logo in a signature, have no words and go.
+ */
+export function mailText(html: string): string {
+  // the length is limited so that broken markup cannot make this slow
+  const withUrls = html.replace(
+    /<a\s[^<>]*?href\s*=\s*["']?(https?:[^"'\s<>]+)[^<>]*>([\s\S]{0,2000}?)<\/a>/gi,
+    (_link, url: string, inner: string) => {
+      const words = htmlToText(inner.replace(INLINE, ''));
+      return !words || bareUrl(words) === bareUrl(htmlToText(url)) ? inner : `${inner} (${url})`;
+    },
+  );
+  return htmlToText(withUrls.replace(INLINE, ''));
+}
+
+/** Why a mail server refused a message, from its raw notice: "550 5.1.1 user unknown". */
+export function bounceReason(rawSource: string): string | null {
+  const m = /^diagnostic-code:\s*(?:[\w-]+;\s*)?(.+(?:\r?\n[ \t]+.+)*)/im.exec(rawSource);
+  return m ? m[1]!.replace(/\s+/g, ' ').trim().slice(0, 500) : null;
 }
 
 /**
@@ -126,8 +155,8 @@ function replyText(text: string): string {
  */
 export function isOptOut(text: string): boolean {
   const first = (
-    replyText(text)
-      .split('\n')
+    splitReply(text)
+      .text.split('\n')
       .find(l => l.trim()) ?? ''
   ).trim();
   if (/^(no|nope|stop|unsubscribe|remove)(,?\s*(thanks|thank you))?[\s.!]*$/i.test(first)) return true;

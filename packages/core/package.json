@@ -12,14 +12,17 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@expo-google-fonts/noto-sans": "^0.4.2",
     "@jobbuddy/db": "workspace:*",
     "@jobbuddy/shared": "workspace:*",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
+    "fontkit": "^3.1.1",
     "imapflow": "^2.15.2",
     "jsonwebtoken": "^9.0.3",
     "nodemailer": "^11.4.1",
     "pdfjs-dist": "^6.5.438",
+    "pdfkit": "^0.21.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -27,6 +30,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^24.10.0",
     "@types/nodemailer": "^8.0.2",
+    "@types/pdfkit": "^0.17.7",
     "typescript": "^6.0.3",
     "vite": "^8.4.4",
     "vite-tsconfig-paths": "^6.1.1",

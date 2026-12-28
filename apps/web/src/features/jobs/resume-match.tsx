@@ -9,8 +9,9 @@ import { NativeSelect } from '@web/components/common/native-select';
 import { Block } from '@web/components/common/workspace';
 import { Button } from '@web/components/ui/button';
 import { useSettings } from '@web/features/account/api';
+import { OptimizeResume } from '@web/features/jobs/optimize-resume';
 import { useResumeMatch, useResumeMatches } from '@web/features/outreach/api';
-import { useResumes } from '@web/features/resumes/api';
+import { useJobResumeList, useOptimizeResume, useResumePrompt } from '@web/features/resumes/api';
 import { tx } from '@web/i18n';
 
 const IMPORTANCE_ORDER = { high: 0, medium: 1, low: 2 } as const;
@@ -83,32 +84,41 @@ function MatchResult({ match }: { match: ResumeMatch }) {
   );
 }
 
-/** Pick a resume, have the AI read it against this posting, and see what it is missing. */
+/** Pick a resume, have the AI read it against this posting, see what it is missing, and have it written anew. */
 export function ResumeMatchBlock({ jobId }: { jobId: string }) {
   const { data: settings } = useSettings();
-  const { data: resumes } = useResumes();
+  const { options, preferredId } = useJobResumeList(jobId);
   const { data: savedMatches } = useResumeMatches(jobId);
   const [picked, setPicked] = useState('');
   const aiOn = !!settings?.ai.enabled;
-  const list = resumes ?? [];
-  // open on the resume checked last, else the default one
-  const lastChecked = savedMatches?.find(m => list.some(r => r.id === m.resumeId))?.resumeId;
-  const resumeId = picked || lastChecked || list.find(r => r.isDefault)?.id || list[0]?.id || '';
+  // open on the resume checked last, else the one this job uses; a picked one may have been deleted since
+  const exists = (id: string | null | undefined) => options.some(o => o.id === id);
+  const lastChecked = savedMatches?.find(m => exists(m.resumeId))?.resumeId;
+  const resumeId = [picked, lastChecked, preferredId].find(exists) ?? '';
   const result = useResumeMatch(jobId, resumeId);
+  const optimize = useOptimizeResume(jobId);
+  const ask = useResumePrompt(jobId);
+  const check = () => {
+    setPicked(resumeId); // stays picked when a resume written from it becomes the job's
+    void result.refetch();
+  };
   // this visit's answer, else the one saved on the server (a failed check keeps it)
   const shown = result.data ?? savedMatches?.find(m => m.resumeId === resumeId);
 
   return (
     <Block title={tx('direct.match.title')}>
-      {!aiOn ? (
+      {settings && !aiOn ? (
         <p className="text-sm text-muted-foreground">
           {tx('direct.match.aiOff')}{' '}
           <Link href="/settings?section=ai" className="font-medium text-foreground underline">
             {tx('direct.match.openSettings')}
           </Link>
         </p>
-      ) : !list.length ? (
-        <p className="text-sm text-muted-foreground">{tx('direct.match.noResume')}</p>
+      ) : null}
+      {!options.length ? (
+        aiOn ? (
+          <p className="text-sm text-muted-foreground">{tx('direct.match.noResume')}</p>
+        ) : null
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
@@ -116,27 +126,37 @@ export function ResumeMatchBlock({ jobId }: { jobId: string }) {
               aria-label={tx('direct.match.resume')}
               className="w-64 max-w-full"
               value={resumeId}
-              onChange={e => setPicked(e.target.value)}
+              onChange={e => {
+                setPicked(e.target.value);
+                optimize.reset();
+                ask.reset();
+              }}
             >
-              {list.map(r => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
+              {options.map(o => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
                 </option>
               ))}
             </NativeSelect>
-            <Button variant="outline" onClick={() => void result.refetch()} disabled={result.isFetching || !resumeId}>
-              {result.isFetching
-                ? tx('direct.match.checking')
-                : shown
-                  ? tx('direct.match.again')
-                  : tx('direct.match.check')}
-            </Button>
+            {aiOn ? (
+              <Button variant="outline" onClick={check} disabled={result.isFetching || !resumeId}>
+                {result.isFetching
+                  ? tx('direct.match.checking')
+                  : shown
+                    ? tx('direct.match.again')
+                    : tx('direct.match.check')}
+              </Button>
+            ) : null}
             {result.isFetching ? (
               <span className="text-sm text-muted-foreground">{tx('direct.match.slow')}</span>
             ) : null}
           </div>
           <ErrorNote error={result.error} />
           {shown ? <MatchResult match={shown} /> : null}
+          {/* after a check; without an AI the prompt for another one is all there is */}
+          {resumeId && (shown || optimize.data || ask.data || (settings && !aiOn)) ? (
+            <OptimizeResume jobId={jobId} resumeId={resumeId} aiOn={aiOn} optimize={optimize} ask={ask} />
+          ) : null}
         </>
       )}
     </Block>

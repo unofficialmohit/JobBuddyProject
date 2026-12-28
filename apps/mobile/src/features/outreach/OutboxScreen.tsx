@@ -1,6 +1,18 @@
 import { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { nextSendingTime, type EmailStatus, type SendingRules } from '@jobbuddy/shared';
+import {
+  OUTBOX_VIEWS,
+  groupThreads,
+  nextDue,
+  nextSendingTime,
+  outboxRows,
+  repliedAt,
+  threadStatus,
+  type OutboxRow,
+  type OutboxView,
+  type SendingRules,
+  type Thread,
+} from '@jobbuddy/shared';
 import {
   Button,
   EmptyState,
@@ -15,28 +27,24 @@ import {
 } from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
 import { useEmails } from '@mobile/features/outreach/api';
-import { count } from '@mobile/features/outreach/review/helpers';
-import { SENT_STATUSES } from '@mobile/features/outreach/review/sent';
 import { ViewChips } from '@mobile/features/outreach/review/ViewChips';
-import { groupThreads, nextDue, threadStatus, type Thread } from '@mobile/features/outreach/threads';
 import { tx } from '@mobile/i18n';
-import { dayTime, num } from '@mobile/lib/format';
+import { dayTime, num, plural } from '@mobile/lib/format';
 import type { TabScreen } from '@mobile/navigation/types';
 import { spacing } from '@mobile/theme';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 import { goToTab } from '@mobile/navigation/actions';
 
-const VIEWS: { key: string; match: (s: EmailStatus) => boolean }[] = [
-  { key: 'all', match: () => true },
-  { key: 'waiting', match: s => s === 'queued' || s === 'sending' },
-  { key: 'sent', match: s => s === 'sent' },
-  { key: 'replied', match: s => s === 'replied' },
-  { key: 'problems', match: s => s === 'bounced' || s === 'failed' },
-  { key: 'cancelled', match: s => s === 'cancelled' },
-];
+const VIEWS = Object.keys(OUTBOX_VIEWS) as OutboxView[];
+const viewLabel = (view: OutboxView) => tx(`outboxScreen.view.${view}`);
 
-/** When the next email goes out: its due time moved into the sending window (the cap and gaps can add more). */
+/**
+ * When the last answer came, or when the next email goes out: its due time moved into the sending window (the cap
+ * and gaps can add more).
+ */
 function when(t: Thread, rules: SendingRules | undefined, now: number): string {
+  const replied = repliedAt(t);
+  if (replied) return tx('conversation.repliedAt', { when: dayTime(replied) });
   const due = nextDue(t);
   if (due?.scheduledAt) {
     const from = new Date(Math.max(new Date(due.scheduledAt).getTime(), now));
@@ -49,30 +57,55 @@ function when(t: Thread, rules: SendingRules | undefined, now: number): string {
   return lastSent ? tx('outboxScreen.sentAt', { when: dayTime(lastSent.sentAt) }) : '';
 }
 
+/** One job: what it is, whose it is, who was emailed about it and where that stands. */
+function JobRow({ row, timing, onOpen }: { row: OutboxRow; timing: string; onOpen: () => void }) {
+  const { lead } = row;
+  const title = row.job?.title ?? row.company;
+  const others = row.threads.length - 1;
+  const who = `${lead.first.contact?.name ?? lead.first.to}${others ? ` +${num(others)}` : ''}`;
+  return (
+    <Row onPress={onOpen}>
+      <View style={styles.head}>
+        <Text variant="subheading" numberOfLines={2} style={styles.flex}>
+          {title}
+        </Text>
+        <StatusText status={threadStatus(lead)} />
+      </View>
+      <Text variant="small" color="textDim" numberOfLines={1}>
+        {row.job ? `${row.company} · ${who}` : who}
+      </Text>
+      <View style={styles.foot}>
+        <ThreadLine steps={lead.steps} />
+        <Text variant="caption" color="textDim" numberOfLines={1} style={styles.when}>
+          {timing}
+        </Text>
+      </View>
+    </Row>
+  );
+}
+
 export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
-  const [viewKey, setViewKey] = useState('all');
-  const emails = useEmails({ status: SENT_STATUSES });
+  const [view, setView] = useState<OutboxView>('all');
+  const emails = useEmails({ status: OUTBOX_VIEWS.all });
   const pull = usePullRefresh(emails.refetch);
   const rules = useSettings().data?.sending;
   const [now] = useState(() => Date.now());
-  const all = useMemo(() => groupThreads(emails.data?.pages.flatMap(p => p.emails) ?? []), [emails.data]);
-  const view = VIEWS.find(v => v.key === viewKey) ?? VIEWS[0]!;
-  const chips = VIEWS.map(v => ({
-    key: v.key,
-    label: tx(`outboxScreen.view.${v.key}`),
-    count: all.filter(t => v.match(threadStatus(t))).length,
-  }));
-  const shown = all.filter(t => view.match(threadStatus(t)));
-  const viewLabel = tx(`outboxScreen.view.${view.key}`);
+  const rows = useMemo(() => {
+    const threads = groupThreads(emails.data?.pages.flatMap(p => p.emails) ?? []);
+    return Object.fromEntries(VIEWS.map(v => [v, outboxRows(threads, v)])) as Record<OutboxView, OutboxRow[]>;
+  }, [emails.data]);
+  const { all } = rows;
+  const shown = rows[view];
+  const chips = VIEWS.map(v => ({ key: v, label: viewLabel(v), count: rows[v].length }));
 
   const header = (
     <View style={styles.header}>
       <Header title={tx('outboxScreen.title')} subtitle={tx('outboxScreen.subtitle')} />
-      <ViewChips chips={chips} value={view.key} onChange={setViewKey} />
+      <ViewChips chips={chips} value={view} onChange={setView} />
       {emails.data ? (
         <Text variant="small" color="textDim">
-          {count(shown.length, 'outboxScreen.thread')}
-          {view.key !== 'all'
+          {plural(shown.length, 'job')}
+          {view !== 'all'
             ? ` · ${tx('outboxScreen.ofTotal', { shown: num(shown.length), total: num(all.length) })}`
             : ''}
           {emails.hasNextPage ? ` · ${tx('outboxScreen.olderNotLoaded')}` : ''}
@@ -85,33 +118,14 @@ export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
     <Screen preset="fixed" padded={false}>
       <FlatList
         data={emails.isPending || emails.error ? [] : shown}
-        keyExtractor={t => t.id}
-        renderItem={({ item: t }) => (
+        keyExtractor={row => row.id}
+        renderItem={({ item: row }) => (
           <View style={styles.item}>
-            <Row
-              onPress={() => navigation.navigate('Thread', { threadId: t.id })}
-              accessibilityLabel={tx('outboxScreen.rowLabel', {
-                name: t.first.contact?.name ?? t.first.to,
-                company: t.first.company,
-              })}
-            >
-              <View style={styles.head}>
-                <Text variant="subheading" numberOfLines={1} style={styles.flex}>
-                  {t.first.company}
-                </Text>
-                <StatusText status={threadStatus(t)} />
-              </View>
-              <Text variant="small" color="textDim" numberOfLines={1}>
-                {t.first.contact?.name ?? t.first.to}
-                {t.first.job ? ` · ${t.first.job.title}` : ''}
-              </Text>
-              <View style={styles.foot}>
-                <ThreadLine steps={t.steps} />
-                <Text variant="caption" color="textDim" numberOfLines={1} style={styles.when}>
-                  {when(t, rules, now)}
-                </Text>
-              </View>
-            </Row>
+            <JobRow
+              row={row}
+              timing={when(row.lead, rules, now)}
+              onOpen={() => navigation.navigate('Conversation', row.job ? { jobId: row.job.id } : { emailId: row.id })}
+            />
           </View>
         )}
         ListHeaderComponent={header}
@@ -133,7 +147,7 @@ export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
             ) : (
               <EmptyState
                 title={tx('outboxScreen.noneInView')}
-                body={tx('outboxScreen.noneInViewBody', { label: viewLabel })}
+                body={tx('outboxScreen.noneInViewBody', { label: viewLabel(view) })}
               />
             )}
           </View>

@@ -3,6 +3,8 @@ export { Button, IconButton } from '@mobile/components/ui/Button';
 export { ChipInput, Segmented, ToggleChips } from '@mobile/components/ui/Chips';
 export { Field } from '@mobile/components/ui/Field';
 export { Header, Row, Section, SwitchRow } from '@mobile/components/ui/Layout';
+export { MenuButton, type MenuOption } from '@mobile/components/ui/MenuButton';
+export { RadioRow } from '@mobile/components/ui/RadioRow';
 export { Screen } from '@mobile/components/ui/Screen';
 export { Select, type Option } from '@mobile/components/ui/Select';
 export { EmptyState, ErrorNote, ListSkeleton, ProgressBar, Skeleton } from '@mobile/components/ui/States';

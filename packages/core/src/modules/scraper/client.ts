@@ -123,6 +123,8 @@ export type ScraperClient = {
   info: () => Promise<WorkerInfo>;
   /** log lines after the cursor (needs the token); throws when the worker does not answer */
   logs: (after: number) => Promise<WorkerLogs>;
+  /** forgets the worker's log lines; throws when it does not answer (or is too old to do that) */
+  clearLogs: () => Promise<{ nextAfter: number }>;
   searchJobs: (req: JobsSearchRequest) => Promise<WorkerJobsResult[]>;
   scrapeEmails: (req: {
     company: string;
@@ -180,6 +182,11 @@ export function createScraperClient(
         timeoutMs: HEALTH_TIMEOUT_MS,
       });
       return logsResponse.parse(body);
+    },
+
+    async clearLogs() {
+      const body = await http.json(`${base}/v1/logs`, { method: 'DELETE', headers, timeoutMs: HEALTH_TIMEOUT_MS });
+      return z.object({ nextAfter: z.number().int() }).parse(body);
     },
 
     async searchJobs(req) {

@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { cn } from 'cn';
+import { groupThreads, type Thread } from '@jobbuddy/shared';
 import { EmptyState, ErrorNote } from '@web/components/common/empty-state';
 import { NativeSelect } from '@web/components/common/native-select';
 import { Workspace } from '@web/components/common/workspace';
@@ -27,7 +28,7 @@ import { useSettings } from '@web/features/account/api';
 import { useApprove, useCampaigns, useCancelEmail, useEmails } from '@web/features/outreach/api';
 import { SetupHint } from '@web/features/outreach/setup-hint';
 import { DraftEditor } from '@web/features/outreach/draft-editor';
-import { groupThreads, stepName, type Thread } from '@web/features/outreach/threads';
+import { stepName } from '@web/features/outreach/threads';
 import { day, plural } from '@web/lib/format';
 import { tx } from '@web/i18n';
 

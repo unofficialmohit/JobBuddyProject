@@ -20,7 +20,6 @@ export const manageArea = {
     empty: 'Нет источников вакансий',
   },
   settingsScreen: {
-    sectionApp: 'Приложение',
     language: 'Язык',
     languageDevice: 'Как на телефоне',
     theme: 'Тема',

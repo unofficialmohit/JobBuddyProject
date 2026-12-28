@@ -30,6 +30,16 @@ class LogBufferTests(unittest.TestCase):
         self.assertTrue(page["reset"])
         self.assertEqual([l["message"] for l in page["lines"]], ["fresh"])
 
+    def test_clear_keeps_counting(self):
+        buf = logs.LogBuffer()
+        buf.add("info", "old")
+        self.assertEqual(buf.clear(), {"nextAfter": 1})
+        self.assertEqual(buf.since(0)["lines"], [])
+        buf.add("info", "new")
+        page = buf.since(1)
+        self.assertEqual([(l["seq"], l["message"]) for l in page["lines"]], [(2, "new")])
+        self.assertFalse(page["reset"])
+
     def test_keeps_only_the_newest(self):
         buf = logs.LogBuffer(capacity=3)
         for i in range(10):
@@ -125,6 +135,31 @@ class LogsEndpointTests(unittest.TestCase):
     def test_bad_cursor(self):
         status, body = self.get("/v1/logs?after=abc")
         self.assertEqual((status, body["error"]["code"]), (400, "BAD_REQUEST"))
+
+
+class ClearLogsEndpointTests(unittest.TestCase):
+    """On its own server: clearing takes away the lines other tests look for."""
+
+    def setUp(self):
+        self.srv = server.start(0, TOKEN, lambda: StubFetcher({})).server
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+
+    def call(self, method, token=TOKEN):
+        req = urllib.request.Request("http://127.0.0.1:%d/v1/logs" % self.srv.server_address[1], method=method)
+        if token:
+            req.add_header("X-Scraper-Token", token)
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return json.loads(resp.read())
+
+    def test_clear(self):
+        with self.assertRaises(urllib.error.HTTPError) as denied:
+            self.call("DELETE", token=None)
+        self.assertEqual(denied.exception.code, 401)
+        denied.exception.close()
+        self.assertTrue(any("listening" in l["message"] for l in self.call("GET")["lines"]))
+        self.assertGreater(self.call("DELETE")["nextAfter"], 0)
+        self.assertFalse(any("listening" in l["message"] for l in self.call("GET")["lines"]))
 
 
 if __name__ == "__main__":

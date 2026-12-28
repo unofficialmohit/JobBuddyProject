@@ -60,8 +60,6 @@ export const outreachArea = {
   outboxScreen: {
     title: '发件箱',
     subtitle: '所有已批准的邮件及其跟进。每 10 分钟从你的收件箱读取一次回复和退信。',
-    threadOne: '{{n}} 个会话',
-    threadMany: '{{n}} 个会话',
     ofTotal: '{{shown}}/{{total}}',
     olderNotLoaded: '较早的会话尚未加载',
     loadOlder: '加载较早的会话',
@@ -88,14 +86,11 @@ export const outreachArea = {
     followUpDays: '将在你的发送日允许时跟进',
     followUpNow: '正在跟进',
     sentAt: '发送于{{when}}',
-    rowLabel: '打开与{{company}}的{{name}}的会话',
   },
   thread: {
-    back: '返回',
     toLine: '收件人 {{who}}',
     notFoundTitle: '未找到会话',
     notFoundBody: '它可能比已加载的内容更早，或已被删除。',
-    stepLoadError: '无法加载这封邮件',
     notSentYet: '尚未发送。取消会停止整个会话。',
     followUpsWaiting: '仍在等待的跟进邮件可以停止。',
     cancelEmail: '取消这封邮件',

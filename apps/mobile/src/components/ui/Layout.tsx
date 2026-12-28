@@ -47,7 +47,10 @@ export function Section({
   );
 }
 
-/** A tappable row in a list; the whole row is the target. */
+/**
+ * A tappable row in a list; the whole row is the target. Without onPress it is a plain card, and its content stays
+ * reachable for screen readers piece by piece (iOS reads an accessible view as one element, buttons in it included).
+ */
 export function Row({
   onPress,
   children,
@@ -64,6 +67,7 @@ export function Row({
     <Pressable
       onPress={onPress}
       disabled={!onPress}
+      accessible={Boolean(onPress)}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={accessibilityLabel}
       android_ripple={{ color: colors.muted }}

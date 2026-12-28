@@ -1,6 +1,7 @@
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { CompositeScreenProps, NavigatorScreenParams } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { ConversationSource } from '@mobile/features/outreach/api';
 
 export type SettingsFormKey = 'ai' | 'resume' | 'profile' | 'smtp' | 'sending' | 'keys';
 
@@ -25,14 +26,17 @@ export type AppStackParams = {
   SendEmailCompose: { jobId: string; contactId?: string; to?: string };
   Draft: { jobId: string; contactId?: string };
   EmailEdit: { id: string };
-  Thread: { threadId: string };
+  /** everything sent and received about one job */
+  Conversation: ConversationSource;
   Campaigns: undefined;
   Campaign: { id?: string };
   Templates: undefined;
   Template: { id?: string };
   Contacts: undefined;
   SettingsForm: { form: SettingsFormKey };
+  AddResume: undefined;
   Suppressions: undefined;
+  BlockedCompanies: undefined;
   JobSources: undefined;
   EmailFinders: undefined;
   RuntimeLogs: { runtime: 'node' | 'python' };

@@ -29,6 +29,7 @@ function workerFetch(mode: 'up' | 'down') {
       );
     if (path.startsWith('/v1/logs')) {
       expect(new Headers(init?.headers).get('x-scraper-token')).toBe('secret-token');
+      if (init?.method === 'DELETE') return Promise.resolve(json({ nextAfter: 4 }));
       return Promise.resolve(
         json({
           lines: [{ seq: 4, at: '2026-12-19T10:00:01.000Z', level: 'warn', message: 'slow host' }],
@@ -159,6 +160,57 @@ describe.skipIf(onRealDb)('system logs', () => {
     expect(res.body).toMatchObject({ lines: [], available: false });
   });
 
+  it('clears node logs and keeps counting, so only fresh lines follow', async () => {
+    const logs = createLogBuffer();
+    t = await createTestApp({}, {}, undefined, { logs });
+    const u = await signup(t);
+    logs.add('info', 'old line');
+    const cleared = await t.http.delete('/api/v1/system/logs?runtime=node').set(auth(u.access));
+    expect(cleared.status).toBe(200);
+    const { nextAfter } = cleared.body as { nextAfter: number };
+    expect(nextAfter).toBeGreaterThan(0);
+    logs.add('info', 'fresh line');
+    for (const after of [0, nextAfter]) {
+      const res = await t.http.get(`/api/v1/system/logs?runtime=node&after=${after}`).set(auth(u.access));
+      expect(res.body).toMatchObject({ lines: [{ seq: nextAfter + 1, message: 'fresh line' }], reset: false });
+    }
+  });
+
+  it('clears python logs through the worker, and says so when it cannot', async () => {
+    const worker = workerFetch('up');
+    t = await createTestApp({}, { fetch: worker.fetch }, { url: WORKER, token: 'secret-token' });
+    let u = await signup(t);
+    const res = await t.http.delete('/api/v1/system/logs?runtime=python').set(auth(u.access));
+    expect(res.body).toEqual({ nextAfter: 4 });
+    expect(worker.seen).toContain(`${WORKER}/v1/logs`);
+    await t.cleanup();
+
+    t = await createTestApp();
+    u = await signup(t);
+    expect((await t.http.delete('/api/v1/system/logs?runtime=python').set(auth(u.access))).status).toBe(409);
+    expect((await t.http.get('/api/v1/system/logs/pdf?runtime=python').set(auth(u.access))).status).toBe(409);
+  });
+
+  it('exports the logs as a PDF file', async () => {
+    const logs = createLogBuffer();
+    t = await createTestApp({}, {}, undefined, { logs });
+    const u = await signup(t);
+    logs.add('error', 'something broke');
+    const res = await t.http.get('/api/v1/system/logs/pdf?runtime=node').set(auth(u.access)).buffer(true);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('application/pdf');
+    expect(res.headers['content-disposition']).toMatch(
+      /^attachment; filename="jobbuddy-node-logs-\d{4}-\d\d-\d\d-\d{4}\.pdf"$/,
+    );
+    expect((res.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
+  it('clearing and exporting need a signed-in user', async () => {
+    t = await createTestApp();
+    expect((await t.http.delete('/api/v1/system/logs?runtime=node')).status).toBe(401);
+    expect((await t.http.get('/api/v1/system/logs/pdf?runtime=node')).status).toBe(401);
+  });
+
   it('SYSTEM_LOGS=off answers 403 for both runtimes', async () => {
     t = await createTestApp({}, {}, undefined, { logsEnabled: false });
     const u = await signup(t);
@@ -166,6 +218,9 @@ describe.skipIf(onRealDb)('system logs', () => {
       const res = await t.http.get(`/api/v1/system/logs?runtime=${runtime}`).set(auth(u.access));
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe('LOGS_DISABLED');
+      const url = `/api/v1/system/logs?runtime=${runtime}`;
+      expect((await t.http.delete(url).set(auth(u.access))).status).toBe(403);
+      expect((await t.http.get(url.replace('?', '/pdf?')).set(auth(u.access))).status).toBe(403);
     }
     // status stays available
     expect((await t.http.get('/api/v1/system/status').set(auth(u.access))).status).toBe(200);

@@ -8,6 +8,8 @@ import {
   type CampaignInput,
   type CampaignUpdate,
   type CampaignView,
+  type Conversation,
+  type ConversationThread,
   type DashboardSummary,
   type DraftRequest,
   type DraftResult,
@@ -34,7 +36,7 @@ import { cleanOpener, OPENER_SYSTEM, openerPrompt, ruleOpener } from '@core/modu
 import { contactRank } from '@core/modules/contacts/emails';
 import { createContactsRepository } from '@core/modules/contacts/repository';
 import type { Http } from '@core/modules/jobs/http';
-import { createOutreachRepository } from '@core/modules/outreach/repository';
+import { createOutreachRepository, toMailMessage } from '@core/modules/outreach/repository';
 import { dailyCap } from '@core/modules/outreach/schedule';
 import {
   firstNameOf,
@@ -87,10 +89,38 @@ export function createOutreachService(db: Db, deps: Deps) {
     return campaign;
   }
 
-  async function checkResume(userId: string, resumeId: string | null | undefined) {
-    if (resumeId && !(await deps.resume.owns(userId, resumeId))) {
+  /** The resume must be one of the user's, or the one made for `jobId`. */
+  async function checkResume(userId: string, resumeId: string | null | undefined, jobId?: string) {
+    if (resumeId && !(await deps.resume.owns(userId, resumeId, jobId))) {
       throw new AppError('VALIDATION', 'That resume does not exist.');
     }
+  }
+
+  /** What a campaign sends for one job: the resume picked for the job, else the campaign's own or the default one. */
+  async function resumeFor(
+    userId: string,
+    campaign: { attachResume: boolean; resumeId: string | null },
+    job: Pick<DraftJob, 'resumeId'>,
+  ) {
+    // a campaign that only links to a resume keeps its link: the job's own resume has none
+    return deps.resume.file(userId, (campaign.attachResume && job.resumeId) || campaign.resumeId);
+  }
+
+  /** When something last happened in a thread: the latest mail either way, else when it was written. */
+  const lastActivity = (t: ConversationThread) =>
+    [...t.emails.map(e => e.sentAt ?? e.createdAt), ...t.messages.map(m => m.at)].sort().at(-1) ?? '';
+
+  /** Threads with their timeline and received mail, the most recently active one first. */
+  async function threadsOf(userId: string, emails: EmailView[]): Promise<ConversationThread[]> {
+    const ids = [...new Set(emails.map(e => e.threadId))];
+    const [events, messages] = await Promise.all([repo.events(emails.map(e => e.id)), repo.messages(userId, ids)]);
+    return ids
+      .map(id => ({
+        id,
+        emails: emails.filter(e => e.threadId === id).map(e => ({ ...e, events: events.get(e.id) ?? [] })),
+        messages: messages.filter(m => m.threadId === id).map(toMailMessage),
+      }))
+      .sort((a, b) => lastActivity(b).localeCompare(lastActivity(a)));
   }
 
   async function checkTemplates(userId: string, templateId?: string, followUpIds?: string[]) {
@@ -237,7 +267,6 @@ export function createOutreachService(db: Db, deps: Deps) {
         (t): t is TemplateView => !!t,
       );
       const steps = followUps.slice(0, rules.followUps.length);
-      const resume = await deps.resume.file(userId, campaign.resumeId);
 
       const skipped: DraftResult['skipped'] = [];
       const candidates: { job: DraftJob; options: DraftContact[]; contactId?: string }[] = [];
@@ -299,6 +328,8 @@ export function createOutreachService(db: Db, deps: Deps) {
       const warnings: DraftResult['warnings'] = [];
       let aiFallbacks = 0;
       const batchCompanies = new Set<string>();
+      // most jobs share the campaign's resume: each file is read once
+      const files = new Map<string | null, ReturnType<typeof resumeFor>>();
       for (const { job, options, contactId } of candidates) {
         const skip = (reason: string) => skipped.push({ jobId: job.id, ...(contactId ? { contactId } : {}), reason });
         const cooling = recent.has(job.companyId) || (rules.companyCooldownDays && batchCompanies.has(job.companyId));
@@ -324,6 +355,8 @@ export function createOutreachService(db: Db, deps: Deps) {
             reason: `You emailed someone at ${job.company} in the last ${rules.companyCooldownDays} days.`,
           });
 
+        if (!files.has(job.resumeId)) files.set(job.resumeId, resumeFor(userId, campaign, job));
+        const resume = await files.get(job.resumeId)!;
         const { opener, aiFailed } = await openerFor(
           userId,
           campaign.useAi,
@@ -376,6 +409,31 @@ export function createOutreachService(db: Db, deps: Deps) {
       return repo.jobEmails(userId, jobId);
     },
 
+    /** Every email sent and received about one job, by recipient. */
+    async jobConversation(userId: string, jobId: string): Promise<Conversation> {
+      const job = await repo.jobForDraft(userId, jobId);
+      if (!job) throw new AppError('NOT_FOUND', 'Job not found');
+      return {
+        job: { id: job.id, title: job.title },
+        companyId: job.companyId,
+        company: job.company,
+        threads: await threadsOf(userId, await repo.conversationEmails(userId, { jobId })),
+      };
+    },
+
+    /** The conversation an email is part of: its whole job's, or only its thread's when the job no longer exists. */
+    async conversation(userId: string, emailId: string): Promise<Conversation> {
+      const [email] = await repo.views(userId, [emailId]);
+      if (!email) throw new AppError('NOT_FOUND', 'Email not found');
+      const by = email.job ? { jobId: email.job.id } : { threadId: email.threadId };
+      return {
+        job: email.job,
+        companyId: email.companyId,
+        company: email.company,
+        threads: await threadsOf(userId, await repo.conversationEmails(userId, by)),
+      };
+    },
+
     /**
      * Prefills an email for one job, sent outside a campaign: a template filled in for the contact (AI opener when
      * AI is set up), and warnings when the address or company was emailed before. Nothing is saved.
@@ -392,8 +450,8 @@ export function createOutreachService(db: Db, deps: Deps) {
       } else {
         contact = { id: '', name: null, role: null, email: req.to! };
       }
-      await checkResume(userId, req.resumeId);
-      const resume = await deps.resume.file(userId, req.resumeId);
+      await checkResume(userId, req.resumeId, jobId);
+      const resume = await deps.resume.file(userId, req.resumeId ?? job.resumeId);
       const templates = (await repo.templates(userId)).filter(t => t.kind === 'initial');
       const template = req.templateId ? templates.find(t => t.id === req.templateId) : templates[0];
       if (!template) throw new AppError('VALIDATION', 'Create an email template first.');
@@ -478,7 +536,7 @@ export function createOutreachService(db: Db, deps: Deps) {
         throw new AppError('NOT_FOUND', 'Contact not found');
       let attach = null;
       if (input.resumeId) {
-        await checkResume(userId, input.resumeId);
+        await checkResume(userId, input.resumeId, jobId);
         attach = await deps.resume.file(userId, input.resumeId);
       }
       return {
@@ -513,7 +571,7 @@ export function createOutreachService(db: Db, deps: Deps) {
       if (!job || !contact || !template) {
         throw new AppError('VALIDATION', 'The job, contact or template of this draft no longer exists.');
       }
-      const resume = await deps.resume.file(userId, campaign.resumeId);
+      const resume = await resumeFor(userId, campaign, job);
       const { opener, aiFailed } = await openerFor(userId, true, profile, resume?.text || null, job, contact);
       if (aiFailed) throw new AppError('AI_FAILED', 'The AI could not write an opener. Check the AI settings.');
       const values = valuesFor(profile, job, contact, opener, resume, campaign.attachResume);
@@ -533,7 +591,7 @@ export function createOutreachService(db: Db, deps: Deps) {
     async get(userId: string, id: string): Promise<EmailDetail> {
       const [view] = await repo.views(userId, [id]);
       if (!view) throw new AppError('NOT_FOUND', 'Email not found');
-      return { ...view, events: await repo.events(id) };
+      return { ...view, events: (await repo.events([id])).get(id) ?? [] };
     },
 
     async edit(userId: string, id: string, input: EmailUpdate): Promise<EmailDetail> {
@@ -568,6 +626,21 @@ export function createOutreachService(db: Db, deps: Deps) {
       const ids = await repo.cancelThread(userId, email.threadId, email.step, 'Cancelled by you');
       await repo.addEvents(userId, ids, 'cancelled', { by: 'user' });
       return this.get(userId, id);
+    },
+
+    /** The resume file to attach to an answer in this email's thread. */
+    async replyAttachment(userId: string, emailId: string, resumeId: string | null | undefined) {
+      if (!resumeId) return null;
+      const email = await repo.email(userId, emailId);
+      await checkResume(userId, resumeId, email?.jobId ?? undefined);
+      return deps.resume.file(userId, resumeId);
+    },
+
+    /** Cancels everything that still waits to go to a company (the user blocked it). Returns how many emails. */
+    async cancelForCompany(userId: string, companyId: string): Promise<number> {
+      const ids = await repo.cancelCompany(userId, companyId, 'You blocked this company');
+      await repo.addEvents(userId, ids, 'cancelled', { by: 'block' });
+      return ids.length;
     },
 
     /* ---------- suppression ---------- */
@@ -615,3 +688,5 @@ export function createOutreachService(db: Db, deps: Deps) {
     },
   };
 }
+
+export type OutreachService = ReturnType<typeof createOutreachService>;

@@ -10,7 +10,6 @@ export const manageArea = {
     },
     title: 'सेटिंग्स',
     sections: {
-      appearance: 'दिखावट',
       profile: 'प्रोफ़ाइल',
       resume: 'रिज़्यूमे',
       email: 'ईमेल खाता',

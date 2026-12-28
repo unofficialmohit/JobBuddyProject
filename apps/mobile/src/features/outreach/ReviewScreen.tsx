@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Alert, FlatList, StyleSheet, View } from 'react-native';
 import { toast } from 'sonner-native';
+import { groupThreads, type Thread } from '@jobbuddy/shared';
 import { errorMessage } from '@mobile/api/client';
 import { Button, EmptyState, ErrorNote, Header, ListSkeleton, Row, Screen, Select, Text } from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
 import { useApprove, useCampaigns, useEmails } from '@mobile/features/outreach/api';
 import { count } from '@mobile/features/outreach/review/helpers';
 import { SetupHint } from '@mobile/features/outreach/review/SetupHint';
-import { groupThreads, type Thread } from '@mobile/features/outreach/threads';
 import { tx } from '@mobile/i18n';
 import { day } from '@mobile/lib/format';
 import type { TabScreen } from '@mobile/navigation/types';

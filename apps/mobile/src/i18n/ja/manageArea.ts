@@ -20,7 +20,6 @@ export const manageArea = {
     empty: '求人ソースがありません',
   },
   settingsScreen: {
-    sectionApp: 'アプリ',
     language: '言語',
     languageDevice: '端末の設定に合わせる',
     theme: 'テーマ',

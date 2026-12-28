@@ -16,6 +16,15 @@ export const base = {
     logIn: 'Log in',
     createAccount: 'Create account',
   },
+  /** the two pages shown on the first visit */
+  intro: {
+    languageTitle: 'Choose your language',
+    themeTitle: 'Choose a theme',
+    later: 'You can change this later in Settings.',
+    next: 'Continue',
+    start: 'Get started',
+    back: 'Back',
+  },
   common: {
     optional: 'optional',
     close: 'Close',

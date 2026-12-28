@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import {
   profiles,
   resumes,
@@ -14,6 +14,7 @@ import {
   type EmailFinder,
   type EmailFindersInput,
   EMAIL_FINDERS,
+  type JobListSettings,
   type JobSourcesInput,
   PROVIDER_KEYS,
   sendingRulesSchema,
@@ -86,6 +87,7 @@ export function createSettingsService(db: Db, box: SecretBox, config: CoreConfig
             : { enabled: false },
         smtp: row?.smtp ? { ...smtpRest, password: userState(passEnc) } : null,
         sending: sendingOf(row),
+        jobs: { hideEmailed: row?.hideEmailedJobs ?? false },
         providers,
       };
     },
@@ -116,6 +118,15 @@ export function createSettingsService(db: Db, box: SecretBox, config: CoreConfig
       const rules = sendingRulesSchema.parse(input);
       await upsert(userId, { sendingRules: rules });
       return rules;
+    },
+
+    /** Whether jobs the user already emailed are left out of the job lists. */
+    async hidesEmailedJobs(userId: string): Promise<boolean> {
+      return (await load(userId))?.hideEmailedJobs ?? false;
+    },
+
+    async saveJobList(userId: string, input: JobListSettings): Promise<void> {
+      await upsert(userId, { hideEmailedJobs: input.hideEmailed });
     },
 
     async saveProviderKeys(userId: string, input: ProviderKeysInput): Promise<void> {
@@ -197,7 +208,11 @@ export function createSettingsService(db: Db, box: SecretBox, config: CoreConfig
       const [row, [profile], [resume]] = await Promise.all([
         load(userId),
         db.select({ userId: profiles.userId }).from(profiles).where(eq(profiles.userId, userId)).limit(1),
-        db.select({ id: resumes.id }).from(resumes).where(eq(resumes.userId, userId)).limit(1),
+        db
+          .select({ id: resumes.id })
+          .from(resumes)
+          .where(and(eq(resumes.userId, userId), isNull(resumes.jobId)))
+          .limit(1),
       ]);
       const status = {
         profile: !!profile,

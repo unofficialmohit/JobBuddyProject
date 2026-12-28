@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { EMAIL_STATUSES } from '@jobbuddy/shared';
+import { EMAIL_STATUSES, groupThreads, threadStatus } from '@jobbuddy/shared';
 import { ErrorNote } from '@web/components/common/empty-state';
 import { StatusText } from '@web/components/common/status';
 import { Block, Workspace } from '@web/components/common/workspace';
@@ -24,7 +24,6 @@ import { useApprove, useCampaigns, useEmails, useSaveCampaign, useSummary } from
 import { CampaignForm } from '@web/features/outreach/campaign-form';
 import { Rate } from '@web/features/outreach/campaigns-screen';
 import { SetupHint } from '@web/features/outreach/setup-hint';
-import { groupThreads, threadStatus } from '@web/features/outreach/threads';
 import { num, plural } from '@web/lib/format';
 import { tx } from '@web/i18n';
 

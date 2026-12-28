@@ -7,6 +7,7 @@ export const base = {
     source: { one: '来源', many: '来源' },
     draft: { one: '草稿', many: '草稿' },
     opener: { one: '开头', many: '开头' },
+    email: { one: '封邮件', many: '封邮件' },
   },
   common: {
     optional: '可选',
@@ -86,6 +87,14 @@ export const base = {
     server: '服务器：{{url}}',
   },
 
+  /** the two pages shown when the app is opened for the first time */
+  intro: {
+    languageTitle: '选择语言',
+    themeTitle: '选择主题',
+    later: '之后可以在设置中更改。',
+    next: '继续',
+    start: '开始使用',
+  },
   setup: {
     title: '设置 JobBuddy',
     stepOf: '第 {{n}} 步，共 {{total}} 步',

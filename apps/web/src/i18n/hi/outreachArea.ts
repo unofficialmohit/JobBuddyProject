@@ -158,7 +158,7 @@ export const outreachArea = {
       noneHelp: 'मंज़ूर ईमेल यहाँ दिखते हैं, हर फ़ॉलो-अप उसी पंक्ति में।',
       noneInView: '“{{view}}” में कोई थ्रेड नहीं',
       caption: 'ईमेल थ्रेड',
-      colCompany: 'कंपनी',
+      colJob: 'नौकरी',
       colTo: 'प्राप्तकर्ता',
       colThread: 'थ्रेड',
       colStatus: 'स्थिति',

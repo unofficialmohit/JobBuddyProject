@@ -2,6 +2,7 @@ import { aboutArea } from '@mobile/i18n/en/about';
 import { accountArea } from '@mobile/i18n/en/accountArea';
 import { base } from '@mobile/i18n/en/base';
 import { campaignArea } from '@mobile/i18n/en/campaignArea';
+import { conversationArea } from '@mobile/i18n/en/conversationArea';
 import { findersArea } from '@mobile/i18n/en/finders';
 import { jobsArea } from '@mobile/i18n/en/jobsArea';
 import { manageArea } from '@mobile/i18n/en/manageArea';
@@ -27,4 +28,5 @@ export const en = {
   ...jobToolsArea,
   ...siteScanArea,
   ...aboutArea,
+  ...conversationArea,
 };

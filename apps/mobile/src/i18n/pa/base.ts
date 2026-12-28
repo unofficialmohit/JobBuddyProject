@@ -7,6 +7,7 @@ export const base = {
     source: { one: 'ਸਰੋਤ', many: 'ਸਰੋਤ' },
     draft: { one: 'ਖਰੜਾ', many: 'ਖਰੜੇ' },
     opener: { one: 'ਸ਼ੁਰੂਆਤ', many: 'ਸ਼ੁਰੂਆਤਾਂ' },
+    email: { one: 'ਈਮੇਲ', many: 'ਈਮੇਲਾਂ' },
   },
   common: {
     optional: 'ਵਿਕਲਪਿਕ',
@@ -86,6 +87,14 @@ export const base = {
     server: 'ਸਰਵਰ: {{url}}',
   },
 
+  /** the two pages shown when the app is opened for the first time */
+  intro: {
+    languageTitle: 'ਆਪਣੀ ਭਾਸ਼ਾ ਚੁਣੋ',
+    themeTitle: 'ਥੀਮ ਚੁਣੋ',
+    later: 'ਇਸਨੂੰ ਬਾਅਦ ਵਿੱਚ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਬਦਲ ਸਕਦੇ ਹੋ।',
+    next: 'ਅੱਗੇ ਵਧੋ',
+    start: 'ਸ਼ੁਰੂ ਕਰੋ',
+  },
   setup: {
     title: 'JobBuddy ਸੈੱਟ ਅੱਪ ਕਰੋ',
     stepOf: 'ਕਦਮ {{n}} / {{total}}',

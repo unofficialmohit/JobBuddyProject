@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { loginSchema, signupSchema } from '@jobbuddy/shared';
 import { AppLogo, Button, ErrorNote, Screen, Text, TextField } from '@mobile/components/ui';
 import { getBaseUrl } from '@mobile/api/baseUrl';
+import { AppearanceButtons } from '@mobile/features/appearance/AppearanceButtons';
 import { useAuth } from '@mobile/features/account/api';
 import { useBackToExit } from '@mobile/hooks/useBackToExit';
 import { tx } from '@mobile/i18n';
@@ -25,7 +26,15 @@ function AuthForm({ mode, onSwitch }: { mode: 'login' | 'signup'; onSwitch: () =
 
   const e = mergedErrors(local, auth.error);
   return (
-    <Screen preset="form" contentStyle={styles.wrap}>
+    <Screen
+      preset="form"
+      contentStyle={styles.wrap}
+      header={
+        <View style={styles.header}>
+          <AppearanceButtons />
+        </View>
+      }
+    >
       <View style={styles.brand}>
         <AppLogo />
         <Text variant="title" accessibilityRole="header" style={styles.name}>
@@ -93,7 +102,8 @@ export const SignupScreen = ({ navigation }: Props<'Signup'>) => (
 );
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.xxl, paddingTop: spacing.xxxl, paddingBottom: spacing.xl },
+  header: { alignItems: 'flex-end' },
+  wrap: { gap: spacing.xxl, paddingTop: spacing.xs, paddingBottom: spacing.xl },
   brand: { alignItems: 'center', gap: spacing.xs },
   name: { marginTop: spacing.xs },
   form: { gap: spacing.md },

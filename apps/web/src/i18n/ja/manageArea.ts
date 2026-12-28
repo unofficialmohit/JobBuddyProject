@@ -10,7 +10,6 @@ export const manageArea = {
     },
     title: '設定',
     sections: {
-      appearance: '外観',
       profile: 'プロフィール',
       resume: '履歴書',
       email: 'メールアカウント',

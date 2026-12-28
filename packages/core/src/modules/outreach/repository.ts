@@ -9,6 +9,7 @@ import {
   isNotNull,
   lt,
   lte,
+  ne,
   notInArray,
   or,
   sql,
@@ -19,6 +20,7 @@ import {
   companies,
   contacts,
   emailEvents,
+  emailMessages,
   jobMatches,
   jobs,
   outboundEmails,
@@ -36,6 +38,7 @@ import type {
   EmailStatus,
   EmailView,
   JobCampaign,
+  MailMessage,
   SuppressionReason,
   SuppressionView,
   TemplateView,
@@ -44,6 +47,8 @@ import type { SentRef } from '@core/modules/outreach/tracking';
 
 type EmailRow = typeof outboundEmails.$inferSelect;
 type NewEmail = typeof outboundEmails.$inferInsert;
+export type MessageRow = typeof emailMessages.$inferSelect;
+export type NewMessage = typeof emailMessages.$inferInsert;
 
 /** A thread counts as "live" (blocks another email to the same address) unless it was cancelled or failed. */
 const DEAD: EmailStatus[] = ['cancelled', 'failed'];
@@ -82,6 +87,11 @@ const emailView = {
   error: outboundEmails.error,
   attempts: outboundEmails.attempts,
   attachmentName: outboundEmails.attachmentName,
+  repliedAt: sql<Date | null>`(
+    select max(${emailMessages.at}) from ${emailMessages}
+    where ${emailMessages.userId} = ${outboundEmails.userId} and ${emailMessages.threadId} = ${outboundEmails.threadId}
+      and ${emailMessages.direction} = 'in' and not ${emailMessages.auto}
+  )`.mapWith((v: string | Date) => new Date(v)),
   createdAt: outboundEmails.createdAt,
 };
 
@@ -107,6 +117,7 @@ type EmailViewRow = {
   error: string | null;
   attempts: number;
   attachmentName: string | null;
+  repliedAt: Date | null;
   createdAt: Date;
 };
 
@@ -129,7 +140,22 @@ const toEmailView = (r: EmailViewRow): EmailView => ({
   error: r.error,
   attempts: r.attempts,
   attachmentName: r.attachmentName,
+  repliedAt: iso(r.repliedAt),
   createdAt: r.createdAt.toISOString(),
+});
+
+export const toMailMessage = (m: MessageRow): MailMessage => ({
+  id: m.id,
+  emailId: m.emailId,
+  threadId: m.threadId,
+  direction: m.direction,
+  address: m.address,
+  name: m.name,
+  subject: m.subject,
+  body: m.body,
+  auto: m.auto,
+  attachments: m.attachments,
+  at: m.at.toISOString(),
 });
 
 /** `now` stamps events, so the timeline follows the same clock as the sending engine. */
@@ -287,6 +313,8 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
           company: companies.name,
           matchedSkills: jobMatches.matchedSkills,
           reasons: jobMatches.reasons,
+          /** the resume picked for this job, if any */
+          resumeId: jobMatches.resumeId,
         })
         .from(jobMatches)
         .innerJoin(jobs, eq(jobs.id, jobMatches.jobId))
@@ -305,13 +333,14 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
       return row ?? null;
     },
 
-    async suppressed(userId: string, emails: string[]): Promise<Set<string>> {
-      if (!emails.length) return new Set();
+    /** Which of these addresses must not be emailed, and why. */
+    async suppressed(userId: string, emails: string[]): Promise<Map<string, SuppressionReason>> {
+      if (!emails.length) return new Map();
       const rows = await db
-        .select({ email: suppressions.email })
+        .select({ email: suppressions.email, reason: suppressions.reason })
         .from(suppressions)
         .where(and(eq(suppressions.userId, userId), inArray(suppressions.email, emails)));
-      return new Set(rows.map(r => r.email));
+      return new Map(rows.map(r => [r.email, r.reason]));
     },
 
     /** When each address was last emailed (a live first email), for the "emailed before" warning. */
@@ -364,6 +393,63 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
         .where(and(eq(outboundEmails.userId, userId), eq(outboundEmails.jobId, jobId)))
         .orderBy(desc(outboundEmails.createdAt), asc(outboundEmails.step));
       return rows.map(toEmailView);
+    },
+
+    /** The resume picked for a job; null when the usual one is sent. */
+    async jobResumeId(userId: string, jobId: string): Promise<string | null> {
+      const [row] = await db
+        .select({ id: jobMatches.resumeId })
+        .from(jobMatches)
+        .where(and(eq(jobMatches.userId, userId), eq(jobMatches.jobId, jobId)));
+      return row?.id ?? null;
+    },
+
+    /* ---------- conversations ---------- */
+
+    /** The emails of one job, or of one thread, without drafts: each thread's in step order. */
+    async conversationEmails(userId: string, by: { jobId: string } | { threadId: string }): Promise<EmailView[]> {
+      const rows = await selectEmails()
+        .where(
+          and(
+            eq(outboundEmails.userId, userId),
+            ne(outboundEmails.status, 'draft'),
+            'jobId' in by ? eq(outboundEmails.jobId, by.jobId) : eq(outboundEmails.threadId, by.threadId),
+          ),
+        )
+        .orderBy(asc(outboundEmails.threadId), asc(outboundEmails.step));
+      return rows.map(toEmailView);
+    },
+
+    /** Received mails and the user's answers in these threads, oldest first. */
+    async messages(userId: string, threadIds: string[]): Promise<MessageRow[]> {
+      if (!threadIds.length) return [];
+      return db
+        .select()
+        .from(emailMessages)
+        .where(and(eq(emailMessages.userId, userId), inArray(emailMessages.threadId, threadIds)))
+        .orderBy(asc(emailMessages.at), asc(emailMessages.id));
+    },
+
+    /** Stores a mail of a conversation; null when it is stored already (the inbox was read again). */
+    async addMessage(row: NewMessage): Promise<MessageRow | null> {
+      const [saved] = await db.insert(emailMessages).values(row).onConflictDoNothing().returning();
+      return saved ?? null;
+    },
+
+    /** Cancels every waiting email to a company. Returns the cancelled ids. */
+    async cancelCompany(userId: string, companyId: string, reason: string): Promise<string[]> {
+      const rows = await db
+        .update(outboundEmails)
+        .set({ status: 'cancelled', error: reason, scheduledAt: null })
+        .where(
+          and(
+            eq(outboundEmails.userId, userId),
+            eq(outboundEmails.companyId, companyId),
+            inArray(outboundEmails.status, ['draft', 'queued']),
+          ),
+        )
+        .returning({ id: outboundEmails.id });
+      return rows.map(r => r.id);
     },
 
     /** Companies with a live first email made since `since`. */
@@ -430,13 +516,17 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
       return row ?? null;
     },
 
-    async events(emailId: string): Promise<EmailEventView[]> {
+    /** The timeline of each email, oldest first. */
+    async events(emailIds: string[]): Promise<Map<string, EmailEventView[]>> {
+      const out = new Map<string, EmailEventView[]>(emailIds.map(id => [id, []]));
+      if (!emailIds.length) return out;
       const rows = await db
         .select()
         .from(emailEvents)
-        .where(eq(emailEvents.emailId, emailId))
+        .where(inArray(emailEvents.emailId, emailIds))
         .orderBy(asc(emailEvents.id));
-      return rows.map(e => ({ type: e.type, detail: e.detail, at: e.createdAt.toISOString() }));
+      for (const e of rows) out.get(e.emailId)!.push({ type: e.type, detail: e.detail, at: e.createdAt.toISOString() });
+      return out;
     },
 
     async updateContent(userId: string, id: string, values: { subject?: string; body?: string }): Promise<boolean> {
@@ -622,10 +712,17 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
       return row?.sentAt ? { id: row.id, sentAt: row.sentAt } : null;
     },
 
-    /** The thread's earlier emails that went out, oldest first (for In-Reply-To / References). */
-    async threadSent(threadId: string): Promise<{ step: number; status: EmailStatus; messageId: string | null }[]> {
+    /** The thread's emails in step order (the sent ones carry the ids for In-Reply-To / References). */
+    async threadSent(
+      threadId: string,
+    ): Promise<{ id: string; step: number; status: EmailStatus; messageId: string | null }[]> {
       return db
-        .select({ step: outboundEmails.step, status: outboundEmails.status, messageId: outboundEmails.messageId })
+        .select({
+          id: outboundEmails.id,
+          step: outboundEmails.step,
+          status: outboundEmails.status,
+          messageId: outboundEmails.messageId,
+        })
         .from(outboundEmails)
         .where(eq(outboundEmails.threadId, threadId))
         .orderBy(asc(outboundEmails.step));
@@ -673,34 +770,74 @@ export function createOutreachRepository(db: Db, now: () => Date = () => new Dat
 
     /* ---------- inbox check ---------- */
 
+    /** Users with a conversation that may still get mail: something was sent since then, by the app or as an answer. */
     async usersWithSentSince(since: Date): Promise<string[]> {
-      const rows = await db
-        .selectDistinct({ userId: outboundEmails.userId })
-        .from(outboundEmails)
-        .where(and(eq(outboundEmails.status, 'sent'), gte(outboundEmails.sentAt, since)));
-      return rows.map(r => r.userId);
+      const [emails, answers] = await Promise.all([
+        db
+          .selectDistinct({ userId: outboundEmails.userId })
+          .from(outboundEmails)
+          .where(and(inArray(outboundEmails.status, ['sent', 'replied']), gte(outboundEmails.sentAt, since))),
+        db
+          .selectDistinct({ userId: emailMessages.userId })
+          .from(emailMessages)
+          .where(and(eq(emailMessages.direction, 'out'), gte(emailMessages.at, since))),
+      ]);
+      return [...new Set([...emails, ...answers].map(r => r.userId))];
     },
 
-    /** Sent emails still waiting for an answer, oldest first. */
-    async openSent(userId: string, since: Date): Promise<SentRef[]> {
-      const rows = await db
-        .select({
-          id: outboundEmails.id,
-          threadId: outboundEmails.threadId,
-          toEmail: outboundEmails.toEmail,
-          messageId: outboundEmails.messageId,
-        })
-        .from(outboundEmails)
-        .where(
-          and(
-            eq(outboundEmails.userId, userId),
-            eq(outboundEmails.status, 'sent'),
-            isNotNull(outboundEmails.messageId),
-            gte(outboundEmails.sentAt, since),
+    /**
+     * What incoming mail can answer, oldest first: emails sent since then (answered ones too, a conversation goes on)
+     * and the user's own answers in their threads.
+     */
+    async sentRefs(userId: string, since: Date): Promise<SentRef[]> {
+      const [emails, answers] = await Promise.all([
+        db
+          .select({
+            id: outboundEmails.id,
+            threadId: outboundEmails.threadId,
+            toEmail: outboundEmails.toEmail,
+            messageId: outboundEmails.messageId,
+            at: outboundEmails.sentAt,
+          })
+          .from(outboundEmails)
+          .where(
+            and(
+              eq(outboundEmails.userId, userId),
+              inArray(outboundEmails.status, ['sent', 'replied']),
+              isNotNull(outboundEmails.messageId),
+              gte(outboundEmails.sentAt, since),
+            ),
           ),
-        )
-        .orderBy(asc(outboundEmails.sentAt));
-      return rows.map(r => ({ ...r, messageId: r.messageId! }));
+        db
+          .select({
+            id: emailMessages.emailId,
+            threadId: emailMessages.threadId,
+            toEmail: emailMessages.address,
+            messageId: emailMessages.messageId,
+            at: emailMessages.at,
+          })
+          .from(emailMessages)
+          .where(
+            and(
+              eq(emailMessages.userId, userId),
+              eq(emailMessages.direction, 'out'),
+              isNotNull(emailMessages.messageId),
+              gte(emailMessages.at, since),
+            ),
+          ),
+      ]);
+      return [...emails, ...answers]
+        .sort((a, b) => a.at!.getTime() - b.at!.getTime())
+        .map(({ at: _at, ...r }) => ({ ...r, messageId: r.messageId! }));
+    },
+
+    /** Who answered since then, by the reply events: their mails are looked up once when their text was not kept. */
+    async repliedFrom(userId: string, since: Date): Promise<string[]> {
+      const rows = await db
+        .select({ detail: emailEvents.detail })
+        .from(emailEvents)
+        .where(and(eq(emailEvents.userId, userId), eq(emailEvents.type, 'replied'), gte(emailEvents.createdAt, since)));
+      return [...new Set(rows.flatMap(r => (typeof r.detail.from === 'string' ? [r.detail.from] : [])))];
     },
 
     /** Marks every sent email of a thread replied or bounced (the answer may quote any of them). */

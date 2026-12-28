@@ -61,8 +61,6 @@ export const outreachArea = {
   outboxScreen: {
     title: 'ਆਊਟਬਾਕਸ',
     subtitle: 'ਹਰ ਮਨਜ਼ੂਰ ਈਮੇਲ ਅਤੇ ਉਸ ਦੇ ਫਾਲੋ-ਅੱਪ। ਜਵਾਬ ਅਤੇ ਬਾਊਂਸ ਹਰ 10 ਮਿੰਟ ਬਾਅਦ ਤੁਹਾਡੇ ਇਨਬਾਕਸ ਤੋਂ ਪੜ੍ਹੇ ਜਾਂਦੇ ਹਨ।',
-    threadOne: '{{n}} ਥ੍ਰੈੱਡ',
-    threadMany: '{{n}} ਥ੍ਰੈੱਡ',
     ofTotal: '{{total}} ਵਿੱਚੋਂ {{shown}}',
     olderNotLoaded: 'ਪੁਰਾਣੇ ਥ੍ਰੈੱਡ ਹਾਲੇ ਲੋਡ ਨਹੀਂ ਹੋਏ',
     loadOlder: 'ਪੁਰਾਣੇ ਥ੍ਰੈੱਡ ਲੋਡ ਕਰੋ',
@@ -89,14 +87,11 @@ export const outreachArea = {
     followUpDays: 'ਤੁਹਾਡੇ ਭੇਜਣ ਦੇ ਦਿਨ ਆਉਣ ਤੇ ਫਾਲੋ-ਅੱਪ',
     followUpNow: 'ਹੁਣ ਫਾਲੋ-ਅੱਪ',
     sentAt: '{{when}} ਭੇਜੀ ਗਈ',
-    rowLabel: '{{company}} ਵਿੱਚ {{name}} ਨਾਲ ਥ੍ਰੈੱਡ ਖੋਲ੍ਹੋ',
   },
   thread: {
-    back: 'ਪਿੱਛੇ',
     toLine: '{{who}} ਨੂੰ',
     notFoundTitle: 'ਥ੍ਰੈੱਡ ਨਹੀਂ ਮਿਲਿਆ',
     notFoundBody: 'ਹੋ ਸਕਦਾ ਹੈ ਇਹ ਲੋਡ ਕੀਤੇ ਥ੍ਰੈੱਡਾਂ ਤੋਂ ਪੁਰਾਣਾ ਹੋਵੇ, ਜਾਂ ਹਟਾ ਦਿੱਤਾ ਗਿਆ ਹੋਵੇ।',
-    stepLoadError: 'ਇਹ ਈਮੇਲ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੀ',
     notSentYet: 'ਹਾਲੇ ਭੇਜੀ ਨਹੀਂ ਗਈ। ਰੱਦ ਕਰਨ ਨਾਲ ਪੂਰਾ ਥ੍ਰੈੱਡ ਰੁਕ ਜਾਂਦਾ ਹੈ।',
     followUpsWaiting: 'ਉਡੀਕ ਵਿੱਚ ਪਏ ਫਾਲੋ-ਅੱਪ ਰੋਕੇ ਜਾ ਸਕਦੇ ਹਨ।',
     cancelEmail: 'ਇਹ ਈਮੇਲ ਰੱਦ ਕਰੋ',

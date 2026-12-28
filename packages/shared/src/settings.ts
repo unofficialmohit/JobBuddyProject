@@ -88,6 +88,13 @@ export const sendingRulesSchema = z
 export type SendingRulesInput = z.input<typeof sendingRulesSchema>;
 export type SendingRules = z.output<typeof sendingRulesSchema>;
 
+/* ---------- Job lists ---------- */
+export const jobListSettingsSchema = z.object({
+  /** leave out jobs that were emailed; a job the company posts again shows up again */
+  hideEmailed: z.boolean(),
+});
+export type JobListSettings = z.infer<typeof jobListSettingsSchema>;
+
 /* ---------- Provider API keys (Hunter, Tomba, Apollo, …) ---------- */
 // Each field: string → set/replace, null → clear the user override (fall back to .env), omitted → keep.
 const providerSchema = <F extends readonly string[]>(fields: F) =>
@@ -116,6 +123,7 @@ export type SettingsView = {
   ai: { enabled: false } | { enabled: true; provider: string; model: string; apiKey: SecretState };
   smtp: null | (Omit<SmtpSettingsInput, 'password'> & { password: SecretState });
   sending: SendingRules;
+  jobs: JobListSettings;
   providers: Record<ProviderName, Record<string, SecretState>>;
 };
 

@@ -1,9 +1,11 @@
 export * from '@shared/app-update';
 export * from '@shared/auth';
 export * from '@shared/contacts';
+export * from '@shared/conversation';
 export * from '@shared/dates';
 export * from '@shared/enums';
 export * from '@shared/errors';
+export * from '@shared/job-resume';
 export * from '@shared/jobs';
 export * from '@shared/key-import';
 export * from '@shared/outreach';
@@ -12,3 +14,4 @@ export * from '@shared/schedule';
 export * from '@shared/settings';
 export * from '@shared/skills';
 export * from '@shared/system';
+export * from '@shared/threads';

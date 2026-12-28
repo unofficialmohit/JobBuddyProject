@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalJobHash, dedupeBatch, findSameOpening, gapsToFill, sameOpening } from '@core/modules/jobs/dedupe';
+import {
+  canonicalJobHash,
+  dedupeBatch,
+  findSameOpening,
+  gapsToFill,
+  isRepost,
+  repostPatch,
+  sameOpening,
+} from '@core/modules/jobs/dedupe';
 import type { NormalizedJob } from '@core/modules/jobs/types';
 
 const job = (over: Partial<NormalizedJob>): NormalizedJob => ({
@@ -133,6 +141,37 @@ describe('duplicate jobs across boards', () => {
     expect(gaps).not.toHaveProperty('location');
     expect(findSameOpening({ ...incoming, title: 'Backend Developer' }, stored)).toBeNull();
     expect(gapsToFill({ ...stored[0]!, ...incoming }, incoming)).toBeNull();
+  });
+});
+
+describe('an opening posted again', () => {
+  const day = (n: number) => new Date(Date.UTC(2026, 11, n));
+  const stored = {
+    source: 'greenhouse' as const,
+    externalId: '100',
+    postedAt: day(1),
+    createdAt: day(1),
+    lastSeenAt: day(10),
+  };
+  const listing = (over: Partial<NormalizedJob>) =>
+    job({ source: 'greenhouse', externalId: '101', postedAt: day(12), ...over });
+
+  it('is a new listing on the same board, or a newer one on another board after it was gone', () => {
+    expect(isRepost(stored, listing({}))).toBe(true);
+    expect(isRepost(stored, listing({ externalId: '100' }))).toBe(false); // the same listing with a renewed date
+    expect(isRepost(stored, listing({ postedAt: day(1) }))).toBe(false); // the same opening listed twice on one day
+    expect(isRepost(stored, listing({ postedAt: null }))).toBe(false);
+    expect(isRepost(stored, listing({ source: 'jooble' }))).toBe(false); // boards copy each other days later
+    expect(isRepost(stored, listing({ source: 'jooble', postedAt: day(14) }))).toBe(true);
+  });
+
+  it('takes the new link and text, and keeps the longer text over a snippet', () => {
+    const before = { description: 'React role '.repeat(40) };
+    const patch = repostPatch(before, listing({ description: 'React role '.repeat(38), url: 'https://acme.dev/101' }));
+    expect(patch).toMatchObject({ externalId: '101', url: 'https://acme.dev/101', postedAt: day(12) });
+    expect(patch).toHaveProperty('description');
+    expect(patch).not.toHaveProperty('salaryMin'); // none given: the known one stays
+    expect(repostPatch(before, listing({ description: 'React…' }))).not.toHaveProperty('description');
   });
 });
 

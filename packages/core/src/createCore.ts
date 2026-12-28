@@ -1,6 +1,6 @@
-import { resumeMatches, type Db } from '@jobbuddy/db';
-import { and, desc, eq } from 'drizzle-orm';
+import type { Db } from '@jobbuddy/db';
 import type { CoreConfig } from '@core/config';
+import { createCompaniesService } from '@core/modules/companies/service';
 import { createContactsService } from '@core/modules/contacts/service';
 import { createMxCheck, type MxCheck } from '@core/modules/contacts/website';
 import type { CompanySite } from '@core/modules/jobs/career-pages';
@@ -14,14 +14,14 @@ import { createImapReader, type InboxReader } from '@core/modules/outreach/inbox
 import { createSmtpMailer, type Mailer } from '@core/modules/outreach/mailer';
 import { startOutreachScheduler, type OutreachSchedulerOptions } from '@core/modules/outreach/scheduler';
 import { createOutreachService } from '@core/modules/outreach/service';
+import { createJobResumeService } from '@core/modules/profile/job-resume';
 import { createResumeService } from '@core/modules/profile/resume';
 import { createLocks } from '@core/modules/scheduler/locks';
 import { complete } from '@core/modules/ai/client';
 import { listModels } from '@core/modules/ai/models';
-import { matchResume } from '@core/modules/ai/tailor';
 import type { AiProvider } from '@jobbuddy/shared';
 import { parseResumeWithAi, parseResumeWithPatterns } from '@core/modules/ai/resume';
-import type { DirectSendInput, EmailDetail, ResumeMatch, ResumeParseResult } from '@jobbuddy/shared';
+import type { DirectSendInput, EmailDetail, MailMessage, ReplyInput, ResumeParseResult } from '@jobbuddy/shared';
 import { createAuthService } from '@core/modules/auth/service';
 import { createProfileService } from '@core/modules/profile/service';
 import { createSettingsService } from '@core/modules/settings/service';
@@ -85,14 +85,19 @@ export function createCore(db: Db, config: CoreConfig, deps: CoreDeps = {}) {
     now: deps.now,
     log: msg => log(`[outreach] ${msg}`),
   });
+  const jobResumes = createJobResumeService(db, { http, settings, profile, jobs, resume });
   const locks = createLocks(db);
   return {
     auth: createAuthService(db, config),
     profile,
     settings,
     jobs,
+    /** companies the user blocked */
+    companies: createCompaniesService(db, { outreach }),
     contacts,
     resume,
+    /** the resume of one job: picked, uploaded or written for it, and how well it fits the posting */
+    jobResumes,
     outreach,
     engine,
     /** the optional Python worker client (null when SCRAPER_URL is not set) */
@@ -144,48 +149,17 @@ export function createCore(db: Db, config: CoreConfig, deps: CoreDeps = {}) {
       return { reply: reply.slice(0, 50) };
     },
 
-    /** Reads one resume against one job with AI and lists what the resume is missing. Nothing is saved. */
-    async resumeMatch(userId: string, jobId: string, resumeId: string): Promise<ResumeMatch> {
-      const creds = await settings.getAiCredentials(userId);
-      if (!creds) throw new AppError('SETUP_REQUIRED', 'Set up an AI provider in settings first.');
-      const job = await jobs.get(userId, jobId);
-      if (!(await resume.owns(userId, resumeId))) throw new AppError('NOT_FOUND', 'Resume not found');
-      const file = await resume.file(userId, resumeId);
-      if (!file?.text.trim())
-        throw new AppError('VALIDATION', 'This resume has no readable text. Upload it again as a text PDF.');
-      if (!job.description.trim()) throw new AppError('VALIDATION', 'This job has no description to compare against.');
-      const result = await matchResume(http, creds, file.text, {
-        title: job.title,
-        company: job.company,
-        description: job.description,
-      });
-      // only a successful answer gets here: it replaces the saved one for this job and resume
-      const checkedAt = new Date();
-      await db
-        .insert(resumeMatches)
-        .values({ userId, jobId, resumeId, result, checkedAt })
-        .onConflictDoUpdate({
-          target: [resumeMatches.userId, resumeMatches.jobId, resumeMatches.resumeId],
-          set: { result, checkedAt },
-        });
-      return { resumeId, ...result, checkedAt: checkedAt.toISOString() };
-    },
-
-    /** The saved resume matches for one job, one per resume, newest first. */
-    async resumeMatches(userId: string, jobId: string): Promise<ResumeMatch[]> {
-      const rows = await db
-        .select()
-        .from(resumeMatches)
-        .where(and(eq(resumeMatches.userId, userId), eq(resumeMatches.jobId, jobId)))
-        .orderBy(desc(resumeMatches.checkedAt));
-      return rows.map(r => ({ resumeId: r.resumeId, ...r.result, checkedAt: r.checkedAt.toISOString() }));
-    },
-
     /** Sends one email for a job now, outside any campaign, and returns it as saved. */
     async sendJobEmail(userId: string, jobId: string, input: DirectSendInput): Promise<EmailDetail> {
       const { row, attach } = await outreach.directEmail(userId, jobId, input);
       const id = await engine.sendDirect(userId, row, attach);
       return outreach.get(userId, id);
+    },
+
+    /** Answers in an email's thread now, as part of the same conversation. */
+    async replyToEmail(userId: string, emailId: string, input: ReplyInput): Promise<MailMessage> {
+      const attach = await outreach.replyAttachment(userId, emailId, input.resumeId);
+      return engine.reply(userId, emailId, input, attach);
     },
 
     /** Models the provider offers for this key: the typed one, else the saved one for that provider. */

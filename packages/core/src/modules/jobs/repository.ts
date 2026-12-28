@@ -1,5 +1,6 @@
 import {
   and,
+  count,
   desc,
   eq,
   getTableColumns,
@@ -14,11 +15,22 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
-import { companies, jobMatches, jobs, profiles, refreshRuns, siteChecks, siteScans, type Db } from '@jobbuddy/db';
+import {
+  blockedCompanies,
+  companies,
+  jobMatches,
+  jobs,
+  outboundEmails,
+  profiles,
+  refreshRuns,
+  siteChecks,
+  siteScans,
+  type Db,
+} from '@jobbuddy/db';
 import type { JobListQuery, MatchStatus, RefreshResult } from '@jobbuddy/shared';
 import type { AtsType, Board, NormalizedJob } from '@core/modules/jobs/types';
 import { companyKey } from '@core/modules/jobs/text';
-import { findSameOpening, gapsToFill } from '@core/modules/jobs/dedupe';
+import { findSameOpening, gapsToFill, isRepost, repostPatch } from '@core/modules/jobs/dedupe';
 import { createLocks } from '@core/modules/scheduler/locks';
 import type { MatchResult } from '@core/modules/matching/score';
 
@@ -59,6 +71,7 @@ const jobColumns = {
   hash: jobs.hash,
   fetchedAt: jobs.fetchedAt,
   lastSeenAt: jobs.lastSeenAt,
+  repostedAt: jobs.repostedAt,
   archived: jobs.archived,
   createdAt: jobs.createdAt,
   company: companies.name,
@@ -84,6 +97,35 @@ function decodeCursor(raw: string | undefined): Cursor | null {
 
 export function createJobsRepository(db: Db) {
   const locks = createLocks(db);
+
+  /** The job's company is not one the user blocked (for a query over jobs). */
+  const notBlocked = (userId: string) =>
+    notExists(
+      db
+        .select({ one: sql`1` })
+        .from(blockedCompanies)
+        .where(and(eq(blockedCompanies.userId, userId), eq(blockedCompanies.companyId, jobs.companyId))),
+    );
+
+  /**
+   * No email about the job reached the company yet. A bounced email did not, and an email about an earlier posting
+   * of the same opening does not count for the new one.
+   */
+  const notEmailed = (userId: string) =>
+    notExists(
+      db
+        .select({ one: sql`1` })
+        .from(outboundEmails)
+        .where(
+          and(
+            eq(outboundEmails.userId, userId),
+            eq(outboundEmails.jobId, jobs.id),
+            inArray(outboundEmails.status, ['sent', 'replied']),
+            or(isNull(jobs.repostedAt), gte(outboundEmails.sentAt, jobs.repostedAt)),
+          ),
+        ),
+    );
+
   return {
     /* ---------- companies & boards ---------- */
 
@@ -166,7 +208,8 @@ export function createJobsRepository(db: Db) {
 
     /**
      * Stores a deduped batch. New jobs are inserted; ones already stored (same fingerprint, or same source id)
-     * are only marked as seen again. Returns hash → job id for every job in the batch, and how many were new.
+     * are only marked as seen again, or as posted again when the company opened a new listing for them. Returns
+     * hash → job id for every job in the batch, and how many were new.
      */
     async storeJobs(
       batch: Map<string, NormalizedJob>,
@@ -179,7 +222,7 @@ export function createJobsRepository(db: Db) {
       );
 
       let added = 0;
-      /** stored jobs that got a field they lacked (a description, salary…): their scores are out of date */
+      /** stored jobs whose fields changed (a description they lacked, a new listing…): their scores are out of date */
       const filled: string[] = [];
       for (const part of chunks(entries)) {
         const hashes = part.map(([h]) => h);
@@ -217,6 +260,16 @@ export function createJobsRepository(db: Db) {
           if (stored) {
             ids.set(hash, stored.id);
             seenIds.push(stored.id);
+            // the new listing's id may already belong to another stored job: then that one stands for it
+            const taken = bySourceId.get(`${j.source}:${j.externalId}`);
+            if (isRepost(stored, j) && (!taken || taken.id === stored.id)) {
+              await db
+                .update(jobs)
+                .set({ ...repostPatch(stored, j), repostedAt: new Date() })
+                .where(eq(jobs.id, stored.id));
+              filled.push(stored.id);
+              continue;
+            }
             // a later copy (another board's, or the same board's read in more detail) may know what the stored one
             // does not: salary, full text, date. Only empty or much shorter fields are filled.
             const gaps = gapsToFill(stored, j);
@@ -368,9 +421,12 @@ export function createJobsRepository(db: Db) {
     async list(
       userId: string,
       q: JobListQuery,
+      opts: { hideEmailed: boolean },
     ): Promise<{ rows: ListedRow[]; nextCursor: string | null; total: number }> {
       const filters: (SQL | undefined)[] = [
         eq(jobMatches.userId, userId),
+        notBlocked(userId),
+        opts.hideEmailed ? notEmailed(userId) : undefined,
         or(eq(jobs.archived, false), eq(jobMatches.status, 'shortlisted')),
         q.bucket?.length ? inArray(jobMatches.bucket, q.bucket) : undefined,
         // dismissed jobs are hidden unless asked for
@@ -428,6 +484,35 @@ export function createJobsRepository(db: Db) {
         .where(and(eq(jobMatches.userId, userId), eq(jobMatches.jobId, jobId)))
         .limit(1);
       return row ?? null;
+    },
+
+    /** Where the user stands with a company: blocked or not, and how many emails still wait to go to it. */
+    async companyState(userId: string, companyId: string): Promise<{ blocked: boolean; waiting: number }> {
+      const [blocked, [waiting]] = await Promise.all([
+        db
+          .select({ companyId: blockedCompanies.companyId })
+          .from(blockedCompanies)
+          .where(and(eq(blockedCompanies.userId, userId), eq(blockedCompanies.companyId, companyId))),
+        db
+          .select({ n: count() })
+          .from(outboundEmails)
+          .where(
+            and(
+              eq(outboundEmails.userId, userId),
+              eq(outboundEmails.companyId, companyId),
+              inArray(outboundEmails.status, ['draft', 'queued']),
+            ),
+          ),
+      ]);
+      return { blocked: blocked.length > 0, waiting: waiting?.n ?? 0 };
+    },
+
+    async blockedCompanyIds(userId: string): Promise<Set<string>> {
+      const rows = await db
+        .select({ id: blockedCompanies.companyId })
+        .from(blockedCompanies)
+        .where(eq(blockedCompanies.userId, userId));
+      return new Set(rows.map(r => r.id));
     },
 
     async setAiScore(userId: string, jobId: string, score: number, reason: string): Promise<void> {

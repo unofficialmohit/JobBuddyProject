@@ -20,7 +20,6 @@ export const manageArea = {
     empty: 'ਕੋਈ ਨੌਕਰੀ ਸਰੋਤ ਨਹੀਂ',
   },
   settingsScreen: {
-    sectionApp: 'ਐਪ',
     language: 'ਭਾਸ਼ਾ',
     languageDevice: 'ਫ਼ੋਨ ਵਾਲੀ',
     theme: 'ਥੀਮ',

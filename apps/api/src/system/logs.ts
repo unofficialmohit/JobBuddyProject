@@ -1,5 +1,5 @@
 import { format } from 'node:util';
-import type { LogLevel, LogLine, RuntimeLogs } from '@jobbuddy/shared';
+import type { ClearedLogs, LogLevel, LogLine, RuntimeLogs } from '@jobbuddy/shared';
 
 /*
  * Everything this server logs since it started, kept in memory (last 2000 lines) so Settings → System can show it.
@@ -63,6 +63,8 @@ export type LogBuffer = {
   add: (level: LogLevel, message: string) => void;
   /** lines after `after`; a cursor past the newest line means the server restarted, so everything is returned */
   since: (after: number) => RuntimeLogs;
+  /** forgets every line; the numbering goes on, so cursors stay valid */
+  clear: () => ClearedLogs;
 };
 
 export function createLogBuffer(now: () => Date = () => new Date()): LogBuffer {
@@ -85,6 +87,10 @@ export function createLogBuffer(now: () => Date = () => new Date()): LogBuffer {
         reset,
         available: true,
       };
+    },
+    clear() {
+      lines.length = 0;
+      return { nextAfter: seq };
     },
   };
 }

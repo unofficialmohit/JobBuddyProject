@@ -2,6 +2,7 @@ import { aboutArea } from '@mobile/i18n/zh/about';
 import { accountArea } from '@mobile/i18n/zh/accountArea';
 import { base } from '@mobile/i18n/zh/base';
 import { campaignArea } from '@mobile/i18n/zh/campaignArea';
+import { conversationArea } from '@mobile/i18n/zh/conversationArea';
 import { findersArea } from '@mobile/i18n/zh/finders';
 import { jobsArea } from '@mobile/i18n/zh/jobsArea';
 import { manageArea } from '@mobile/i18n/zh/manageArea';
@@ -28,4 +29,5 @@ export const zh = {
   ...jobToolsArea,
   ...siteScanArea,
   ...aboutArea,
+  ...conversationArea,
 } satisfies Strings;

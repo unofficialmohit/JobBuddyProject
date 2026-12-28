@@ -61,8 +61,6 @@ export const outreachArea = {
   outboxScreen: {
     title: '送信箱',
     subtitle: '承認したメールとフォローアップの一覧です。返信と不達通知は10分ごとに受信箱から読み取ります。',
-    threadOne: '{{n}}スレッド',
-    threadMany: '{{n}}スレッド',
     ofTotal: '{{total}}件中{{shown}}件',
     olderNotLoaded: '古いスレッドはまだ読み込まれていません',
     loadOlder: '古いスレッドを読み込む',
@@ -89,14 +87,11 @@ export const outreachArea = {
     followUpDays: '送信する曜日になったらフォローアップ',
     followUpNow: '今すぐフォローアップ',
     sentAt: '{{when}}に送信',
-    rowLabel: '{{company}}の{{name}}さんとのスレッドを開く',
   },
   thread: {
-    back: '戻る',
     toLine: '宛先：{{who}}',
     notFoundTitle: 'スレッドが見つかりません',
     notFoundBody: '読み込み済みの範囲より古いか、削除された可能性があります。',
-    stepLoadError: 'このメールを読み込めませんでした',
     notSentYet: 'まだ送信されていません。キャンセルするとスレッド全体が止まります。',
     followUpsWaiting: '待機中のフォローアップは停止できます。',
     cancelEmail: 'このメールをキャンセル',

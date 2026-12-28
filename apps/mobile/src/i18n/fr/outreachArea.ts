@@ -62,8 +62,6 @@ export const outreachArea = {
     title: 'Envois',
     subtitle:
       'Chaque e-mail approuvé et ses relances. Les réponses et les rejets sont lus dans votre boîte de réception toutes les 10 minutes.',
-    threadOne: '{{n}} fil',
-    threadMany: '{{n}} fils',
     ofTotal: '{{shown}} sur {{total}}',
     olderNotLoaded: 'Les fils plus anciens ne sont pas encore chargés',
     loadOlder: 'Charger les fils plus anciens',
@@ -90,14 +88,11 @@ export const outreachArea = {
     followUpDays: 'Relance dès que vos jours d’envoi le permettent',
     followUpNow: 'Relance immédiate',
     sentAt: 'Envoyé {{when}}',
-    rowLabel: 'Ouvrir le fil avec {{name}} chez {{company}}',
   },
   thread: {
-    back: 'Retour',
     toLine: 'À {{who}}',
     notFoundTitle: 'Fil introuvable',
     notFoundBody: 'Il est peut-être plus ancien que ce qui est chargé, ou il a été supprimé.',
-    stepLoadError: 'Impossible de charger cet e-mail',
     notSentYet: 'Pas encore envoyé. L’annulation arrête tout le fil.',
     followUpsWaiting: 'Les relances encore en attente peuvent être arrêtées.',
     cancelEmail: 'Annuler cet e-mail',

@@ -10,7 +10,6 @@ export const manageArea = {
     },
     title: 'Настройки',
     sections: {
-      appearance: 'Оформление',
       profile: 'Профиль',
       resume: 'Резюме',
       email: 'Почтовый аккаунт',

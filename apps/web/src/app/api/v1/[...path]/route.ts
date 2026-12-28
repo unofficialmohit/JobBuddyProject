@@ -48,11 +48,13 @@ async function forward(req: NextRequest, ctx: RouteContext<'/api/v1/[...path]'>)
   }
   if (upstream.status === 204) return new NextResponse(null, { status: 204 });
   const contentType = upstream.headers.get('content-type') ?? 'application/json';
+  const disposition = upstream.headers.get('content-disposition'); // a file's name
   return new NextResponse(upstream.body, {
     status: upstream.status,
     headers: {
       'content-type': contentType,
       'cache-control': 'no-store',
+      ...(disposition ? { 'content-disposition': disposition } : {}),
       // live progress streams (text/event-stream) pass through unbuffered
       ...(contentType.startsWith('text/event-stream') ? { 'x-accel-buffering': 'no' } : {}),
     },

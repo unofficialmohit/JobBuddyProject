@@ -12,6 +12,7 @@ import type {
   JobSourcesInput,
   JobSourceStatus,
   AiFit,
+  BlockedCompany,
   ContactView,
   DiscoveryResult,
   DiscoveryStepName,
@@ -38,6 +39,7 @@ import type {
 } from '@jobbuddy/shared';
 import { api, openEventStream, SLOW_TIMEOUT_MS } from '@mobile/api/client';
 import { qk } from '@mobile/api/keys';
+import { useOutreachMutation } from '@mobile/features/outreach/api';
 
 export type JobFilters = {
   bucket: MatchBucket[];
@@ -363,13 +365,6 @@ export const useJobCampaigns = (jobId: string | null) =>
     queryFn: async () => (await api<{ campaigns: JobCampaign[] }>(`/jobs/${jobId}/campaigns`)).campaigns,
   });
 
-/** Every email about this job, campaign and direct, newest first. */
-export const useJobEmails = (jobId: string) =>
-  useQuery({
-    queryKey: qk.jobEmails(jobId),
-    queryFn: async () => (await api<{ emails: EmailView[] }>(`/jobs/${jobId}/emails`)).emails,
-  });
-
 /** The saved resume matches for this job: the last successful check per resume. */
 export const useResumeMatches = (jobId: string) =>
   useQuery({
@@ -431,10 +426,9 @@ export const useRephraseEmail = (jobId: string) =>
   });
 
 /** Sends one email for this job now, outside any campaign. */
-export function useSendJobEmail(jobId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: DirectSendInput) =>
+export const useSendJobEmail = (jobId: string) =>
+  useOutreachMutation(
+    async (input: DirectSendInput) =>
       (
         await api<{ email: EmailView }>(`/jobs/${jobId}/send`, {
           method: 'POST',
@@ -442,12 +436,34 @@ export function useSendJobEmail(jobId: string) {
           timeoutMs: SLOW_TIMEOUT_MS,
         })
       ).email,
-    onSuccess: () =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: qk.jobEmails(jobId) }),
-        client.invalidateQueries({ queryKey: qk.jobEmailed(jobId) }),
-        client.invalidateQueries({ queryKey: qk.emails() }),
-        client.invalidateQueries({ queryKey: qk.summary }),
-      ]),
+    { sends: true },
+  );
+
+/* ---------- blocked companies ---------- */
+
+export const useBlockedCompanies = () =>
+  useQuery({
+    queryKey: qk.blockedCompanies,
+    queryFn: async () => (await api<{ blocked: BlockedCompany[] }>('/companies/blocked')).blocked,
+  });
+
+/** Blocks or unblocks a company: its jobs leave the lists, or come back. */
+export function useBlockCompany() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, block, cancelEmails = false }: { id: string; block: boolean; cancelEmails?: boolean }) =>
+      api<{ blocked: BlockedCompany[]; cancelled?: number }>(
+        `/companies/${id}/block`,
+        block ? { method: 'PUT', body: { cancelEmails } } : { method: 'DELETE' },
+      ),
+    onSuccess: ({ blocked, cancelled }) => {
+      client.setQueryData(qk.blockedCompanies, blocked);
+      const changed = [
+        qk.jobs(),
+        ['job'],
+        ...(cancelled ? [qk.emails(), qk.conversation(), qk.campaigns, qk.summary] : []),
+      ];
+      for (const queryKey of changed) void client.invalidateQueries({ queryKey });
+    },
   });
 }

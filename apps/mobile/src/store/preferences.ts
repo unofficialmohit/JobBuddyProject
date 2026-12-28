@@ -9,9 +9,15 @@ export type ThemeChoice = 'system' | 'light' | 'dark';
 type PreferencesState = {
   language: Language | null;
   theme: ThemeChoice;
+  /** the first-open pages (language, theme) were answered */
+  introDone: boolean;
   setLanguage: (language: Language) => void;
   setTheme: (theme: ThemeChoice) => void;
+  finishIntro: () => void;
 };
+
+/** Someone who already used the app (they signed in, or chose something) before it had first-open pages. */
+const usedBefore = ['session', 'preferences'].some(name => mmkvStorage.getItem(name) !== null);
 
 /** Choices kept on this phone only. A null language means: follow the phone's language. */
 export const usePreferences = create<PreferencesState>()(
@@ -19,8 +25,10 @@ export const usePreferences = create<PreferencesState>()(
     set => ({
       language: null,
       theme: 'system',
+      introDone: usedBefore,
       setLanguage: language => set({ language }),
       setTheme: theme => set({ theme }),
+      finishIntro: () => set({ introDone: true }),
     }),
     { name: 'preferences', storage: createJSONStorage(() => mmkvStorage) },
   ),

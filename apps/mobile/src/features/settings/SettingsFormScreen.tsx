@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { FileJson } from 'lucide-react-native';
+import { FileJson, Plus } from 'lucide-react-native';
 import { Button, Screen, Text } from '@mobile/components/ui';
 import { AiForm } from '@mobile/features/settings/forms/AiForm';
 import { ProfileForm } from '@mobile/features/settings/forms/ProfileForm';
@@ -9,6 +9,7 @@ import { ResumesManager } from '@mobile/features/resumes/ResumesManager';
 import { SendingForm } from '@mobile/features/settings/forms/SendingForm';
 import { SmtpForm } from '@mobile/features/settings/forms/SmtpForm';
 import { BackBar } from '@mobile/features/settings/parts/BackBar';
+import { HideEmailedSwitch } from '@mobile/features/settings/parts/HideEmailedSwitch';
 import { tx } from '@mobile/i18n';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing } from '@mobile/theme';
@@ -17,6 +18,7 @@ import { leave } from '@mobile/navigation/actions';
 export function SettingsFormScreen({ navigation, route }: AppScreen<'SettingsForm'>) {
   const { form } = route.params;
   const done = () => leave(navigation);
+  const addResume = () => navigation.navigate('AddResume');
   const [importing, setImporting] = useState(false);
   return (
     <Screen
@@ -36,6 +38,14 @@ export function SettingsFormScreen({ navigation, route }: AppScreen<'SettingsFor
                 label={tx('keyImport.button')}
                 onPress={() => setImporting(true)}
               />
+            ) : form === 'resume' ? (
+              <Button
+                size="sm"
+                icon={Plus}
+                label={tx('resumes.addShort')}
+                accessibilityHint={tx('resumes.addTitle')}
+                onPress={addResume}
+              />
             ) : undefined
           }
         />
@@ -46,8 +56,13 @@ export function SettingsFormScreen({ navigation, route }: AppScreen<'SettingsFor
       </Text>
       <View>
         {form === 'ai' ? <AiForm onDone={done} /> : null}
-        {form === 'resume' ? <ResumesManager /> : null}
-        {form === 'profile' ? <ProfileForm onDone={done} /> : null}
+        {form === 'resume' ? <ResumesManager onAdd={addResume} /> : null}
+        {form === 'profile' ? (
+          <>
+            <HideEmailedSwitch />
+            <ProfileForm onDone={done} />
+          </>
+        ) : null}
         {form === 'smtp' ? <SmtpForm onDone={done} /> : null}
         {form === 'sending' ? <SendingForm onDone={done} /> : null}
         {form === 'keys' ? (

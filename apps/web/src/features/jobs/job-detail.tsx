@@ -11,10 +11,12 @@ import { Button } from '@web/components/ui/button';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { useProfile, useSettings } from '@web/features/account/api';
 import { useAiScore, useJob, useJobAction, useJobDetails } from '@web/features/jobs/api';
-import { ResumeMatchBlock } from '@web/features/jobs/resume-match';
-import { SentHistory } from '@web/features/jobs/sent-history';
+import { BlockCompany, BlockedNote } from '@web/features/jobs/block-company';
 import { JobContacts } from '@web/features/jobs/job-contacts';
+import { JobResumeBlock } from '@web/features/jobs/job-resume';
+import { ResumeMatchBlock } from '@web/features/jobs/resume-match';
 import { sourceName } from '@web/features/jobs/labels';
+import { JobConversation } from '@web/features/outreach/conversation';
 import { DirectEmailDialog } from '@web/features/outreach/direct-email-dialog';
 import { JobCampaignAction } from '@web/features/outreach/job-campaign-action';
 import { ago, postedOn, salary, workModeLabel } from '@web/lib/format';
@@ -206,8 +208,10 @@ export function JobDetailView({ id, className }: { id: string; className?: strin
               </a>
             </Button>
           )}
+          {job.companyBlocked ? null : <BlockCompany job={job} />}
         </div>
         <ErrorNote error={act.error} />
+        {job.companyBlocked ? <BlockedNote job={job} /> : null}
       </header>
 
       <Block
@@ -228,6 +232,8 @@ export function JobDetailView({ id, className }: { id: string; className?: strin
       </Block>
 
       <AiFitBlock job={job} />
+
+      <JobResumeBlock jobId={job.id} />
 
       <ResumeMatchBlock jobId={job.id} />
 
@@ -270,7 +276,7 @@ export function JobDetailView({ id, className }: { id: string; className?: strin
         </Block>
       ) : null}
 
-      <SentHistory jobId={job.id} />
+      <JobConversation jobId={job.id} />
     </article>
   );
 }

@@ -20,7 +20,6 @@ export const manageArea = {
     empty: '没有职位来源',
   },
   settingsScreen: {
-    sectionApp: '应用',
     language: '语言',
     languageDevice: '跟随手机',
     theme: '主题',

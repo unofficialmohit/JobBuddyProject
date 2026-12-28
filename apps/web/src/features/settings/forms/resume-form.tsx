@@ -9,11 +9,10 @@ import { Field } from '@web/components/common/field';
 import { Input } from '@web/components/ui/input';
 import { useParseResume, useResume, useUploadResume } from '@web/features/account/api';
 import { FormActions } from '@web/features/settings/forms/form-actions';
+import { readResumeFile, resumeFileProblem } from '@web/features/resumes/file';
 import { day } from '@web/lib/format';
-import { pdfText, toBase64 } from '@web/lib/pdf-text';
 import { tx } from '@web/i18n';
 
-const MAX_BYTES = 2 * 1024 * 1024;
 type Stage = 'idle' | 'reading' | 'uploading' | 'parsing';
 const stageLabel = (stage: Stage) => (stage === 'idle' ? '' : tx(`settings.resume.stage.${stage}`));
 
@@ -35,12 +34,9 @@ export function ResumeForm({
   const [error, setError] = useState<string | null>(null);
 
   const pick = (f: File | undefined) => {
-    setError(null);
-    if (!f) return setFile(null);
-    if (f.type !== 'application/pdf' && !f.name.toLowerCase().endsWith('.pdf'))
-      return setError(tx('settings.resume.notPdf'));
-    if (f.size > MAX_BYTES) return setError(tx('settings.resume.tooBig'));
-    setFile(f);
+    const problem = f ? resumeFileProblem(f) : null;
+    setError(problem);
+    if (!problem) setFile(f ?? null);
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -52,17 +48,11 @@ export function ResumeForm({
     setError(null);
     try {
       setStage('reading');
-      const bytes = await file.arrayBuffer();
-      const text = await pdfText(bytes).catch(() => '');
+      const read = await readResumeFile(file);
       setStage('uploading');
-      await upload.mutateAsync({
-        fileName: file.name,
-        contentBase64: toBase64(bytes),
-        ...(link.trim() ? { publicLink: link.trim() } : {}),
-        ...(text ? { text } : {}),
-      });
+      await upload.mutateAsync({ ...read, ...(link.trim() ? { publicLink: link.trim() } : {}) });
       let parsed: ResumeData | null = null;
-      if (text) {
+      if (read.text) {
         setStage('parsing');
         parsed = (await parse.mutateAsync().catch(() => null))?.data ?? null;
       }
