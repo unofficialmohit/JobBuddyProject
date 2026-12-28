@@ -93,7 +93,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode((builtAt / 60000) as Integer)
         // CI passes the release tag (v1.2.3)
-        versionName(project.findProperty("appVersionName") ?: "1.0.5")
+        versionName(project.findProperty("appVersionName") ?: "1.0.6")
         buildConfigField("long", "BUILT_AT", "${builtAt}L")
         buildConfigField("String", "GIT_COMMIT", "\"${gitCommit}\"")
         if (rootProject.ext.jobbuddyScraper) {
