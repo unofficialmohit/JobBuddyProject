@@ -66,16 +66,17 @@ export type SendFailure = 'retry' | 'failed' | 'bounced';
  * What to do after a failed send:
  * - retry: temporary (4xx reply, network trouble, login trouble that a later try may not have)
  * - bounced: the server said the mailbox does not exist, so the address is suppressed
- * - failed: any other permanent (5xx) answer
+ * - failed: any other permanent (5xx) answer, or an address nodemailer refuses before it contacts the server
  */
 export function classifySendError(err: unknown): SendFailure {
-  const e = err as { responseCode?: number; code?: string; response?: string; message?: string };
+  const e = err as { responseCode?: number; code?: string; command?: string; response?: string; message?: string };
   const code = typeof e?.responseCode === 'number' ? e.responseCode : null;
   const text = `${e?.response ?? ''} ${e?.message ?? ''}`;
   if (code !== null && code >= 500) {
     if (code === 535 || code === 534 || code === 530) return 'retry'; // auth: the user may fix the App Password
     return /\b5\.1\.[01]\b|user unknown|no such user|does not exist/i.test(text) ? 'bounced' : 'failed';
   }
+  if (code === null && e?.code === 'EENVELOPE' && e.command === 'API') return 'failed';
   return 'retry';
 }
 

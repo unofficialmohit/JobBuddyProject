@@ -3,6 +3,7 @@ import platform
 import unittest
 import urllib.error
 import urllib.request
+from unittest import mock
 
 from tests.helpers import StubFetcher, fixture
 from jobbuddy_scraper import __version__, guess, server
@@ -106,6 +107,15 @@ class ServerTests(unittest.TestCase):
         self.assertEqual([e["email"] for e in body["emails"]], ["info@acme.dev"])
         self.assertIsNone(body["error"])
         self.assertGreaterEqual(body["pagesVisited"], 1)
+
+
+class StartTests(unittest.TestCase):
+    def test_start_does_not_wait_for_dns(self):
+        """HTTPServer looks its own name up when it opens the port; that can take longer than the app waits."""
+        with mock.patch("socket.getfqdn", side_effect=AssertionError("looked its own name up")):
+            thread = server.start(0, None, lambda: StubFetcher())
+        thread.server.shutdown()
+        thread.server.server_close()
 
 
 class NoTokenTests(unittest.TestCase):

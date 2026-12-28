@@ -1,0 +1,10 @@
+# iPhone (CPython 3.14, arm64): Scrapy's native packages. apps/mobile/scripts/ios-python-native.sh compiles
+# exactly these versions from source; it also holds the hash of each source archive, so change both together.
+# PyPI has no iOS build of lxml, cryptography and zope.interface. It has one of cffi, but iOS ends the app when
+# that one makes a callback (the first HTTPS request does): it writes code at run time, which iPhones forbid.
+cffi==2.1.1
+cryptography==51.0.1
+lxml==6.2.1
+zope.interface==8.7
+# w3lib 2.6 needs frostwork, a Rust package without iOS or Android builds
+w3lib==2.5.0

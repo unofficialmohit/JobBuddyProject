@@ -14,9 +14,6 @@
 # these by name, which R8 cannot see).
 -keep class com.unofficialmohit.jobbuddy.** { *; }
 
-# Embedded Node.js: JNI calls into these classes by name
--keep class com.janeasystems.** { *; }
-
 # Native modules reached through JNI or reflection
 -keep class com.facebook.react.turbomodule.** { *; }
 -keep class com.facebook.jni.** { *; }

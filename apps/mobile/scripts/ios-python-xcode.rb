@@ -1,5 +1,6 @@
 #!/usr/bin/env ruby
-# One-time, idempotent Xcode wiring for the embedded Python (run after scripts/ios-python.sh, before `pod install`).
+# Idempotent Xcode wiring for the embedded Python, needed once and after a change here (run after
+# scripts/ios-python.sh, before `pod install`).
 # Uses the xcodeproj gem that ships with CocoaPods:   ruby scripts/ios-python-xcode.rb
 # It adds to the JobBuddy target: JobBuddyScraper.m, Python.xcframework (linked + embedded), and a
 # "Process Python libraries" build phase that copies the standard library, app and app_packages into the app
@@ -36,22 +37,24 @@ unless python_group.files.any? { |f| f.path == 'Python.xcframework' }
   bf.settings = { 'ATTRIBUTES' => %w[CodeSignOnCopy RemoveHeadersOnCopy] }
 end
 
-unless target.shell_script_build_phases.any? { |p| p.name == 'Process Python libraries' }
-  phase = target.new_shell_script_build_phase('Process Python libraries')
-  phase.shell_path = '/bin/bash'
-  # app and app_packages hold jobbuddy_scraper and beautifulsoup4; install_python also converts and signs .so files
-  phase.shell_script = <<~SH
-    set -e
-    PY="$PROJECT_DIR/Python"
-    rsync -a --delete "$PY/app/" "$CODESIGNING_FOLDER_PATH/app/"
-    rsync -a --delete "$PY/app_packages/" "$CODESIGNING_FOLDER_PATH/app_packages/"
-    # unsigned CI builds: sign the native modules ad hoc (sideloading re-signs the app)
-    export EXPANDED_CODE_SIGN_IDENTITY="${EXPANDED_CODE_SIGN_IDENTITY:--}"
-    source "$PY/Python.xcframework/build/utils.sh"
-    install_python Python/Python.xcframework app app_packages
-  SH
-  phase.always_out_of_date = '1'
-end
+phase = target.shell_script_build_phases.find { |p| p.name == 'Process Python libraries' } ||
+        target.new_shell_script_build_phase('Process Python libraries')
+phase.shell_path = '/bin/bash'
+# app and app_packages hold jobbuddy_scraper and its dependencies; install_python also converts and signs .so files
+phase.shell_script = <<~SH
+  set -e
+  PY="$PROJECT_DIR/Python"
+  # the iPhone's own set has Scrapy, whose native modules do not load in the simulator
+  PACKAGES="$PY/app_packages.$PLATFORM_NAME"
+  [ -d "$PACKAGES" ] || PACKAGES="$PY/app_packages"
+  rsync -a --delete "$PY/app/" "$CODESIGNING_FOLDER_PATH/app/"
+  rsync -a --delete "$PACKAGES/" "$CODESIGNING_FOLDER_PATH/app_packages/"
+  # unsigned CI builds: sign the native modules ad hoc (sideloading re-signs the app)
+  export EXPANDED_CODE_SIGN_IDENTITY="${EXPANDED_CODE_SIGN_IDENTITY:--}"
+  source "$PY/Python.xcframework/build/utils.sh"
+  install_python Python/Python.xcframework app app_packages
+SH
+phase.always_out_of_date = '1'
 
 # Python's C extension modules need these; a user script phase must be allowed to write into the app bundle
 target.build_configurations.each do |c|

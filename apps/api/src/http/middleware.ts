@@ -9,7 +9,7 @@ declare module 'express-serve-static-core' {
   }
 }
 
-/** Minimal security headers (helmet 9 needs Node 22; this server also runs on the phone's Node 18). */
+/** Minimal security headers (this server also runs inside the phone app, so no extra package for four headers). */
 export const securityHeaders: RequestHandler = (_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');

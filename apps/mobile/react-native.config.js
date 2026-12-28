@@ -1,4 +1,4 @@
-// Links nodejs-mobile only in "local" API mode (scripts/api-mode.js): in live builds the Node.js
+// Links nodejs-mobile-react-native-reborn only in "local" API mode (scripts/api-mode.js): in live builds the Node.js
 // library and the embedded server are left out of the app.
 const fs = require('fs');
 const path = require('path');
@@ -11,5 +11,6 @@ try {
 }
 
 module.exports = {
-  dependencies: mode === 'local' ? {} : { 'nodejs-mobile-react-native': { platforms: { android: null, ios: null } } },
+  dependencies:
+    mode === 'local' ? {} : { 'nodejs-mobile-react-native-reborn': { platforms: { android: null, ios: null } } },
 };

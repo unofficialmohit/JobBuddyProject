@@ -1,7 +1,7 @@
 /**
  * Text helpers shared by job sources, dedupe and matching.
- * The phone's Node build has no ICU: String.prototype.normalize is a no-op there,
- * so accents are folded with an explicit table instead of NFKD.
+ * Accents are folded with an explicit table instead of NFKD: dedupe keys saved in the database were made with it,
+ * so it has to keep giving the same result (it also maps ß, æ, ø and ł, which NFKD leaves alone).
  */
 
 const ACCENTS: Record<string, string> = {

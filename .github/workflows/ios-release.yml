@@ -48,6 +48,12 @@ jobs:
           umask 077
           printf '%s\n' "$MOBILE_ENV" > apps/mobile/.env
 
+      # scripts/ios-python-native.sh compiles Scrapy's native packages for the iPhone
+      - name: Rust for iOS
+        run: |
+          rustup toolchain install stable --profile minimal --target aarch64-apple-ios
+          rustup default stable
+
       - name: Python for iOS
         working-directory: apps/mobile
         env:
@@ -55,13 +61,11 @@ jobs:
         run: |
           if [ -z "$PYTHON_APPLE_SUPPORT_URL" ]; then echo "::error::Add the PYTHON_APPLE_SUPPORT_URL repository secret"; exit 1; fi
           scripts/ios-python.sh
+          [ -d ios/Python/app_packages.iphoneos/scrapy ] || { echo "::error::Scrapy is missing from the iPhone build"; exit 1; }
 
       - name: Bundle the built-in server
         working-directory: apps/mobile
-        run: |
-          node scripts/api-mode.js local
-          # the server bundle needs no native Node modules
-          echo 0 > nodejs-assets/BUILD_NATIVE_MODULES.txt
+        run: node scripts/api-mode.js local
 
       - name: Install pods
         working-directory: apps/mobile/ios

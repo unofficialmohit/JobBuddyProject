@@ -1,9 +1,9 @@
-import '@api/embedded/fetch-polyfill';
 import path from 'node:path';
-import rn from 'rn-bridge';
+import { app as phone, channel } from 'nodejs-mobile-react-native-reborn/rn-bridge';
 import { createCore } from '@jobbuddy/core';
 import { createDb, runMigrations } from '@jobbuddy/db';
 import { createApp } from '@api/app';
+import { ensureDnsServers } from '@api/embedded/dns';
 import { loadEnv } from '@api/env';
 import { captureLogs, createLogBuffer } from '@api/system/logs';
 
@@ -12,15 +12,16 @@ import { captureLogs, createLogBuffer } from '@api/system/logs';
  * the first bridge message ({ type: 'start', env }), and this process answers 'ready' or 'fatal'.
  * Bound to 127.0.0.1 only, so nothing on the Wi-Fi can reach it.
  */
-const send = (msg: Record<string, unknown>) => rn.channel.send(JSON.stringify(msg));
+const send = (msg: Record<string, unknown>) => channel.send(JSON.stringify(msg));
 let state: 'idle' | 'booting' | 'ready' = 'idle';
 
 // kept for Settings → System; the app's secrets arrive with the start message and are added to the redactor then
 const logs = createLogBuffer();
 captureLogs(logs);
+ensureDnsServers();
 
-// The server runs inside the app process: an error that escapes would close the whole app (on iOS at once).
-// Log it for Settings → System and keep serving; a single failed request or lookup must not take the app down.
+// An error that escapes would end Node.js, and it cannot start again until the app is closed and reopened.
+// Log it for Settings → System and keep serving; a single failed request or lookup must not take the server down.
 process.on('uncaughtException', err => console.error('[server] uncaught error:', err));
 process.on('unhandledRejection', reason => console.error('[server] unhandled rejection:', reason));
 
@@ -47,7 +48,7 @@ const browser = {
 
 async function boot(source: Record<string, string>) {
   logs.redactor.addEnv(source);
-  const dataDir = rn.app.datadir();
+  const dataDir = phone.datadir();
   // a relative PGlite path lives in the app's private data folder
   const url = source.DATABASE_URL ?? '';
   const databaseUrl = url.startsWith('pglite:./') ? `pglite:${path.join(dataDir, url.slice('pglite:./'.length))}` : url;
@@ -70,7 +71,7 @@ async function boot(source: Record<string, string>) {
   send({ type: 'ready', port: env.PORT, db: handle.kind });
 }
 
-rn.channel.on('message', raw => {
+channel.on('message', (raw: string) => {
   let msg: { type?: string; env?: Record<string, string>; id?: string; ok?: boolean; body?: string; error?: string };
   try {
     msg = JSON.parse(raw) as typeof msg;

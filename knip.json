@@ -3,8 +3,7 @@
   "workspaces": {
     "apps/api": {
       "entry": ["src/scripts/*.ts", "src/embedded/main.ts"],
-      "project": ["src/**/*.ts", "test/**/*.ts"],
-      "ignoreDependencies": ["rn-bridge"]
+      "project": ["src/**/*.ts", "test/**/*.ts"]
     },
     "packages/*": {
       "project": ["src/**/*.ts", "test/**/*.ts"]
@@ -21,8 +20,6 @@
         "@babel/preset-env",
         "@babel/runtime",
         "@react-native/community-cli-plugin",
-        "@babel/plugin-transform-unicode-property-regex",
-        "@babel/plugin-transform-unicode-sets-regex",
         "@electric-sql/pglite"
       ],
       "ignoreBinaries": ["adb", "pod"],

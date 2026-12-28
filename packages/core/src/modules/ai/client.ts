@@ -3,7 +3,7 @@ import { AppError } from '@core/errors';
 import { HttpError, type Http } from '@core/modules/jobs/http';
 
 /*
- * One text-completion call for every supported AI provider, over plain HTTPS (no SDKs: the phone runs Node 18).
+ * One text-completion call for every supported AI provider, over plain HTTPS (no SDKs: the server is bundled into the phone app).
  * The user brings their own key and picks the model in settings.
  */
 

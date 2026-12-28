@@ -7,7 +7,7 @@ results with its own; everything keeps working when the worker is not running.
 
 The HTTP API is defined in [CONTRACT.md](CONTRACT.md). Python 3.10+, no browsers, so it
 can also run embedded in the mobile apps. Career pages, Built In, Job Bank, Jobberman, BrighterMonday and the email
-finder fetch with Scrapy where it runs (not on the iPhone yet); without it the built-in fetcher does the same work.
+finder fetch with Scrapy where it is installed; without it the built-in fetcher does the same work.
 
 ## Run
 

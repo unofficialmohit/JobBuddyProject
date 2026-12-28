@@ -1,5 +1,5 @@
 import { EMBEDDED_ENV } from '@env';
-import type { NodeJs } from 'nodejs-mobile-react-native';
+import type NodeJs from 'nodejs-mobile-react-native-reborn';
 
 type Message = { type?: string; error?: string; id?: string; url?: string; match?: string };
 
@@ -19,10 +19,9 @@ export function replyBrowse(id: string, result: { ok: true; body: string } | { o
 let ready: Promise<void> | null = null;
 
 /** The native module is linked only in local builds, so it is loaded only when one asks for it. */
-function loadNode(): NodeJs {
+function loadNode(): typeof NodeJs {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const mod = require('nodejs-mobile-react-native') as { default?: NodeJs } & NodeJs;
-  return mod.default ?? mod;
+  return (require('nodejs-mobile-react-native-reborn') as { default: typeof NodeJs }).default;
 }
 
 /**
@@ -44,13 +43,15 @@ export function startEmbedded(timeoutMs = 30_000, extraEnv: Record<string, strin
     env = { ...env, ...extraEnv };
     const sendStart = () => node.channel.send(JSON.stringify({ type: 'start', env }));
 
-    // the bridge's channel has no working removeListener, so the listener stays and ignores later messages
     let settled = false;
     const done = (error?: Error) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       if (error) {
+        // a retry adds its own listeners; once ready they stay, for the server's page requests
+        messages.remove();
+        exit.remove();
         ready = null;
         reject(error);
       } else resolve();
@@ -74,10 +75,17 @@ export function startEmbedded(timeoutMs = 30_000, extraEnv: Record<string, strin
     };
     const timer = setTimeout(() => done(new Error('The server did not start in time.')), timeoutMs);
 
-    node.channel.addListener('message', onMessage);
-    node.start('main.js');
-    // after a JS reload Node is already running and will not say 'booted' again
-    sendStart();
+    const messages = node.channel.addListener('message', onMessage);
+    // Node cannot be started twice in one app process, so only opening the app again helps
+    const exit = node.addExitListener(code => {
+      console.error(`[server] Node.js ended with code ${code}`);
+      done(new Error('The server stopped. Close the app and open it again.'));
+    });
+    node.start('main.js').then(
+      // after a JS reload Node is already running and will not say 'booted' again
+      sendStart,
+      (e: unknown) => done(e instanceof Error ? e : new Error(String(e))),
+    );
   });
   return ready;
 }

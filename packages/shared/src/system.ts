@@ -45,7 +45,7 @@ export const systemStatusSchema = z.object({
     startedAt: z.string().optional(),
     version: z.string().optional(),
     workerVersion: z.string().optional(),
-    /** absent when the worker runs without Scrapy (the iPhone app) */
+    /** absent when the worker runs without Scrapy */
     scrapyVersion: z.string().optional(),
     error: z.string().optional(),
   }),

@@ -379,8 +379,8 @@ def scrapy_requests(fetcher):
 def read_pages(fetcher, seeds, on_page, max_pages=25, budget=45, robots=True):
     """``crawl()`` with Scrapy where it runs, else the same walk with the plain fetcher, one page at a time.
 
-    Same arguments and ``CrawlResult``; the job-site readers use this, so they work without Scrapy too
-    (the iPhone build). The fallback honours robots.txt with the standard library's parser.
+    Same arguments and ``CrawlResult``; the job-site readers use this, so they work without Scrapy too.
+    The fallback honours robots.txt with the standard library's parser.
     """
     if use_scrapy(fetcher):
         return crawl(seeds, on_page, max_pages=max_pages, budget=budget, robots=robots)

@@ -8,7 +8,7 @@ The Python worker is an add-on to the TypeScript backend. The TypeScript server 
 - If `SCRAPER_TOKEN` is set, every request except `GET /v1/health` must send `X-Scraper-Token: <token>`; otherwise 401.
 - JSON in, JSON out, UTF-8. Errors: `{ "error": { "code": "BAD_REQUEST" | "UNAUTHORIZED" | "INTERNAL", "message": "…" } }` with a 4xx/5xx status.
 - Python 3.10+. It must run embedded on Android and iOS, so everything except Scrapy is the standard library plus pure-Python packages (`beautifulsoup4` with the built-in `html.parser`, `dnspython`), and no browsers.
-- Scrapy is optional: it reads career pages, Built In, Job Bank, Jobberman, BrighterMonday and every page of an email search. Where it does not run (iPhone, or `JOBBUDDY_SCRAPY=0`) the built-in urllib fetcher does the same work. `/v1/health` reports it as `scrapy` (true, false, or null while it starts).
+- Scrapy is optional: it reads career pages, Built In, Job Bank, Jobberman, BrighterMonday and every page of an email search. Where it does not run (not installed, the iPhone simulator, or `JOBBUDDY_SCRAPY=0`) the built-in urllib fetcher does the same work. `/v1/health` reports it as `scrapy` (true, false, or null while it starts).
 - Polite by default: one request at a time per host, at least 1.5 s between requests to the same host, a normal browser User-Agent, 15 s timeout per request, honours HTTP 429 by stopping that source for the run.
 
 ## Endpoints

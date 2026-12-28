@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
  * Chooses where the app's backend runs, at build time:
- *   local → the API runs inside the app (nodejs-mobile); the app calls LOCAL_API_URL (127.0.0.1)
+ *   local → the API runs inside the app (Node.js 24); the app calls LOCAL_API_URL (127.0.0.1)
  *   live  → no Node.js in the app (smaller APK); the app calls LIVE_API_URL
  *
  * Usage: node scripts/api-mode.js <local|live>
  * Writes (both git-ignored):
  *   .env.build      read by Babel (ENVFILE=.env.build) when the bundle is built
- *   .api-mode.json  read by react-native.config.js, which links nodejs-mobile only in local mode
+ *   .api-mode.json  read by react-native.config.js, which links nodejs-mobile-react-native-reborn only in local mode
  * In local mode it also bundles the server (scripts/build-backend.mjs).
  */
 const fs = require('fs');

@@ -166,6 +166,9 @@ describe('send errors', () => {
       'bounced',
     );
     expect(classifySendError({ responseCode: 554, response: '554 5.7.1 rejected as spam' })).toBe('failed');
+    // refused by nodemailer itself: trying again cannot help
+    expect(classifySendError({ code: 'EENVELOPE', command: 'API', message: 'Invalid recipient' })).toBe('failed');
+    expect(classifySendError({ code: 'EENVELOPE', command: 'RCPT TO', responseCode: 450 })).toBe('retry');
   });
 });
 

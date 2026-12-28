@@ -5,11 +5,17 @@
 #
 # PYTHON_APPLE_SUPPORT_URL is the release archive (.tar.gz or .zip) of the CPython iOS support package for
 # Python 3.13+ (it contains Python.xcframework). The exact URL is listed in the local THIRD_PARTY_NOTICES.md.
+# It is needed only while ios/Python/Python.xcframework is missing.
+#
+# Scrapy needs native packages that have no iOS build on PyPI: scripts/ios-python-native.sh compiles them once
+# (needs Rust, see there) and this script reuses the result. Without Rust the app gets no Scrapy and the worker
+# uses its built-in fetcher.
 #
 # Result (all git-ignored):
-#   ios/Python/Python.xcframework   the interpreter and the standard library
-#   ios/Python/app_packages/        pure-Python dependencies (apps/scraper/requirements.txt)
-#   ios/Python/app/                 the jobbuddy_scraper package
+#   ios/Python/Python.xcframework      the interpreter and the standard library
+#   ios/Python/app_packages.iphoneos/  the worker's dependencies with Scrapy, for the iPhone
+#   ios/Python/app_packages/           the pure-Python ones only: the simulator, and the iPhone without Scrapy
+#   ios/Python/app/                    the jobbuddy_scraper package
 # Then run scripts/ios-python-xcode.rb once to wire the Xcode project (see CODE_GUIDE.md).
 set -euo pipefail
 
@@ -17,7 +23,7 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 scraper="$(cd "$here/../scraper" && pwd)"
 out="$here/ios/Python"
 
-if [ -z "${PYTHON_APPLE_SUPPORT_URL:-}" ]; then
+if [ ! -d "$out/Python.xcframework" ] && [ -z "${PYTHON_APPLE_SUPPORT_URL:-}" ]; then
   echo "✖ Set PYTHON_APPLE_SUPPORT_URL (see THIRD_PARTY_NOTICES.md)." >&2
   exit 1
 fi
@@ -42,20 +48,40 @@ else
   echo "Python.xcframework already vendored (delete ios/Python to refresh)."
 fi
 
+# tidy <folder>: drops what the app never reads
+tidy() {
+  rm -rf "$1/bin"
+  find "$1" \( -name '*.dist-info' -o -name '__pycache__' \) -type d -prune -exec rm -rf {} +
+}
+
 # certifi supplies the CA bundle (iOS Python has no system one); the bridge points SSL_CERT_FILE at it.
-# Pure-Python dependencies only (requirements-base.txt): Scrapy needs lxml, which has no iOS build yet, so the
-# iPhone worker crawls with its urllib fetcher (jobbuddy_scraper/crawler.py falls back on its own).
 rm -rf "$out/app_packages"
 python3 -m pip install --quiet --disable-pip-version-check --no-compile --target "$out/app_packages" \
   -r "$scraper/requirements-base.txt" certifi
 if find "$out/app_packages" -name '*.so' | grep -q .; then
-  echo "✖ A dependency ships native code; only pure-Python packages are supported here." >&2
+  echo "✖ A dependency in requirements-base.txt ships native code; only pure-Python packages belong there." >&2
   exit 1
 fi
+tidy "$out/app_packages"
 
-rm -rf "$out/app_packages/bin" "$out/app_packages/__pycache__"
-find "$out/app_packages" -name '*.dist-info' -type d -prune -exec rm -rf {} +
-find "$out/app_packages" -name '__pycache__' -type d -prune -exec rm -rf {} +
+wheels="$here/ios/python-build/wheels"
+version="$(basename "$(ls -d "$out/Python.xcframework/ios-arm64/include"/python3.*)")" # python3.14
+version="${version#python}"
+missing=""
+for package in cffi cryptography lxml zope.interface; do
+  pinned="$(sed -n "s/^$package==//p" "$scraper/constraints/ios.txt")"
+  ls "$wheels/${package/./_}-$pinned-cp${version/./}-"*_iphoneos.whl >/dev/null 2>&1 || missing="$missing $package"
+done
+rm -rf "$out/app_packages.iphoneos"
+if [ -n "$missing" ] && ! command -v cargo >/dev/null; then
+  echo "⚠ No Scrapy in this iPhone build: Rust is needed once to compile$missing (see scripts/ios-python-native.sh)."
+else
+  [ -z "$missing" ] || "$here/scripts/ios-python-native.sh"
+  python3 -m pip install --quiet --disable-pip-version-check --no-compile --target "$out/app_packages.iphoneos" \
+    --platform ios_13_0_arm64_iphoneos --python-version "$version" --implementation cp --only-binary=:all: \
+    -c "$scraper/constraints/ios.txt" -r "$scraper/requirements.txt" certifi "$wheels"/*.whl
+  tidy "$out/app_packages.iphoneos"
+fi
 
 rm -rf "$out/app"
 mkdir -p "$out/app"

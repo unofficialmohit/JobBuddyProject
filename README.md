@@ -104,7 +104,7 @@ jobbuddy/
 ├─ apps/
 │  ├─ api/              Express 5 HTTP API (thin layer over packages/core)
 │  ├─ web/              Next.js web app (talks to the API through its own server routes)
-│  ├─ mobile/           React Native app for Android and iPhone (embeds the API with nodejs-mobile)
+│  ├─ mobile/           React Native app for Android and iPhone (embeds the API with Node.js 24)
 │  └─ scraper/          Optional Python worker (job scraping, email finder)
 ├─ packages/
 │  ├─ shared/           zod schemas + types shared by api, web and mobile
@@ -124,7 +124,7 @@ jobbuddy/
 | Database | PostgreSQL (Supabase) in production; PGlite (Postgres in WebAssembly) for local development and tests |
 | ORM | Drizzle |
 | Email | nodemailer (SMTP), imapflow (IMAP) |
-| Mobile | React Native 0.89 (Android and iOS), React Navigation, TanStack Query, zustand + MMKV, Reanimated; nodejs-mobile runs the backend on the device |
+| Mobile | React Native 0.89 (Android and iOS), React Navigation, TanStack Query, zustand + MMKV, Reanimated; Node.js 24 runs the backend on the device (nodejs-mobile-react-native-reborn) |
 | Scraper | Python 3.10+ standard library server, BeautifulSoup, dnspython |
 | Web | Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn/ui, TanStack Query, react-hook-form |
 | Quality | ESLint, Prettier, Vitest, dependency-cruiser, knip |

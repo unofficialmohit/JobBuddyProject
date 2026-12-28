@@ -48,7 +48,7 @@ module.exports = {
       severity: 'error',
       comment: 'Import points at something that does not exist (or an alias depcruise cannot resolve).',
       from: {},
-      to: { couldNotResolve: true, pathNot: '^(@env|rn-bridge)$' }, // @env: mobile Babel dotenv plugin · rn-bridge: provided by the phone's Node
+      to: { couldNotResolve: true, pathNot: '^@env$' }, // @env: mobile Babel dotenv plugin
     },
     {
       name: 'no-non-package-json',
@@ -62,7 +62,12 @@ module.exports = {
       severity: 'error',
       comment: 'Runtime code must not import devDependencies (they are missing in production / the phone bundle).',
       from: { path: '^(packages|apps)/[^/]+/src/', pathNot: '\\.test\\.ts$' },
-      to: { dependencyTypes: ['npm-dev'], dependencyTypesNot: ['type-only'] },
+      // the phone library supplies its rn-bridge module itself when the app is built
+      to: {
+        dependencyTypes: ['npm-dev'],
+        dependencyTypesNot: ['type-only'],
+        pathNot: 'nodejs-mobile-react-native-reborn/rn-bridge/',
+      },
     },
     {
       name: 'no-orphans',

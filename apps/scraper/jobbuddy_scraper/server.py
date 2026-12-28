@@ -10,6 +10,7 @@ import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 
 from . import __version__, crawler, emails, logs
 from .http import Fetcher, HttpError
@@ -28,9 +29,14 @@ class BadRequest(Exception):
 
 
 class _QuietServer(ThreadingHTTPServer):
-    """A client hanging up early (a cancelled request or a health probe) is not an error worth a traceback."""
+    def server_bind(self):
+        """HTTPServer also asks DNS for its own host name here, which nothing uses. In a newly installed iPhone app
+        that took 35 seconds, and the app starts without the worker when it does not answer within 10."""
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def handle_error(self, request, client_address):
+        """A client hanging up early (a cancelled request or a health probe) is not an error worth a traceback."""
         if isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError)):
             return
         super().handle_error(request, client_address)

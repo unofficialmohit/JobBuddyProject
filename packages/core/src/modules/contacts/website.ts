@@ -1,4 +1,4 @@
-import { promises as dns } from 'node:dns';
+import dns from 'node:dns';
 import type { Http } from '@core/modules/jobs/http';
 import { companyKey } from '@core/modules/jobs/text';
 import {
@@ -127,17 +127,21 @@ export async function crawlSite(
 export type MxCheck = (domain: string) => Promise<boolean>;
 
 /**
- * Does the domain accept email? System DNS first; the phone's Node may have no resolver configured,
- * so a DNS failure falls back to DNS-over-HTTPS. No SMTP probing (that gets senders blocked).
+ * Does the domain accept email? DNS first, then DNS-over-HTTPS when no DNS server answers: some networks block the
+ * public ones the phone uses, and Node's own timeouts would wait over 30 s for them. No SMTP probing (that gets
+ * senders blocked).
  */
 export function createMxCheck(http: Http): MxCheck {
   const cache = new Map<string, boolean>();
+  const resolver = new dns.promises.Resolver({ timeout: 2000, tries: 1 });
+  // through `dns`: a named import of getServers would miss servers set later with dns.setServers
+  resolver.setServers(dns.getServers());
   return async domain => {
     const known = cache.get(domain);
     if (known !== undefined) return known;
     let ok: boolean;
     try {
-      ok = (await dns.resolveMx(domain)).length > 0;
+      ok = (await resolver.resolveMx(domain)).length > 0;
     } catch (err) {
       const code = (err as { code?: string }).code;
       if (code === 'ENOTFOUND' || code === 'ENODATA') ok = false;

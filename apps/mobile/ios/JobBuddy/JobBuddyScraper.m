@@ -43,6 +43,8 @@ static NSString *initPython(void) {
   // the interpreter has no system CA store: use the bundled certifi bundle for HTTPS
   NSString *ca = [resources stringByAppendingPathComponent:@"app_packages/certifi/cacert.pem"];
   if ([[NSFileManager defaultManager] fileExistsAtPath:ca]) setenv("SSL_CERT_FILE", ca.UTF8String, 1);
+  // Scrapy's OpenSSL is built without the outdated algorithms: do not look for them, or it logs an error at each start
+  setenv("CRYPTOGRAPHY_OPENSSL_NO_LEGACY", "1", 1);
 
   PyStatus status;
   PyPreConfig preconfig;
