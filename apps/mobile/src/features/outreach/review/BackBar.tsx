@@ -1,7 +1,6 @@
 import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { ArrowLeft } from 'lucide-react-native';
-import { IconButton } from '@mobile/components/ui';
+import { BackButton } from '@mobile/components/ui';
 import { tx } from '@mobile/i18n';
 import { leave } from '@mobile/navigation/actions';
 
@@ -9,8 +8,8 @@ import { leave } from '@mobile/navigation/actions';
 export function BackBar() {
   const navigation = useNavigation();
   return (
-    <View style={{ alignItems: 'flex-start', marginLeft: -12 }}>
-      <IconButton icon={ArrowLeft} label={tx('emailEdit.back')} onPress={() => leave(navigation)} />
+    <View style={{ alignItems: 'flex-start' }}>
+      <BackButton label={tx('emailEdit.back')} onPress={() => leave(navigation)} />
     </View>
   );
 }

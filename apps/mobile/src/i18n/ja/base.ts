@@ -14,6 +14,7 @@ export const base = {
     save: '保存',
     cancel: 'キャンセル',
     close: '閉じる',
+    undo: '元に戻す',
     choose: '選択…',
     none: 'なし',
     and: 'と',

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import { PROVIDER_KEYS, type ProviderName, type SecretState } from '@jobbuddy/shared';
 import { Button, ErrorNote, Section, Text, TextField } from '@mobile/components/ui';
 import { useSaveProviders, useSettings } from '@mobile/features/account/api';
@@ -171,5 +171,11 @@ export function ProvidersForm({
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
+  card: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
 });

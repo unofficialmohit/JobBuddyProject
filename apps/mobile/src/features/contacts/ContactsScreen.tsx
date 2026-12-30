@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { Alert, RefreshControl, StyleSheet, View } from 'react-native';
 import { Trash2, Upload } from 'lucide-react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import type { ContactView } from '@jobbuddy/shared';
 import {
   Button,
   EmptyState,
   ErrorNote,
   IconButton,
+  List,
   ListSkeleton,
   Row,
   Screen,
@@ -87,7 +88,8 @@ export function ContactsScreen({ navigation }: AppScreen<'Contacts'>) {
 
   return (
     <Screen preset="fixed" edges={['top', 'bottom']} padded={false}>
-      <FlatList
+      <List
+        rows={q ? 'still' : 'fade'} // search results swap at once
         data={list}
         keyExtractor={c => c.id}
         keyboardShouldPersistTaps="handled"

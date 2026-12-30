@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Sparkles } from 'lucide-react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import type { ComposeRequest } from '@jobbuddy/shared';
 import { Button, ErrorNote, Screen, Select, Text, TextField } from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
@@ -227,5 +227,5 @@ const styles = StyleSheet.create({
   gap: { gap: spacing.xs },
   message: { minHeight: 200 },
   footer: { flex: 1, gap: spacing.xs },
-  warn: { borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, gap: 2 },
+  warn: { borderWidth: 1, borderRadius: radius.md, borderCurve: 'continuous', padding: spacing.sm, gap: 2 },
 });

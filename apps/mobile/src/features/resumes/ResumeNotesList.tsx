@@ -35,5 +35,5 @@ export function ResumeNotesList({ notes }: { notes: ResumeNotes }) {
 const styles = StyleSheet.create({
   groups: { gap: spacing.sm },
   group: { gap: spacing.xxs },
-  warn: { borderWidth: 1, borderRadius: radius.md, padding: spacing.sm },
+  warn: { borderWidth: 1, borderRadius: radius.md, borderCurve: 'continuous', padding: spacing.sm },
 });

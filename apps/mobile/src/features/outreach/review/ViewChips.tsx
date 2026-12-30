@@ -1,7 +1,9 @@
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
-import { Text } from '@mobile/components/ui';
+import { ScrollView, StyleSheet } from 'react-native';
+import { Text, Touchable } from '@mobile/components/ui';
 import { tx } from '@mobile/i18n';
+import { haptics } from '@mobile/lib/haptics';
 import { radius, spacing, TOUCH, useTheme } from '@mobile/theme';
+import { SCROLL_DELAY } from '@mobile/theme/motion';
 
 type Chip<K extends string> = { key: K; label: string; count: number };
 
@@ -26,22 +28,26 @@ export function ViewChips<K extends string>({
       {chips.map(c => {
         const on = c.key === value;
         return (
-          <Pressable
+          <Touchable
             key={c.key}
             accessibilityRole="button"
             accessibilityLabel={tx('outboxScreen.viewLabel', { label: c.label, n: c.count })}
             accessibilityState={{ selected: on }}
-            onPress={() => onChange(c.key)}
-            android_ripple={{ color: colors.muted }}
+            onPress={() => {
+              if (on) return;
+              haptics.selection();
+              onChange(c.key);
+            }}
+            unstable_pressDelay={SCROLL_DELAY}
             style={[
               styles.chip,
               { borderColor: on ? colors.primary : colors.input, backgroundColor: on ? colors.primary : colors.card },
             ]}
           >
-            <Text variant="smallMedium" color={on ? 'onPrimary' : 'textDim'}>
+            <Text variant="smallMedium" color={on ? 'onPrimary' : 'textDim'} blend>
               {c.label} {c.count}
             </Text>
-          </Pressable>
+          </Touchable>
         );
       })}
     </ScrollView>
@@ -56,6 +62,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     borderWidth: 1,
     borderRadius: radius.pill,
-    overflow: 'hidden',
   },
 });

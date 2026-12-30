@@ -14,6 +14,7 @@ export const base = {
     save: 'ਸੰਭਾਲੋ',
     cancel: 'ਰੱਦ ਕਰੋ',
     close: 'ਬੰਦ ਕਰੋ',
+    undo: 'ਵਾਪਸ ਕਰੋ',
     choose: 'ਚੁਣੋ…',
     none: 'ਕੋਈ ਨਹੀਂ',
     and: 'ਅਤੇ',

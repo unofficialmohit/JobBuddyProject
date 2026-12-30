@@ -1,5 +1,5 @@
 import { Alert, StyleSheet, View } from 'react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import type { EmailView } from '@jobbuddy/shared';
 import { Button, ErrorNote, Text } from '@mobile/components/ui';
 import { useSendNow } from '@mobile/features/outreach/api';

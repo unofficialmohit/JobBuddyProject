@@ -1,5 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useScrollToTop } from '@react-navigation/native';
+import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { groupThreads } from '@jobbuddy/shared';
 import {
   Button,
@@ -20,7 +22,7 @@ import { count } from '@mobile/features/outreach/review/helpers';
 import { tx } from '@mobile/i18n';
 import { day, num, WORK_MODE_LABEL } from '@mobile/lib/format';
 import type { TabScreen } from '@mobile/navigation/types';
-import { spacing, useTheme } from '@mobile/theme';
+import { radius, spacing, useTheme } from '@mobile/theme';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 import { goToTab } from '@mobile/navigation/actions';
 
@@ -57,6 +59,7 @@ function Waiting({ navigation }: { navigation: Nav }) {
 }
 
 function Facts() {
+  const { colors } = useTheme();
   const { data: summary } = useSummary();
   if (!summary) return null;
   const { today } = summary;
@@ -69,11 +72,18 @@ function Facts() {
   return (
     <View style={styles.facts}>
       {facts.map(([label, value]) => (
-        <View key={label} style={styles.fact} accessible accessibilityLabel={`${label}: ${value}`}>
+        <View
+          key={label}
+          style={[styles.fact, { borderColor: colors.border, backgroundColor: colors.card }]}
+          accessible
+          accessibilityLabel={`${label}: ${value}`}
+        >
           <Text variant="caption" color="textDim">
             {label}
           </Text>
-          <Text variant="number">{value}</Text>
+          <Text variant="heading" style={styles.figure}>
+            {value}
+          </Text>
         </View>
       ))}
     </View>
@@ -220,9 +230,11 @@ export function TodayScreen({ navigation }: TabScreen<'Today'>) {
   const jobs = useJobs(NEW_MATCHES);
   const replied = useEmails({ status: ['replied'] });
   const pull = usePullRefresh(summary.refetch, jobs.refetch, replied.refetch);
+  const page = useRef<KeyboardAwareScrollViewRef>(null);
+  useScrollToTop(page);
 
   return (
-    <Screen refreshing={pull.isRefreshing} onRefresh={pull.onRefresh}>
+    <Screen scrollRef={page} refreshing={pull.isRefreshing} onRefresh={pull.onRefresh}>
       <Header title={tx('today.title')} />
       {summary.error ? (
         <EmptyState
@@ -246,9 +258,25 @@ export function TodayScreen({ navigation }: TabScreen<'Today'>) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   col: { gap: spacing.md },
-  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: spacing.md, gap: spacing.xs },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.sm },
-  fact: { width: '50%' },
+  card: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  // two to a line
+  fact: {
+    flexGrow: 1,
+    flexBasis: '40%',
+    gap: spacing.xxs,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    padding: spacing.md,
+  },
+  figure: { fontVariant: ['tabular-nums'] },
   list: { gap: spacing.xs },
   jobRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md },

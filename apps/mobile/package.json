@@ -45,6 +45,7 @@
     "react-i18next": "^18.0.2",
     "react-native": "0.89.1",
     "react-native-gesture-handler": "^3.5.1",
+    "react-native-haptic-feedback": "^3.0.0",
     "react-native-keyboard-controller": "^1.25.0",
     "react-native-mmkv": "^4.3.2",
     "react-native-nitro-modules": "^0.37.2",

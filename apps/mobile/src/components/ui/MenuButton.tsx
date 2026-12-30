@@ -1,14 +1,25 @@
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Check, type LucideIcon } from 'lucide-react-native';
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Text } from '@mobile/components/ui/Text';
+import { Touchable } from '@mobile/components/ui/Touchable';
 import { tx } from '@mobile/i18n';
+import { haptics } from '@mobile/lib/haptics';
 import { radius, spacing, TOUCH, useTheme } from '@mobile/theme';
+import { curve, duration } from '@mobile/theme/motion';
 
 export type MenuOption<T extends string> = { value: T; label: string; icon?: LucideIcon };
 
-/** An icon at the right end of a header that opens a short list of choices right below it. */
+/** An icon at the right end of a header that opens a short list of choices, which grows out of the icon. */
 export function MenuButton<T extends string>({
   label,
   value,
@@ -26,41 +37,56 @@ export function MenuButton<T extends string>({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
+  const reduce = useReducedMotion();
   const button = useRef<ComponentRef<typeof View>>(null);
-  const [at, setAt] = useState<{ top: number; right: number } | null>(null); // null while closed
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null); // null once it is out of sight
+  const shown = useSharedValue(0); // 0 hidden, 1 open
   const current = options.find(o => o.value === value);
 
   const open = () =>
     button.current?.measure((_x, _y, width, height, pageX, pageY) =>
       setAt({ top: pageY + height, right: Math.max(spacing.xs, screen.width - pageX - width) }),
     );
-  const close = () => setAt(null);
+  // a fade is fine with reduced motion, so it always runs; only the growing is left out then
+  const fade = (to: 0 | 1, ms: number, done?: () => void) =>
+    shown.set(
+      withTiming(to, { duration: ms, easing: curve.out, reduceMotion: ReduceMotion.Never }, finished => {
+        if (finished && done) scheduleOnRN(done);
+      }),
+    );
+  const close = () => fade(0, duration.press, () => setAt(null));
+  const menuStyle = useAnimatedStyle(() => ({
+    opacity: shown.get(),
+    transform: [{ scale: reduce ? 1 : 0.95 + 0.05 * shown.get() }],
+  }));
 
   return (
     <>
-      <Pressable
-        ref={button}
-        collapsable={false}
-        accessibilityRole="button"
-        accessibilityLabel={current ? `${label}: ${current.label}` : label}
-        accessibilityState={{ expanded: at !== null }}
-        onPress={open}
-        android_ripple={{ color: colors.muted, borderless: true, radius: TOUCH / 2 }}
-        style={styles.button}
-      >
-        {children}
-      </Pressable>
+      <View ref={button} collapsable={false}>
+        <Touchable
+          accessibilityRole="button"
+          accessibilityLabel={current ? `${label}: ${current.label}` : label}
+          accessibilityState={{ expanded: at !== null }}
+          onPress={open}
+          sink={0.95}
+          pressedStyle={{ backgroundColor: colors.muted }}
+          style={styles.button}
+        >
+          {children}
+        </Touchable>
+      </View>
       <Modal
         visible={at !== null}
         transparent
-        animationType="fade"
+        animationType="none"
         onRequestClose={close}
         statusBarTranslucent
         navigationBarTranslucent
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={tx('common.close')} />
         {at ? (
-          <View
+          <Animated.View
+            onLayout={() => fade(1, duration.small)}
             style={[
               styles.menu,
               at,
@@ -69,21 +95,25 @@ export function MenuButton<T extends string>({
                 backgroundColor: colors.card,
                 borderColor: colors.border,
               },
+              menuStyle,
             ]}
           >
             <ScrollView bounces={false} contentContainerStyle={styles.options}>
               {options.map(({ value: v, label: name, icon: Icon }) => {
                 const on = v === value;
                 return (
-                  <Pressable
+                  <Touchable
                     key={v}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: on }}
                     onPress={() => {
                       close();
+                      if (on) return;
+                      haptics.selection();
                       onChange(v);
                     }}
-                    android_ripple={{ color: colors.muted }}
+                    sink={1}
+                    pressedStyle={{ backgroundColor: colors.muted }}
                     style={styles.option}
                   >
                     {Icon ? <Icon size={20} color={on ? colors.primary : colors.textDim} /> : null}
@@ -91,11 +121,11 @@ export function MenuButton<T extends string>({
                       {name}
                     </Text>
                     {on ? <Check size={20} color={colors.primary} /> : null}
-                  </Pressable>
+                  </Touchable>
                 );
               })}
             </ScrollView>
-          </View>
+          </Animated.View>
         ) : null}
       </Modal>
     </>
@@ -104,21 +134,25 @@ export function MenuButton<T extends string>({
 
 const styles = StyleSheet.create({
   flex: { flexShrink: 1, flexGrow: 1 },
-  button: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  button: { width: TOUCH, height: TOUCH, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   menu: {
     position: 'absolute',
     minWidth: 200,
     maxWidth: 300,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.lg,
-    boxShadow: '0 6px 20px rgba(0, 0, 0, 0.18)',
+    borderCurve: 'continuous',
+    boxShadow: '0 12px 32px rgba(0, 0, 0, 0.18)',
+    transformOrigin: 'top right',
   },
-  options: { paddingVertical: spacing.xs },
+  options: { padding: spacing.xs },
   option: {
     minHeight: TOUCH,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.sm,
+    borderCurve: 'continuous',
   },
 });

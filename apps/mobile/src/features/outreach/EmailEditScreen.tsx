@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import { groupThreads } from '@jobbuddy/shared';
 import { Button, EmptyState, ErrorNote, Header, ListSkeleton, Screen, Segmented, Text } from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';

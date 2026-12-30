@@ -1,9 +1,8 @@
 import { memo, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Check, CircleCheck, CircleX, Clock, Globe, Pause, X } from 'lucide-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import type { SiteCheck, SiteScanStatus } from '@jobbuddy/shared';
 import { qk } from '@mobile/api/keys';
 import {
@@ -14,6 +13,8 @@ import {
   ListSkeleton,
   ProgressBar,
   Segmented,
+  Sheet,
+  SheetList,
   Text,
 } from '@mobile/components/ui';
 import { isScanning, useJobSources, useSiteChecks, useSiteScan, useStartSiteScan } from '@mobile/features/jobs/api';
@@ -63,17 +64,9 @@ export function SiteScanButton({ refreshing }: { refreshing: boolean }) {
         onPress={() => setOpen(true)}
         badge={badge}
       />
-      <Modal
-        visible={open}
-        transparent
-        animationType="slide"
-        onRequestClose={close}
-        statusBarTranslucent
-        navigationBarTranslucent
-      >
-        <Pressable style={styles.backdrop} onPress={close} accessibilityLabel={tx('common.close')} />
+      <Sheet open={open} onClose={close} tall>
         <SiteScanSheet scan={scan} onClose={close} />
-      </Modal>
+      </Sheet>
     </>
   );
 }
@@ -96,7 +89,6 @@ function headline(scan: SiteScanStatus | undefined): string {
 
 function SiteScanSheet({ scan, onClose }: { scan: SiteScanStatus | undefined; onClose: () => void }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const checks = useSiteChecks();
   const usesScrapy = useJobSources().data?.some(s => s.source === 'careers' && s.scrapy);
   const start = useStartSiteScan();
@@ -126,7 +118,7 @@ function SiteScanSheet({ scan, onClose }: { scan: SiteScanStatus | undefined; on
   const action = scan?.state === 'done' ? 'again' : scan?.state === 'paused' ? 'resume' : 'now';
 
   return (
-    <View style={[styles.sheet, { backgroundColor: colors.card, paddingBottom: insets.bottom }]}>
+    <>
       <View style={styles.head}>
         <View style={styles.titleRow}>
           <Text variant="heading" accessibilityRole="header" style={styles.flex}>
@@ -157,7 +149,7 @@ function SiteScanSheet({ scan, onClose }: { scan: SiteScanStatus | undefined; on
         ) : null}
         <Segmented options={FILTERS} labels={labels} value={filter} onChange={setFilter} />
       </View>
-      <FlatList
+      <SheetList
         data={list}
         keyExtractor={s => s.id}
         renderItem={({ item }) => <SiteRow site={item} reading={running && item.name === current} />}
@@ -186,7 +178,7 @@ function SiteScanSheet({ scan, onClose }: { scan: SiteScanStatus | undefined; on
           />
         </View>
       ) : null}
-    </View>
+    </>
   );
 }
 
@@ -236,9 +228,7 @@ const SiteRow = memo(function SiteRow({ site, reading }: { site: SiteCheck; read
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   tick: { width: 14, height: 14, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  backdrop: { flex: 1, backgroundColor: '#00000066' },
-  sheet: { height: '88%', borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
-  head: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.xs, gap: spacing.xs },
+  head: { paddingHorizontal: spacing.md, paddingBottom: spacing.xs, gap: spacing.xs },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   list: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   row: {

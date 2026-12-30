@@ -179,7 +179,12 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   gap: { gap: spacing.xs },
   gapHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, padding: spacing.sm },
+  card: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    padding: spacing.sm,
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { borderRadius: radius.sm, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4 },
 });

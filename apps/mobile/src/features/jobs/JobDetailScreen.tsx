@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { ExternalLink, History, Sparkles } from 'lucide-react-native';
-import { PASTED_JOB_URL, skillLabel, type JobDetail, type MatchReason } from '@jobbuddy/shared';
+import { Bookmark, ExternalLink, History, Sparkles } from 'lucide-react-native';
+import Animated from 'react-native-reanimated';
+import { PASTED_JOB_URL, skillLabel, type JobDetail, type MatchAction, type MatchReason } from '@jobbuddy/shared';
 import { Button, ErrorNote, FitScore, IconButton, Section, Skeleton, Text } from '@mobile/components/ui';
 import { useProfile, useSettings } from '@mobile/features/account/api';
 import { BackBar } from '@mobile/features/jobs/BackBar';
@@ -14,9 +15,11 @@ import { useAiScore, useJob, useJobAction, useJobDetails } from '@mobile/feature
 import { sourceName } from '@mobile/features/jobs/labels';
 import { tx } from '@mobile/i18n';
 import { ago, postedOn, salary, WORK_MODE_LABEL } from '@mobile/lib/format';
+import { haptics } from '@mobile/lib/haptics';
 import type { AppScreen } from '@mobile/navigation/types';
 import { Screen } from '@mobile/components/ui';
 import { radius, spacing, useTheme } from '@mobile/theme';
+import { appear } from '@mobile/theme/motion';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 import { leave, openOrBack } from '@mobile/navigation/actions';
 
@@ -154,6 +157,10 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
   }
 
   const { match } = job;
+  const mark = (action: MatchAction) => () => {
+    haptics.impact();
+    act.mutate({ id: job.id, action });
+  };
   const facts = [
     job.location,
     job.workMode ? WORK_MODE_LABEL[job.workMode] : null,
@@ -201,32 +208,27 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
           </Text>
         ) : null}
         <View style={styles.actions}>
-          {match.status === 'new' ? (
-            <>
+          <Animated.View key={match.status} entering={act.isIdle ? undefined : appear} style={styles.marks}>
+            {match.status === 'new' ? (
+              <>
+                <Button
+                  icon={Bookmark}
+                  label={tx('jobDetail.shortlist')}
+                  variant="outline"
+                  size="sm"
+                  onPress={mark('shortlist')}
+                />
+                <Button label={tx('jobDetail.dismiss')} variant="ghost" size="sm" onPress={mark('dismiss')} />
+              </>
+            ) : (
               <Button
-                label={tx('jobDetail.shortlist')}
+                label={match.status === 'shortlisted' ? tx('jobDetail.removeShortlist') : tx('jobDetail.restore')}
                 variant="outline"
                 size="sm"
-                disabled={act.isPending}
-                onPress={() => act.mutate({ id: job.id, action: 'shortlist' })}
+                onPress={mark('undo')}
               />
-              <Button
-                label={tx('jobDetail.dismiss')}
-                variant="ghost"
-                size="sm"
-                disabled={act.isPending}
-                onPress={() => act.mutate({ id: job.id, action: 'dismiss' })}
-              />
-            </>
-          ) : (
-            <Button
-              label={match.status === 'shortlisted' ? tx('jobDetail.removeShortlist') : tx('jobDetail.restore')}
-              variant="outline"
-              size="sm"
-              disabled={act.isPending}
-              onPress={() => act.mutate({ id: job.id, action: 'undo' })}
-            />
-          )}
+            )}
+          </Animated.View>
           {job.url === PASTED_JOB_URL ? null : (
             <Button
               label={tx('jobDetail.posting', { source: sourceName(job.source) })}
@@ -314,6 +316,7 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
 const styles = StyleSheet.create({
   head: { gap: spacing.xs, paddingTop: spacing.xs },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs },
+  marks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   gap: { gap: spacing.xs },
   score: { alignItems: 'flex-end' },
   reason: {

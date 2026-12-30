@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Plus, X } from 'lucide-react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import { MAX_FOLLOW_UPS, sendingRulesSchema, type SettingsView } from '@jobbuddy/shared';
 import {
   Button,

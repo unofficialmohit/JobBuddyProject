@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Search, UserPlus } from 'lucide-react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import { type ContactView, contactInputSchema, splitCompanyInboxes } from '@jobbuddy/shared';
 import { Button, ErrorNote, Row, Section, Skeleton, Text, TextField } from '@mobile/components/ui';
 import { useAddContact } from '@mobile/features/contacts/api';

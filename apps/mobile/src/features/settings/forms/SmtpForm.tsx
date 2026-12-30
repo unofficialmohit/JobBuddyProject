@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import {
   SMTP_PRESETS,
   SMTP_PRESET_NAMES,

@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { Copy, Sparkles } from 'lucide-react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import type { JobResume } from '@jobbuddy/shared';
-import { Button, ErrorNote, Text } from '@mobile/components/ui';
+import { Button, ErrorNote, Text, Touchable } from '@mobile/components/ui';
 import { useJobResume, type useOptimizeResume, type useResumePrompt } from '@mobile/features/resumes/api';
 import { ResumeFileButtons } from '@mobile/features/resumes/ResumeFileButtons';
 import { ResumeNotesList } from '@mobile/features/resumes/ResumeNotesList';
@@ -56,7 +56,8 @@ function OtherAiPrompt({ jobId, prompt, reason }: { jobId: string; prompt: strin
         </Text>
       </View>
       {/* folded to its first lines; a tap shows all of it */}
-      <Pressable
+      <Touchable
+        sink={0.985}
         accessibilityRole="button"
         accessibilityState={{ expanded: whole }}
         onPress={() => setWhole(v => !v)}
@@ -65,7 +66,7 @@ function OtherAiPrompt({ jobId, prompt, reason }: { jobId: string; prompt: strin
         <Text variant="caption" numberOfLines={whole ? undefined : 8}>
           {prompt}
         </Text>
-      </Pressable>
+      </Touchable>
       <Button icon={Copy} label={tx('jobResume.copy')} onPress={copy} />
       <UploadJobResume jobId={jobId} />
     </View>
@@ -141,7 +142,7 @@ export function OptimizeResume({
 
 const styles = StyleSheet.create({
   gap: { gap: spacing.xs },
-  card: { gap: spacing.sm, borderWidth: 1, borderRadius: radius.lg, padding: spacing.md },
+  card: { gap: spacing.sm, borderWidth: 1, borderRadius: radius.lg, borderCurve: 'continuous', padding: spacing.md },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  prompt: { borderWidth: 1, borderRadius: radius.md, padding: spacing.sm },
+  prompt: { borderWidth: 1, borderRadius: radius.md, borderCurve: 'continuous', padding: spacing.sm },
 });

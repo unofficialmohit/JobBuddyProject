@@ -10,34 +10,40 @@ import Animated, {
 import { Text } from '@mobile/components/ui/Text';
 import { errorMessage } from '@mobile/api/client';
 import { radius, spacing, useTheme } from '@mobile/theme';
+import { appear, duration, transition } from '@mobile/theme/motion';
 
 export function EmptyState({ title, body, action }: { title: string; body?: string; action?: ReactNode }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.empty, { borderColor: colors.border }]}>
-      <Text variant="subheading">{title}</Text>
+    <Animated.View entering={appear} style={[styles.empty, { backgroundColor: colors.muted }]}>
+      <Text variant="subheading" center>
+        {title}
+      </Text>
       {body ? (
-        <Text variant="small" color="textDim">
+        <Text variant="small" color="textDim" center>
           {body}
         </Text>
       ) : null}
       {action ? <View style={styles.action}>{action}</View> : null}
-    </View>
+    </Animated.View>
   );
 }
 
 export function ErrorNote({ error }: { error: unknown }) {
   if (!error) return null;
   return (
-    <Text variant="small" color="danger" accessibilityLiveRegion="polite">
-      {errorMessage(error)}
-    </Text>
+    <Animated.View entering={appear}>
+      <Text variant="small" color="danger" accessibilityLiveRegion="polite">
+        {errorMessage(error)}
+      </Text>
+    </Animated.View>
   );
 }
 
-/** How far a long task is, from 0 to 1. */
+/** How far a long task is, from 0 to 1. The bar slides on to each new value. */
 export function ProgressBar({ value, label }: { value: number; label: string }) {
   const { colors } = useTheme();
+  const reduce = useReducedMotion();
   const percent = Math.round(100 * Math.min(1, Math.max(0, value)));
   return (
     <View
@@ -47,7 +53,18 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: percent }}
     >
-      <View style={[styles.bar, { backgroundColor: colors.primary, width: `${percent}%` }]} />
+      <Animated.View
+        style={[
+          styles.bar,
+          {
+            backgroundColor: colors.primary,
+            transform: [{ translateX: `${percent - 100}%` }],
+            transitionProperty: 'transform',
+            transitionDuration: reduce ? 0 : duration.sheet,
+            transitionTimingFunction: transition.out,
+          },
+        ]}
+      />
     </View>
   );
 }
@@ -78,10 +95,17 @@ export function ListSkeleton({ rows = 5 }: { rows?: number }) {
 }
 
 const styles = StyleSheet.create({
-  empty: { borderWidth: 1, borderStyle: 'dashed', borderRadius: radius.lg, padding: spacing.lg, gap: spacing.xs },
-  action: { marginTop: spacing.xs, alignItems: 'flex-start' },
+  empty: {
+    alignItems: 'center',
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xl,
+    gap: spacing.xs,
+  },
+  action: { marginTop: spacing.xs, alignItems: 'center' },
   list: { gap: spacing.md, paddingVertical: spacing.md },
   item: { gap: spacing.xs },
   track: { height: 6, borderRadius: radius.pill, overflow: 'hidden' },
-  bar: { height: '100%' },
+  bar: { height: '100%', borderRadius: radius.pill },
 });

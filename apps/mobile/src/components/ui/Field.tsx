@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Text } from '@mobile/components/ui/Text';
 import { tx } from '@mobile/i18n';
+import { appear } from '@mobile/theme/motion';
 
 type Props = { label?: string; hint?: string; error?: string; optional?: boolean; children: ReactNode };
 
@@ -17,9 +19,11 @@ export function Field({ label, hint, error, optional, children }: Props) {
       ) : null}
       {children}
       {error ? (
-        <Text variant="caption" color="danger" accessibilityLiveRegion="polite">
-          {error}
-        </Text>
+        <Animated.View entering={appear}>
+          <Text variant="caption" color="danger" accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        </Animated.View>
       ) : hint ? (
         <Text variant="caption" color="textDim">
           {hint}

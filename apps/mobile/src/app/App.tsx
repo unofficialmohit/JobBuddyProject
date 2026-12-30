@@ -12,7 +12,7 @@ import { ErrorBoundary } from '@mobile/app/ErrorBoundary';
 import { IntroScreens } from '@mobile/features/appearance/IntroScreens';
 import { RootNavigator } from '@mobile/navigation/RootNavigator';
 import { usePreferences } from '@mobile/store/preferences';
-import { fonts, useTheme } from '@mobile/theme';
+import { fonts, radius, useTheme } from '@mobile/theme';
 
 export default function App() {
   const { colors, dark } = useTheme();
@@ -42,7 +42,15 @@ export default function App() {
               theme={dark ? 'dark' : 'light'}
               toastOptions={{
                 titleStyle: { fontFamily: fonts.medium },
-                style: { backgroundColor: colors.card, borderColor: colors.border },
+                descriptionStyle: { fontFamily: fonts.regular, color: colors.textDim },
+                style: {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  borderRadius: radius.lg,
+                  borderCurve: 'continuous',
+                },
+                actionButtonStyle: { backgroundColor: colors.secondary, borderWidth: 0, borderRadius: radius.pill },
+                actionButtonTextStyle: { fontFamily: fonts.medium, color: colors.text },
               }}
             />
           </QueryClientProvider>

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Alert, Pressable, StyleSheet, type TextInput, View } from 'react-native';
-import { toast } from 'sonner-native';
+import { Alert, StyleSheet, type TextInput, View } from 'react-native';
+import { toast } from '@mobile/lib/toast';
 import {
   TEMPLATE_VARIABLES,
   unknownVariables,
@@ -19,6 +19,7 @@ import {
   Segmented,
   Text,
   TextField,
+  Touchable,
 } from '@mobile/components/ui';
 import { useDeleteTemplate, useSaveTemplate, useTemplates } from '@mobile/features/outreach/api';
 import { BackBar } from '@mobile/features/settings/parts/BackBar';
@@ -173,16 +174,16 @@ function Editor({
         <Field label={tx('template.insert')} hint={hint ?? tx('template.insertHint')}>
           <View style={styles.chips}>
             {VARIABLES.map(v => (
-              <Pressable
+              <Touchable
                 key={v}
                 accessibilityRole="button"
                 accessibilityLabel={`${tx('template.insert')} ${v}`}
                 onPress={() => insert(v)}
-                android_ripple={{ color: colors.muted }}
+                pressedStyle={{ backgroundColor: colors.muted }}
                 style={[styles.chip, { borderColor: colors.input, backgroundColor: colors.card }]}
               >
                 <Text variant="small">{`{{${v}}}`}</Text>
-              </Pressable>
+              </Touchable>
             ))}
           </View>
         </Field>
@@ -250,8 +251,9 @@ const styles = StyleSheet.create({
     minHeight: 40,
     borderWidth: 1,
     borderRadius: radius.md,
+    borderCurve: 'continuous',
     paddingHorizontal: spacing.sm,
     justifyContent: 'center',
   },
-  preview: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
+  preview: { borderWidth: 1, borderRadius: radius.lg, borderCurve: 'continuous', padding: spacing.md, gap: spacing.sm },
 });

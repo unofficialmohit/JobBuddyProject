@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import { AI_PROVIDERS, type AiProvider, type SettingsView } from '@jobbuddy/shared';
 import { Button, ErrorNote, Select, SwitchRow, Text, TextField } from '@mobile/components/ui';
 import { useListAiModels, useSaveAi, useSettings, useTestAi } from '@mobile/features/account/api';

@@ -21,7 +21,7 @@ src/
 ├─ navigation/   route types and the navigator (auth → setup → tabs + stack)
 ├─ features/<x>/ screens, their parts and api.ts (TanStack Query hooks)
 ├─ components/ui design-system pieces, used by every screen
-├─ theme/        colours (light/dark), spacing, radius, type, useTheme
+├─ theme/        colours (light/dark), spacing, radius, type, useTheme; motion.ts: curves, times, springs
 ├─ api/          axios client, query client, query keys, base URL
 ├─ store/        zustand slices (session)
 ├─ lib/          small helpers (format, form, storage)
@@ -36,9 +36,11 @@ src/
 - No hard-coded strings: `tx('namespace.key')`, with the English text in `i18n/en/`.
 - Forms: plain state plus the shared zod schema (`safeParse`), errors shown under the field (`lib/form.ts`). API field errors come back through `mergedErrors`.
 - Every query shows a loading skeleton, an empty state and an error state.
-- Lists use `FlatList` with `keyExtractor`; long screens are split into parts inside the feature folder.
-- Interactive elements: `Pressable` with `android_ripple`, at least 48dp (`TOUCH`) or `hitSlop`, an `accessibilityLabel` and role. Icon-only buttons use `IconButton`.
-- Destructive actions ask first (`Alert.alert`). Successes show a toast (`sonner-native`).
+- Lists use `List` with `keyExtractor` (`rows="fade"` when rows can be removed); long screens are split into parts inside the feature folder.
+- Interactive elements: `Touchable` (sinks under the finger; `sink={1}` with a `pressedStyle` for rows inside a card), at least 48dp (`TOUCH`) or `hitSlop`, an `accessibilityLabel` and role. Icon-only buttons use `IconButton`.
+- Destructive actions ask first (`Alert.alert`); ones that can be taken back offer Undo in the toast instead. Outcomes show a toast from `@mobile/lib/toast`, which also taps in the hand (`lib/haptics.ts`).
+- Motion: values come from `theme/motion.ts`, never written in a component. Tabs, search results and rows scrolling by do not animate. Nothing that moves may move under reduced motion: style transitions check `useReducedMotion()`, the rest follows the phone by itself.
+- Gestures follow the finger and can be caught halfway (`Sheet`, `SwipeRow`). Everything a swipe does must also be reachable by a tap and by an accessibility action. Nothing that sends an email is ever on a swipe.
 
 ## About app and updates
 

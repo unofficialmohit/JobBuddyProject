@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react-native';
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@mobile/components/ui/Text';
+import { Touchable } from '@mobile/components/ui/Touchable';
 import { radius, spacing, TOUCH, useTheme } from '@mobile/theme';
 
 type Props = {
@@ -17,7 +18,7 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Buttons: 48dp tall, ripple feedback, a spinner while busy (the label stays, so the width does not jump). */
+/** Buttons: 48dp tall, sink a little under the finger, a spinner while busy (the label stays). */
 export function Button({
   label,
   onPress,
@@ -32,27 +33,22 @@ export function Button({
 }: Props) {
   const { colors } = useTheme();
   const off = disabled || busy;
-  const bg =
-    variant === 'primary'
-      ? colors.primary
-      : variant === 'danger'
-        ? colors.danger
-        : variant === 'outline'
-          ? colors.card
-          : 'transparent';
-  const fg = variant === 'primary' ? colors.onPrimary : variant === 'danger' ? colors.onPrimary : colors.text;
+  const filled = variant === 'primary' || variant === 'danger';
+  const bg = { primary: colors.primary, danger: colors.danger, outline: colors.card, ghost: 'transparent' }[variant];
+  const fg = filled ? colors.onPrimary : colors.text;
   return (
-    <Pressable
+    <Touchable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!off, busy: !!busy }}
       disabled={off}
       onPress={onPress}
-      android_ripple={{ color: variant === 'primary' ? '#ffffff33' : colors.muted }}
-      style={({ pressed }) => [
+      hitSlop={size === 'sm' ? 4 : undefined}
+      pressedStyle={filled ? undefined : { backgroundColor: colors.muted }}
+      style={[
         styles.base,
-        { backgroundColor: bg, opacity: off && !busy ? 0.5 : pressed ? 0.9 : 1 },
+        { backgroundColor: bg, opacity: disabled && !busy ? 0.5 : 1 },
         variant === 'outline' && { borderWidth: 1, borderColor: colors.input },
         size === 'sm' && styles.sm,
         block && styles.block,
@@ -65,7 +61,7 @@ export function Button({
           {label}
         </Text>
       </View>
-    </Pressable>
+    </Touchable>
   );
 }
 
@@ -73,18 +69,18 @@ const styles = StyleSheet.create({
   base: {
     minHeight: TOUCH,
     borderRadius: radius.md,
+    borderCurve: 'continuous',
     paddingHorizontal: spacing.md,
     justifyContent: 'center',
-    overflow: 'hidden',
   },
   sm: { minHeight: 40, paddingHorizontal: spacing.sm },
   block: { alignSelf: 'stretch' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
-  icon: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: TOUCH, height: TOUCH, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', right: 7, bottom: 7, borderRadius: radius.pill, padding: 1 },
 });
 
-/** A square icon-only button: 48dp target, required label for screen readers. */
+/** An icon-only button: 48dp target, required label for screen readers. */
 export function IconButton({
   icon: Icon,
   label,
@@ -104,13 +100,14 @@ export function IconButton({
 }) {
   const { colors } = useTheme();
   return (
-    <Pressable
+    <Touchable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ busy, disabled: busy }}
       disabled={busy}
       onPress={onPress}
-      android_ripple={{ color: colors.muted, borderless: true, radius: TOUCH / 2 }}
+      sink={0.95}
+      pressedStyle={{ backgroundColor: colors.muted }}
       style={styles.icon}
     >
       {busy ? (
@@ -119,6 +116,6 @@ export function IconButton({
         <Icon size={20} color={color ?? colors.textDim} />
       )}
       {badge ? <View style={[styles.badge, { backgroundColor: colors.background }]}>{badge}</View> : null}
-    </Pressable>
+    </Touchable>
   );
 }

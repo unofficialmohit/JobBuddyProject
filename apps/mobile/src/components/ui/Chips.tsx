@@ -1,10 +1,14 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { X } from 'lucide-react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { Field } from '@mobile/components/ui/Field';
 import { Text } from '@mobile/components/ui/Text';
+import { Touchable } from '@mobile/components/ui/Touchable';
 import { tx } from '@mobile/i18n';
+import { haptics } from '@mobile/lib/haptics';
 import { fonts, radius, spacing, TOUCH, useTheme } from '@mobile/theme';
+import { appear, duration, leave, reflow, transition } from '@mobile/theme/motion';
 
 type Props = {
   label: string;
@@ -33,17 +37,23 @@ export function ChipInput({ label, hint, error, value, onChange, placeholder }: 
     <Field label={label} hint={hint} error={error}>
       <View style={[styles.box, { borderColor: error ? colors.danger : colors.input, backgroundColor: colors.card }]}>
         {value.map(v => (
-          <View key={v} style={[styles.chip, { backgroundColor: colors.secondary }]}>
+          <Animated.View
+            key={v}
+            entering={appear}
+            exiting={leave}
+            layout={reflow}
+            style={[styles.chip, { backgroundColor: colors.secondary }]}
+          >
             <Text variant="small">{v}</Text>
-            <Pressable
+            <Touchable
               accessibilityRole="button"
               accessibilityLabel={tx('common.remove', { name: v })}
               hitSlop={12}
               onPress={() => onChange(value.filter(x => x !== v))}
             >
               <X size={16} color={colors.textDim} />
-            </Pressable>
-          </View>
+            </Touchable>
+          </Animated.View>
         ))}
         <TextInput
           accessibilityLabel={label}
@@ -85,21 +95,25 @@ export function ToggleChips<T extends string | number>({
         {options.map(o => {
           const on = value.includes(o);
           return (
-            <Pressable
+            <Touchable
               key={String(o)}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: on }}
               accessibilityLabel={labels[o]}
-              onPress={() => onChange(on ? value.filter(v => v !== o) : [...value, o])}
+              hitSlop={4}
+              onPress={() => {
+                haptics.selection();
+                onChange(on ? value.filter(v => v !== o) : [...value, o]);
+              }}
               style={[
                 styles.toggle,
                 { borderColor: on ? colors.primary : colors.input, backgroundColor: on ? colors.primary : colors.card },
               ]}
             >
-              <Text variant="smallMedium" style={{ color: on ? colors.onPrimary : colors.text }}>
+              <Text variant="smallMedium" color={on ? 'onPrimary' : 'text'} blend>
                 {labels[o]}
               </Text>
-            </Pressable>
+            </Touchable>
           );
         })}
       </View>
@@ -107,7 +121,7 @@ export function ToggleChips<T extends string | number>({
   );
 }
 
-/** Pick exactly one (tabs above a list). */
+/** Pick exactly one (tabs above a list). The raised part slides to the choice. */
 export function Segmented<T extends string>({
   options,
   labels,
@@ -119,25 +133,43 @@ export function Segmented<T extends string>({
   value: T;
   onChange: (v: T) => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, dark } = useTheme();
+  const reduce = useReducedMotion();
   return (
-    <View style={[styles.segment, { backgroundColor: colors.muted }]} accessibilityRole="tablist">
-      {options.map(o => {
-        const on = o === value;
-        return (
-          <Pressable
+    <View style={[styles.segment, { backgroundColor: colors.muted }]}>
+      <View style={styles.segmentItems} accessibilityRole="tablist">
+        <Animated.View
+          style={[
+            styles.pill,
+            {
+              backgroundColor: dark ? colors.input : colors.card,
+              width: `${100 / options.length}%`,
+              transform: [{ translateX: `${100 * options.indexOf(value)}%` }],
+              transitionProperty: 'transform',
+              transitionDuration: reduce ? 0 : duration.move,
+              transitionTimingFunction: transition.inOut,
+            },
+          ]}
+        />
+        {options.map(o => (
+          <Touchable
             key={o}
             accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            onPress={() => onChange(o)}
-            style={[styles.segmentItem, on && { backgroundColor: colors.card }]}
+            accessibilityState={{ selected: o === value }}
+            hitSlop={{ top: 4, bottom: 4 }}
+            onPress={() => {
+              if (o === value) return;
+              haptics.selection();
+              onChange(o);
+            }}
+            style={styles.segmentItem}
           >
-            <Text variant="smallMedium" color={on ? 'text' : 'textDim'} numberOfLines={1}>
+            <Text variant="smallMedium" color={o === value ? 'text' : 'textDim'} blend numberOfLines={1}>
               {labels[o]}
             </Text>
-          </Pressable>
-        );
-      })}
+          </Touchable>
+        ))}
+      </View>
     </View>
   );
 }
@@ -147,6 +179,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH,
     borderWidth: 1,
     borderRadius: radius.md,
+    borderCurve: 'continuous',
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
@@ -171,11 +204,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     justifyContent: 'center',
   },
-  segment: { flexDirection: 'row', borderRadius: radius.md, padding: 3 },
+  segment: { borderRadius: radius.md, borderCurve: 'continuous', padding: 3 },
+  segmentItems: { flexDirection: 'row' },
+  pill: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: radius.md - 3,
+    borderCurve: 'continuous',
+    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.12)',
+  },
   segmentItem: {
     flex: 1,
     minHeight: 40,
-    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 6,

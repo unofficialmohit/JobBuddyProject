@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import { changePasswordSchema, type AuthTokens, type ChangePasswordInput } from '@jobbuddy/shared';
 import { api } from '@mobile/api/client';
 import { Button, ErrorNote, Screen, TextField } from '@mobile/components/ui';

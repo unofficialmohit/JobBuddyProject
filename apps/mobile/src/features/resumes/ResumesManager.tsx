@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { FileText } from 'lucide-react-native';
-import { toast } from 'sonner-native';
+import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
+import { toast } from '@mobile/lib/toast';
 import type { ResumeView } from '@jobbuddy/shared';
 import { Button, EmptyState, ErrorNote, ListSkeleton, Text, TextField } from '@mobile/components/ui';
 import { useDeleteResume, useRenameResume, useResumes, useSetDefaultResume } from '@mobile/features/resumes/api';
@@ -9,6 +10,7 @@ import { ResumeFileButtons } from '@mobile/features/resumes/ResumeFileButtons';
 import { fileInfo } from '@mobile/lib/format';
 import { tx } from '@mobile/i18n';
 import { radius, spacing, useTheme } from '@mobile/theme';
+import { leave, reflow } from '@mobile/theme/motion';
 
 function ResumeRow({ resume }: { resume: ResumeView }) {
   const { colors } = useTheme();
@@ -108,7 +110,16 @@ export function ResumesManager({ onAdd }: { onAdd: () => void }) {
       {isPending ? (
         <ListSkeleton rows={2} />
       ) : resumes?.length ? (
-        resumes.map(r => <ResumeRow key={r.id} resume={r} />)
+        // only a deleted resume fades, not all of them when the screen closes
+        <LayoutAnimationConfig skipExiting>
+          <View style={styles.list}>
+            {resumes.map(r => (
+              <Animated.View key={r.id} exiting={leave} layout={reflow}>
+                <ResumeRow resume={r} />
+              </Animated.View>
+            ))}
+          </View>
+        </LayoutAnimationConfig>
       ) : error ? null : (
         <EmptyState title={tx('resumes.empty')} action={<Button label={tx('resumes.add')} onPress={onAdd} />} />
       )}
@@ -119,7 +130,7 @@ export function ResumesManager({ onAdd }: { onAdd: () => void }) {
 
 const styles = StyleSheet.create({
   list: { gap: spacing.lg },
-  card: { gap: spacing.sm, borderWidth: 1, borderRadius: radius.lg, padding: spacing.md },
+  card: { gap: spacing.sm, borderWidth: 1, borderRadius: radius.lg, borderCurve: 'continuous', padding: spacing.md },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
   form: { gap: spacing.md },

@@ -1,6 +1,6 @@
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { Download, PackageCheck, RefreshCw } from 'lucide-react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import type { AppBuild } from '@jobbuddy/shared';
 import { Button, ProgressBar, Section, Text } from '@mobile/components/ui';
 import {
@@ -117,6 +117,12 @@ export function UpdateSection() {
 
 const styles = StyleSheet.create({
   first: { marginTop: spacing.sm },
-  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
+  card: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
   text: { gap: 2 },
 });

@@ -1,4 +1,7 @@
+import { useRef } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
+import { useScrollToTop } from '@react-navigation/native';
+import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import {
   Ban,
   Bot,
@@ -17,7 +20,7 @@ import {
   UserRound,
   Users,
 } from 'lucide-react-native';
-import { Button, Header, Screen, Section, Text } from '@mobile/components/ui';
+import { Button, Group, Header, Screen, Section, Text } from '@mobile/components/ui';
 import { logout, useMe } from '@mobile/features/account/api';
 import { AppearanceButtons } from '@mobile/features/appearance/AppearanceButtons';
 import { BackgroundRow } from '@mobile/features/settings/parts/BackgroundRow';
@@ -29,6 +32,8 @@ import { spacing } from '@mobile/theme';
 
 export function SettingsScreen({ navigation }: TabScreen<'Settings'>) {
   const { data } = useMe();
+  const page = useRef<KeyboardAwareScrollViewRef>(null);
+  useScrollToTop(page);
   const form = (key: SettingsFormKey) => () => navigation.navigate('SettingsForm', { form: key });
 
   const confirmLogout = () =>
@@ -38,7 +43,7 @@ export function SettingsScreen({ navigation }: TabScreen<'Settings'>) {
     ]);
 
   return (
-    <Screen>
+    <Screen scrollRef={page}>
       <Header title={tx('settingsScreen.title')} right={<AppearanceButtons />} />
       {data ? (
         <Text variant="small" color="textDim" numberOfLines={1}>
@@ -46,7 +51,7 @@ export function SettingsScreen({ navigation }: TabScreen<'Settings'>) {
         </Text>
       ) : null}
       <Section title={tx('settingsScreen.sectionAccount')}>
-        <View style={styles.list}>
+        <Group>
           <NavRow icon={UserRound} title={tx('settingsScreen.profileRow')} onPress={form('profile')} />
           <NavRow icon={FileText} title={tx('settingsScreen.resumeRow')} onPress={form('resume')} />
           <NavRow icon={Mail} title={tx('settingsScreen.smtpRow')} onPress={form('smtp')} />
@@ -59,10 +64,10 @@ export function SettingsScreen({ navigation }: TabScreen<'Settings'>) {
             title={tx('changePassword.title')}
             onPress={() => navigation.navigate('ChangePassword')}
           />
-        </View>
+        </Group>
       </Section>
       <Section title={tx('settingsScreen.sectionOutreach')}>
-        <View style={styles.list}>
+        <Group>
           <NavRow
             icon={Megaphone}
             title={tx('settingsScreen.campaigns')}
@@ -75,10 +80,10 @@ export function SettingsScreen({ navigation }: TabScreen<'Settings'>) {
             hint={tx('settingsScreen.templatesHint')}
             onPress={() => navigation.navigate('Templates')}
           />
-        </View>
+        </Group>
       </Section>
       <Section title={tx('settingsScreen.sectionPeople')}>
-        <View style={styles.list}>
+        <Group>
           <NavRow
             icon={Users}
             title={tx('settingsScreen.contacts')}
@@ -109,16 +114,18 @@ export function SettingsScreen({ navigation }: TabScreen<'Settings'>) {
             hint={tx('settingsScreen.suppressionsHint')}
             onPress={() => navigation.navigate('Suppressions')}
           />
-        </View>
+        </Group>
       </Section>
       <SystemSection />
       <View style={styles.about}>
-        <NavRow
-          icon={Info}
-          title={tx('about.title')}
-          hint={tx('about.rowHint')}
-          onPress={() => navigation.navigate('About')}
-        />
+        <Group>
+          <NavRow
+            icon={Info}
+            title={tx('about.title')}
+            hint={tx('about.rowHint')}
+            onPress={() => navigation.navigate('About')}
+          />
+        </Group>
       </View>
       <View style={styles.logout}>
         <Button variant="outline" icon={LogOut} label={tx('auth.logout')} onPress={confirmLogout} block />
@@ -128,7 +135,6 @@ export function SettingsScreen({ navigation }: TabScreen<'Settings'>) {
 }
 
 const styles = StyleSheet.create({
-  list: { gap: spacing.xs },
-  about: { marginTop: spacing.xs },
+  about: { marginTop: spacing.md },
   logout: { marginTop: spacing.xl },
 });

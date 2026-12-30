@@ -1,6 +1,6 @@
 import { Alert, StyleSheet, View } from 'react-native';
 import { Ban } from 'lucide-react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import type { JobDetail } from '@jobbuddy/shared';
 import { errorMessage } from '@mobile/api/client';
 import { Button, ErrorNote, Text } from '@mobile/components/ui';
@@ -67,6 +67,12 @@ export function BlockCompany({ job }: { job: Company }) {
 }
 
 const styles = StyleSheet.create({
-  note: { gap: spacing.xs, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: spacing.md },
+  note: {
+    gap: spacing.xs,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    padding: spacing.md,
+  },
   start: { alignSelf: 'flex-start' },
 });

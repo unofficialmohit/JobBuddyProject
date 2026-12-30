@@ -1,8 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { Bookmark, Plus, RefreshCw } from 'lucide-react-native';
-import { toast } from 'sonner-native';
-import { MATCH_BUCKETS, WORK_MODES, type JobView, type MatchStatus, type WorkMode } from '@jobbuddy/shared';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, View, type FlatList } from 'react-native';
+import { useScrollToTop } from '@react-navigation/native';
+import { Bookmark, BookmarkMinus, EyeOff, Plus, RefreshCw, Undo2 } from 'lucide-react-native';
+import Animated, { ZoomIn } from 'react-native-reanimated';
+import { toast } from '@mobile/lib/toast';
+import {
+  MATCH_BUCKETS,
+  WORK_MODES,
+  type JobView,
+  type MatchAction,
+  type MatchStatus,
+  type WorkMode,
+} from '@jobbuddy/shared';
 import {
   Button,
   EmptyState,
@@ -10,16 +19,21 @@ import {
   FitScore,
   Header,
   IconButton,
+  List,
   ListSkeleton,
   Screen,
   Segmented,
   Select,
+  SwipeRow,
   Text,
   TextField,
+  Touchable,
   type Option,
+  type SwipeAction,
 } from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
 import {
+  useJobAction,
   useJobs,
   useJobsRefreshing,
   useLastRefresh,
@@ -34,7 +48,8 @@ import { useBackToExit } from '@mobile/hooks/useBackToExit';
 import { tx } from '@mobile/i18n';
 import { ago, num, plural, WORK_MODE_LABEL } from '@mobile/lib/format';
 import type { TabScreen } from '@mobile/navigation/types';
-import { radius, spacing, TOUCH, useTheme } from '@mobile/theme';
+import { spacing, TOUCH, useTheme } from '@mobile/theme';
+import { curve, duration, SCROLL_DELAY } from '@mobile/theme/motion';
 
 type View_ = 'open' | 'shortlisted' | 'dismissed';
 type BucketKey = (typeof MATCH_BUCKETS)[number] | 'all';
@@ -48,8 +63,25 @@ const STATUS_VIEWS: Record<View_, MatchStatus[]> = {
 const VIEW_KEYS = Object.keys(STATUS_VIEWS) as View_[];
 const BUCKET_OPTIONS: readonly BucketKey[] = [...MATCH_BUCKETS, 'all'];
 
-function JobRow({ job, onOpen }: { job: JobView; onOpen: () => void }) {
+/** The mark on a job that was just shortlisted grows in; ones that were already are simply there. */
+const marked = ZoomIn.duration(duration.small)
+  .easing(curve.out)
+  .withInitialValues({ transform: [{ scale: 0.5 }] });
+
+const JobRow = memo(function JobRow({
+  job,
+  view,
+  onOpen,
+  onAct,
+}: {
+  job: JobView;
+  view: View_;
+  onOpen: (id: string) => void;
+  onAct: (job: JobView, action: MatchAction) => void;
+}) {
   const { colors } = useTheme();
+  const { status } = job.match;
+  const [before] = useState(status);
   const facts = [
     job.location,
     job.workMode ? WORK_MODE_LABEL[job.workMode] : null,
@@ -57,38 +89,79 @@ function JobRow({ job, onOpen }: { job: JobView; onOpen: () => void }) {
   ]
     .filter(Boolean)
     .join(' · ');
-  const dismissed = job.match.status === 'dismissed';
+
+  const right: SwipeAction =
+    status === 'new'
+      ? {
+          label: tx('jobDetail.shortlist'),
+          icon: Bookmark,
+          tone: { back: 'primary', text: 'onPrimary' },
+          leaves: false,
+          run: () => onAct(job, 'shortlist'),
+        }
+      : {
+          label: tx(status === 'shortlisted' ? 'jobDetail.removeShortlist' : 'jobDetail.restore'),
+          icon: status === 'shortlisted' ? BookmarkMinus : Undo2,
+          tone: { back: 'primary', text: 'onPrimary' },
+          leaves: view !== 'open',
+          run: () => onAct(job, 'undo'),
+        };
+  const left: SwipeAction | undefined =
+    status === 'dismissed'
+      ? undefined
+      : {
+          label: tx('jobDetail.dismiss'),
+          icon: EyeOff,
+          tone: { back: 'textDim', text: 'background' },
+          leaves: true,
+          run: () => onAct(job, 'dismiss'),
+        };
+
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={tx('jobList.openJob', { title: job.title, company: job.company })}
-      onPress={onOpen}
-      android_ripple={{ color: colors.muted }}
-      style={[styles.row, { borderBottomColor: colors.border }, dismissed && styles.dim]}
-    >
-      <View style={styles.rowText}>
-        <View style={styles.titleLine}>
-          <Text variant="bodyMedium" numberOfLines={1} style={styles.shrink}>
-            {job.title}
-          </Text>
-          {job.match.status === 'shortlisted' ? (
-            <Bookmark
-              size={16}
-              color={colors.primary}
-              fill={colors.primary}
-              accessibilityLabel={tx('jobList.shortlisted')}
-            />
-          ) : null}
+    <SwipeRow right={right} left={left}>
+      <Touchable
+        accessibilityRole="button"
+        accessibilityLabel={tx('jobList.openJob', { title: job.title, company: job.company })}
+        // the swipes, for people who cannot swipe
+        accessibilityActions={[
+          { name: 'right', label: right.label },
+          ...(left ? [{ name: 'left', label: left.label }] : []),
+        ]}
+        onAccessibilityAction={e => (e.nativeEvent.actionName === 'left' ? left : right)?.run()}
+        onPress={() => onOpen(job.id)}
+        sink={1}
+        unstable_pressDelay={SCROLL_DELAY}
+        pressedStyle={{ backgroundColor: colors.muted }}
+        style={[styles.row, { backgroundColor: colors.background }]}
+      >
+        <View style={[styles.rowLine, { borderBottomColor: colors.border }]}>
+          <View style={styles.rowText}>
+            <View style={styles.titleLine}>
+              <Text variant="bodyMedium" numberOfLines={1} style={styles.title}>
+                {job.title}
+              </Text>
+              {status === 'shortlisted' ? (
+                <Animated.View entering={before === 'shortlisted' ? undefined : marked}>
+                  <Bookmark
+                    size={16}
+                    color={colors.primary}
+                    fill={colors.primary}
+                    accessibilityLabel={tx('jobList.shortlisted')}
+                  />
+                </Animated.View>
+              ) : null}
+            </View>
+            <Text variant="small" color="textDim" numberOfLines={1}>
+              {job.company}
+              {facts ? ` · ${facts}` : ''}
+            </Text>
+          </View>
+          <FitScore score={job.match.score} bucket={job.match.bucket} />
         </View>
-        <Text variant="small" color="textDim" numberOfLines={1}>
-          {job.company}
-          {facts ? ` · ${facts}` : ''}
-        </Text>
-      </View>
-      <FitScore score={job.match.score} bucket={job.match.bucket} />
-    </Pressable>
+      </Touchable>
+    </SwipeRow>
   );
-}
+});
 
 /** Wait this long after the last keystroke before searching, so each letter doesn't start a new search. */
 const SEARCH_DEBOUNCE_MS = 2000;
@@ -130,8 +203,10 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
   // a refresh started here, or one already running on the server (app start, schedule, another screen)
   const refreshing = useJobsRefreshing() || !!progress;
 
-  const list = useMemo(() => jobs.data?.pages.flatMap(p => p.jobs) ?? [], [jobs.data]);
-  const total = jobs.data?.pages[0]?.total ?? 0;
+  const loaded = useMemo(() => jobs.data?.pages.flatMap(p => p.jobs) ?? [], [jobs.data]);
+  // a job that was just dismissed (or restored) here no longer belongs in this view
+  const list = useMemo(() => loaded.filter(j => STATUS_VIEWS[view].includes(j.match.status)), [loaded, view]);
+  const total = Math.max(0, (jobs.data?.pages[0]?.total ?? 0) - (loaded.length - list.length));
   const pristine = bucket === 'qualified' && view === 'open' && !mode && !q;
 
   const runRefresh = useCallback(() => {
@@ -146,6 +221,33 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
       },
     });
   }, [refresh, watch]);
+
+  const { mutateAsync: act } = useJobAction();
+  const onAct = useCallback(
+    (job: JobView, action: MatchAction) => {
+      const from = job.match.status;
+      const failed = (e: Error) => void toast.error(e.message);
+      act({ id: job.id, action }).catch(failed);
+      const now = { shortlist: 'jobList.shortlisted', dismiss: 'jobList.view.dismissed', undo: null } as const;
+      const said = now[action];
+      const shown = toast(job.title, {
+        description: said ? tx(said) : undefined,
+        action: {
+          label: tx('common.undo'),
+          onClick: () => {
+            toast.dismiss(shown);
+            // the server remembers one step back; after a restore the old status is set again instead
+            const back = action === 'undo' ? (from === 'dismissed' ? 'dismiss' : 'shortlist') : 'undo';
+            act({ id: job.id, action: back, to: from }).catch(failed);
+          },
+        },
+      });
+    },
+    [act],
+  );
+  const onOpen = useCallback((id: string) => navigation.navigate('JobDetail', { id }), [navigation]);
+  const listRef = useRef<FlatList<JobView>>(null);
+  useScrollToTop(listRef);
 
   const clearFilters = () => {
     setSearch('');
@@ -263,53 +365,57 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
     </View>
   );
 
-  const empty = jobs.isPending ? (
-    <ListSkeleton rows={6} />
-  ) : jobs.error ? (
-    <ErrorNote error={jobs.error} />
-  ) : total === 0 && pristine ? (
-    <EmptyState
-      title={tx('jobList.emptyTitle')}
-      body={tx('jobList.emptyBody')}
-      action={
-        <View style={styles.actions}>
-          <Button label={tx('jobList.refreshNow')} onPress={runRefresh} busy={refreshing} size="sm" />
-          <Button label={tx('jobList.seeReview')} variant="outline" onPress={() => setBucket('review')} size="sm" />
-        </View>
-      }
-    />
-  ) : (
-    <EmptyState
-      title={tx('jobList.noMatchTitle')}
-      action={<Button label={tx('jobList.clearFilters')} variant="outline" onPress={clearFilters} size="sm" />}
-    />
-  );
-
-  return (
-    <Screen preset="fixed">
-      <Header
-        title={tx('jobList.title')}
-        right={
-          <>
-            <SiteScanButton refreshing={refreshing} />
-            <IconButton icon={Plus} label={tx('jobList.add')} onPress={() => navigation.navigate('ImportJob')} />
-            <IconButton
-              icon={RefreshCw}
-              label={refreshing ? tx('jobList.fetching') : tx('jobList.fetch')}
-              onPress={runRefresh}
-              busy={refreshing}
-            />
-          </>
+  // every loaded job was moved elsewhere, and more are on their way
+  const empty =
+    jobs.isPending || jobs.hasNextPage ? (
+      <ListSkeleton rows={6} />
+    ) : jobs.error ? (
+      <ErrorNote error={jobs.error} />
+    ) : total === 0 && pristine ? (
+      <EmptyState
+        title={tx('jobList.emptyTitle')}
+        body={tx('jobList.emptyBody')}
+        action={
+          <View style={styles.actions}>
+            <Button label={tx('jobList.refreshNow')} onPress={runRefresh} busy={refreshing} size="sm" />
+            <Button label={tx('jobList.seeReview')} variant="outline" onPress={() => setBucket('review')} size="sm" />
+          </View>
         }
       />
-      <FlatList
+    ) : (
+      <EmptyState
+        title={tx('jobList.noMatchTitle')}
+        action={<Button label={tx('jobList.clearFilters')} variant="outline" onPress={clearFilters} size="sm" />}
+      />
+    );
+
+  return (
+    <Screen preset="fixed" padded={false}>
+      <View style={styles.pad}>
+        <Header
+          title={tx('jobList.title')}
+          right={
+            <>
+              <SiteScanButton refreshing={refreshing} />
+              <IconButton icon={Plus} label={tx('jobList.add')} onPress={() => navigation.navigate('ImportJob')} />
+              <IconButton
+                icon={RefreshCw}
+                label={refreshing ? tx('jobList.fetching') : tx('jobList.fetch')}
+                onPress={runRefresh}
+                busy={refreshing}
+              />
+            </>
+          }
+        />
+      </View>
+      <List
+        ref={listRef}
+        rows="close"
         data={list}
         keyExtractor={j => j.id}
-        renderItem={({ item }) => (
-          <JobRow job={item} onOpen={() => navigation.navigate('JobDetail', { id: item.id })} />
-        )}
+        renderItem={({ item }) => <JobRow job={item} view={view} onOpen={onOpen} onAct={onAct} />}
         ListHeaderComponent={header}
-        ListEmptyComponent={empty}
+        ListEmptyComponent={<View style={styles.pad}>{empty}</View>}
         ListFooterComponent={
           jobs.hasNextPage ? (
             <View style={styles.more}>
@@ -332,9 +438,7 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
         }}
         onEndReachedThreshold={0.6}
         keyboardShouldPersistTaps="handled"
-
         contentContainerStyle={styles.content}
-        style={{ borderRadius: radius.lg }}
       />
     </Screen>
   );
@@ -346,21 +450,25 @@ const styles = StyleSheet.create({
   link: { textDecorationLine: 'underline', marginLeft: 'auto' },
   setting: { textDecorationLine: 'underline', alignSelf: 'flex-start' },
   content: { paddingBottom: spacing.xxl },
-  filters: { gap: spacing.sm, paddingBottom: spacing.sm },
+  pad: { paddingHorizontal: spacing.md },
+  filters: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   pair: { flexDirection: 'row', gap: spacing.sm },
   shrink: { flex: 1, minWidth: 0 },
   scope: { gap: 2 },
-  row: {
+  // edge to edge; the text lines up with the rest of the page and so does the line under it
+  row: { paddingLeft: spacing.md },
+  rowLine: {
     minHeight: TOUCH + 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     paddingVertical: spacing.sm,
+    paddingRight: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dim: { opacity: 0.7 },
+  title: { flexShrink: 1 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  more: { paddingTop: spacing.md },
+  more: { paddingTop: spacing.md, paddingHorizontal: spacing.md },
 });

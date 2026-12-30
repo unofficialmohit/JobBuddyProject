@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { FlatList, Platform, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import { Copy, Share2, Trash2 } from 'lucide-react-native';
 import { logsAsText, type LogLevel, type LogLine } from '@jobbuddy/shared';
 import { errorMessage } from '@mobile/api/client';

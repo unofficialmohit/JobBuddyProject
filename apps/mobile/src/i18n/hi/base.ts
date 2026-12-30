@@ -14,6 +14,7 @@ export const base = {
     save: 'सहेजें',
     cancel: 'रद्द करें',
     close: 'बंद करें',
+    undo: 'पूर्ववत करें',
     choose: 'चुनें…',
     none: 'कोई नहीं',
     and: 'और',

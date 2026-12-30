@@ -14,6 +14,7 @@ export const base = {
     save: 'Salvar',
     cancel: 'Cancelar',
     close: 'Fechar',
+    undo: 'Desfazer',
     choose: 'Escolher…',
     none: 'Nenhum',
     and: 'e',

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { X } from 'lucide-react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import { importJobSchema } from '@jobbuddy/shared';
 import { Button, ErrorNote, Header, IconButton, Screen, Text, TextField } from '@mobile/components/ui';
 import { useImportJob } from '@mobile/features/jobs/api';

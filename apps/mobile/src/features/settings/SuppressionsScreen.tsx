@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { toast } from 'sonner-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
+import { toast } from '@mobile/lib/toast';
 import { suppressionInputSchema, type SuppressionReason } from '@jobbuddy/shared';
-import { Button, EmptyState, ErrorNote, ListSkeleton, Row, Text, TextField, Screen } from '@mobile/components/ui';
+import { Button, EmptyState, ErrorNote, List, ListSkeleton, Row, Text, TextField, Screen } from '@mobile/components/ui';
 import { useSuppress, useSuppressions } from '@mobile/features/outreach/api';
 import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { tx } from '@mobile/i18n';
@@ -51,7 +51,8 @@ export function SuppressionsScreen({ navigation }: AppScreen<'Suppressions'>) {
 
   return (
     <Screen preset="fixed" edges={['top', 'bottom']} padded={false}>
-      <FlatList
+      <List
+        rows="fade"
         data={data ?? []}
         keyExtractor={s => s.email}
         keyboardShouldPersistTaps="handled"

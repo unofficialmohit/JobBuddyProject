@@ -14,6 +14,7 @@ export const base = {
     save: '保存',
     cancel: '取消',
     close: '关闭',
+    undo: '撤销',
     choose: '选择…',
     none: '无',
     and: '和',

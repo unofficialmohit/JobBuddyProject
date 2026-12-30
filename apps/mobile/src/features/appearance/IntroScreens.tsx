@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { AppLogo, Button, RadioRow, Screen, Text } from '@mobile/components/ui';
 import { themeOptions } from '@mobile/features/appearance/themes';
 import { tx, useLanguage } from '@mobile/i18n';
 import { LANGUAGES } from '@mobile/i18n/languages';
 import { usePreferences } from '@mobile/store/preferences';
 import { spacing, useTheme } from '@mobile/theme';
+import { greet, stepBack, stepForward } from '@mobile/theme/motion';
 
 /** The two pages shown once, when the app is opened for the first time: language, then theme. Choices apply at once. */
 export function IntroScreens() {
@@ -14,6 +16,8 @@ export function IntroScreens() {
   const theme = usePreferences(s => s.theme);
   const { setLanguage, setTheme, finishIntro } = usePreferences.getState();
   const [page, setPage] = useState<'language' | 'theme'>('language');
+  const [greeting, setGreeting] = useState(true); // until the first step is taken
+  const step = page === 'theme' ? stepForward : stepBack;
 
   // Android's back goes from the second page to the first
   useEffect(() => {
@@ -27,6 +31,7 @@ export function IntroScreens() {
 
   const toTheme = () => {
     setLanguage(language); // the one already marked counts as chosen too
+    setGreeting(false);
     setPage('theme');
   };
 
@@ -47,7 +52,7 @@ export function IntroScreens() {
         </View>
       }
     >
-      <View style={styles.head}>
+      <Animated.View entering={greeting ? greet[0] : step} style={styles.head}>
         <AppLogo size={64} />
         <Text variant="title" center accessibilityRole="header">
           {tx(page === 'language' ? 'intro.languageTitle' : 'intro.themeTitle')}
@@ -55,8 +60,8 @@ export function IntroScreens() {
         <Text color="textDim" center>
           {tx('intro.later')}
         </Text>
-      </View>
-      <View style={styles.list}>
+      </Animated.View>
+      <Animated.View entering={greeting ? greet[1] : step} style={styles.list}>
         {page === 'language'
           ? LANGUAGES.map(l => (
               <RadioRow key={l.code} selected={l.code === language} label={l.name} onPress={() => setLanguage(l.code)}>
@@ -73,7 +78,7 @@ export function IntroScreens() {
                 </View>
               </RadioRow>
             ))}
-      </View>
+      </Animated.View>
     </Screen>
   );
 }

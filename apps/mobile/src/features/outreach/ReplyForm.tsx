@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import type { MailMessage } from '@jobbuddy/shared';
 import { Button, Select, TextField } from '@mobile/components/ui';
 import { useReply } from '@mobile/features/outreach/api';

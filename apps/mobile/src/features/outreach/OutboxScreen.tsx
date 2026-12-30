@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { StyleSheet, View, type FlatList } from 'react-native';
+import { useScrollToTop } from '@react-navigation/native';
 import {
   OUTBOX_VIEWS,
   groupThreads,
@@ -18,6 +19,7 @@ import {
   EmptyState,
   ErrorNote,
   Header,
+  List,
   ListSkeleton,
   Row,
   Screen,
@@ -98,6 +100,9 @@ export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
   const shown = rows[view];
   const chips = VIEWS.map(v => ({ key: v, label: viewLabel(v), count: rows[v].length }));
 
+  const listRef = useRef<FlatList<OutboxRow>>(null);
+  useScrollToTop(listRef);
+
   const header = (
     <View style={styles.header}>
       <Header title={tx('outboxScreen.title')} subtitle={tx('outboxScreen.subtitle')} />
@@ -116,7 +121,8 @@ export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
 
   return (
     <Screen preset="fixed" padded={false}>
-      <FlatList
+      <List
+        ref={listRef}
         data={emails.isPending || emails.error ? [] : shown}
         keyExtractor={row => row.id}
         renderItem={({ item: row }) => (

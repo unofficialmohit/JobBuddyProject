@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FileText } from 'lucide-react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import { Button, ErrorNote, Text, TextField } from '@mobile/components/ui';
 import { useResume, useUploadResume } from '@mobile/features/account/api';
 import { pickResumeFile, readResumeFile, type PickedFile } from '@mobile/features/resumes/file';
@@ -113,6 +113,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     borderWidth: 1,
     borderRadius: radius.lg,
+    borderCurve: 'continuous',
     padding: spacing.md,
   },
   pick: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

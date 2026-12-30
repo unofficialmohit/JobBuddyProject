@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { FileText } from 'lucide-react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import type { JobResume as JobResumeView } from '@jobbuddy/shared';
-import { Button, ErrorNote, Section, Select, Skeleton, Text } from '@mobile/components/ui';
+import { Button, ErrorNote, Fold, Section, Select, Skeleton, Text, Touchable } from '@mobile/components/ui';
 import { useJobResume, useJobResumeList, usePickJobResume, useRemoveJobResume } from '@mobile/features/resumes/api';
 import { ResumeFileButtons } from '@mobile/features/resumes/ResumeFileButtons';
 import { ResumeNotesList, hasNotes } from '@mobile/features/resumes/ResumeNotesList';
@@ -47,7 +47,7 @@ function OwnResume({ jobId, own }: { jobId: string; own: NonNullable<JobResumeVi
       </View>
       {own.notes && hasNotes(own.notes) ? (
         <>
-          <Pressable
+          <Touchable
             accessibilityRole="button"
             accessibilityState={{ expanded: showNotes }}
             onPress={() => setShowNotes(v => !v)}
@@ -56,8 +56,10 @@ function OwnResume({ jobId, own }: { jobId: string; own: NonNullable<JobResumeVi
             <Text variant="smallMedium" style={styles.link}>
               {tx('jobResume.notes')}
             </Text>
-          </Pressable>
-          {showNotes ? <ResumeNotesList notes={own.notes} /> : null}
+          </Touchable>
+          <Fold open={showNotes}>
+            <ResumeNotesList notes={own.notes} />
+          </Fold>
         </>
       ) : null}
       <ErrorNote error={remove.error} />
@@ -114,7 +116,13 @@ export function JobResume({ jobId }: { jobId: string }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   gap: { gap: spacing.sm },
-  card: { gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: spacing.md },
+  card: {
+    gap: spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    padding: spacing.md,
+  },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   link: { textDecorationLine: 'underline' },

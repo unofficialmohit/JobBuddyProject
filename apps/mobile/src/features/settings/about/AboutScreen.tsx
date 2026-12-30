@@ -112,7 +112,12 @@ export function AboutScreen({ navigation }: AppScreen<'About'>) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, paddingHorizontal: spacing.md },
+  card: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    paddingHorizontal: spacing.md,
+  },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.sm },
   label: { flexShrink: 0, maxWidth: '50%' },
   value: { flex: 1, textAlign: 'right' },

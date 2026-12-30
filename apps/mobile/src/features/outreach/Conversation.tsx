@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronUp, Reply } from 'lucide-react-native';
-import { toast } from 'sonner-native';
+import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { ArrowDownLeft, ArrowUpRight, Reply } from 'lucide-react-native';
+import { toast } from '@mobile/lib/toast';
 import {
   conversationEntries,
   latestEntryId,
@@ -13,7 +13,7 @@ import {
   type EmailEventType,
   type MailMessage,
 } from '@jobbuddy/shared';
-import { Button, ErrorNote, StatusText, Text } from '@mobile/components/ui';
+import { Button, ErrorNote, Fold, FoldArrow, StatusText, Text, Touchable } from '@mobile/components/ui';
 import { useCancelEmail } from '@mobile/features/outreach/api';
 import { ReplyForm, hasDraft } from '@mobile/features/outreach/ReplyForm';
 import { SendNowBox } from '@mobile/features/outreach/SendNowBox';
@@ -21,6 +21,7 @@ import { stepName } from '@mobile/features/outreach/threads';
 import { tx } from '@mobile/i18n';
 import { dayTime } from '@mobile/lib/format';
 import { radius, spacing, TOUCH, useTheme, type Colors } from '@mobile/theme';
+import { SCROLL_DELAY } from '@mobile/theme/motion';
 
 function eventNote(detail: Record<string, unknown>): string {
   return [detail.error, detail.reason, detail.subject].filter((v): v is string => typeof v === 'string').join(' · ');
@@ -49,14 +50,15 @@ function Mail({
   const { colors } = useTheme();
   const [open, setOpen] = useState(defaultOpen);
   const Direction = received ? ArrowDownLeft : ArrowUpRight;
-  const Chevron = open ? ChevronUp : ChevronDown;
   return (
     <View>
-      <Pressable
+      <Touchable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(o => !o)}
-        android_ripple={{ color: colors.muted }}
+        sink={1}
+        unstable_pressDelay={SCROLL_DELAY}
+        pressedStyle={{ backgroundColor: colors.muted }}
         style={styles.mailHead}
       >
         <Direction size={18} color={received ? colors.stateReplied : colors.textDim} style={styles.icon} />
@@ -75,15 +77,17 @@ function Mail({
               ) : null}
             </View>
           </View>
-          {open ? null : (
+          <Fold open={!open}>
             <Text variant="small" color="textDim" numberOfLines={1}>
               {preview.replace(/\s+/g, ' ')}
             </Text>
-          )}
+          </Fold>
         </View>
-        <Chevron size={20} color={colors.textDim} style={styles.icon} />
-      </Pressable>
-      {open ? <View style={styles.mailBody}>{children}</View> : null}
+        <FoldArrow open={open} color={colors.textDim} />
+      </Touchable>
+      <Fold open={open}>
+        <View style={styles.mailBody}>{children}</View>
+      </Fold>
     </View>
   );
 }
@@ -203,7 +207,7 @@ function MessageMail({
       )}
       {quoted ? (
         <>
-          <Pressable
+          <Touchable
             accessibilityRole="button"
             accessibilityState={{ expanded: showQuoted }}
             onPress={() => setShowQuoted(v => !v)}
@@ -213,12 +217,12 @@ function MessageMail({
             <Text variant="smallMedium" color="textDim" style={styles.underline}>
               {tx(showQuoted ? 'conversation.hideQuoted' : 'conversation.showQuoted')}
             </Text>
-          </Pressable>
-          {showQuoted ? (
+          </Touchable>
+          <Fold open={showQuoted}>
             <View style={[styles.quoted, { borderLeftColor: colors.border }]}>
               <MailText color="textDim">{quoted}</MailText>
             </View>
-          ) : null}
+          </Fold>
         </>
       ) : null}
       {message.attachments.length ? (
@@ -340,7 +344,12 @@ const styles = StyleSheet.create({
   start: { alignSelf: 'flex-start' },
   gap: { gap: spacing.xs },
   threads: { gap: spacing.xl },
-  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, overflow: 'hidden' },
+  card: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
   mailHead: { flexDirection: 'row', gap: spacing.sm, minHeight: TOUCH, padding: spacing.sm },
   icon: { marginTop: 1 },
   mailLine: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.sm },

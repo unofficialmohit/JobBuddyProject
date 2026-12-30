@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import { contactInputSchema } from '@jobbuddy/shared';
 import { Button, ErrorNote, RadioRow, Screen, Section, Skeleton, Text, TextField } from '@mobile/components/ui';
 import { CampaignForm } from '@mobile/features/campaigns/CampaignForm';

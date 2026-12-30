@@ -57,6 +57,13 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   body: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.xl, gap: spacing.md },
   icon: { width: 64, height: 64, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  detail: { alignSelf: 'stretch', borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, marginTop: spacing.xs },
+  detail: {
+    alignSelf: 'stretch',
+    borderWidth: 1,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    padding: spacing.sm,
+    marginTop: spacing.xs,
+  },
   footer: { padding: spacing.md },
 });

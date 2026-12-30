@@ -6,7 +6,8 @@ export type { Colors };
 /** 4-point spacing scale. */
 export const spacing = { xxs: 4, xs: 8, sm: 12, md: 16, lg: 20, xl: 24, xxl: 32, xxxl: 48 } as const;
 
-export const radius = { sm: 6, md: 8, lg: 12, pill: 999 } as const;
+/** Corners: something inside a rounded box takes the next smaller step, so the two curves run alongside. */
+export const radius = { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 } as const;
 
 /** Figtree, one file per weight (Android picks fonts by file, not by fontWeight). */
 export const fonts = {
@@ -16,11 +17,11 @@ export const fonts = {
   bold: 'Figtree-Bold',
 } as const;
 
-/** Type scale: 16 is body; nothing a person must read goes below 13. */
+/** Type scale: 16 is body; nothing a person must read goes below 13. The larger the text, the closer its letters. */
 export const type = {
-  title: { fontFamily: fonts.semibold, fontSize: 26, lineHeight: 32, letterSpacing: -0.4 },
-  heading: { fontFamily: fonts.semibold, fontSize: 19, lineHeight: 25, letterSpacing: -0.2 },
-  subheading: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22 },
+  title: { fontFamily: fonts.semibold, fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
+  heading: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 26, letterSpacing: -0.3 },
+  subheading: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22, letterSpacing: -0.1 },
   body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24 },
   bodyMedium: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 24 },
   small: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },

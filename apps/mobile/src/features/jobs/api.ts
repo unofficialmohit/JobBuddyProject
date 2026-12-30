@@ -6,6 +6,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from '@tanstack/react-query';
 import type {
   JobSource,
@@ -91,20 +92,58 @@ export function useRefreshJobs() {
 /** True while a job refresh started from any screen is still running (survives leaving and coming back). */
 export const useJobsRefreshing = () => useIsMutating({ mutationKey: REFRESH_KEY }) > 0;
 
-/** Shortlist / dismiss / undo; the job's row updates in every loaded list without a refetch. */
+/** Changes one job in every loaded list and on its page. */
+function patchJob(client: QueryClient, id: string, patch: (job: JobView) => Partial<JobView>) {
+  // the last refresh and the job sources are cached under the same prefix, but have no pages
+  client.setQueriesData<{ pages?: JobListResponse[] }>({ queryKey: qk.jobs() }, data =>
+    data?.pages
+      ? {
+          ...data,
+          pages: data.pages.map(p => ({ ...p, jobs: p.jobs.map(j => (j.id === id ? { ...j, ...patch(j) } : j)) })),
+        }
+      : data,
+  );
+  client.setQueryData<JobDetail>(qk.job(id), old => (old ? { ...old, ...patch(old) } : old));
+}
+
+type JobActionInput = { id: string; action: MatchAction; to?: MatchStatus };
+const JOB_ACTION_KEY = ['job-action'] as const;
+const AFTER: Record<MatchAction, MatchStatus> = { shortlist: 'shortlisted', dismiss: 'dismissed', undo: 'new' };
+
+/**
+ * Shortlist / dismiss / undo. The job changes at once in every loaded list, without a refetch, and changes back if
+ * the server says no. `to` is the status an undo brings back, when that is known.
+ */
 export function useJobAction() {
   const client = useQueryClient();
+  const setStatus = (id: string, status: MatchStatus) =>
+    patchJob(client, id, job => ({ match: { ...job.match, status } }));
+  const statusOf = (id: string) =>
+    client
+      .getQueriesData<{ pages?: JobListResponse[] }>({ queryKey: qk.jobs() })
+      .flatMap(([, data]) => data?.pages?.flatMap(p => p.jobs) ?? [])
+      .find(j => j.id === id)?.match.status ?? client.getQueryData<JobDetail>(qk.job(id))?.match.status;
+  /** Another action on the same job waits behind this one: what it already shows must stay. */
+  const superseded = (id: string) =>
+    client.isMutating({
+      mutationKey: JOB_ACTION_KEY,
+      predicate: m => (m.state.variables as JobActionInput | undefined)?.id === id,
+    }) > 1;
   return useMutation({
-    mutationFn: async ({ id, action }: { id: string; action: MatchAction }) =>
+    mutationKey: JOB_ACTION_KEY,
+    scope: { id: 'job-action' }, // one after the other: an undo must not overtake what it undoes
+    mutationFn: async ({ id, action }: JobActionInput) =>
       (await api<{ job: JobView }>(`/jobs/${id}/match`, { method: 'PATCH', body: { action } })).job,
+    onMutate: ({ id, action, to }) => {
+      const before = statusOf(id);
+      setStatus(id, to ?? AFTER[action]);
+      return { before };
+    },
+    onError: (_e, { id }, ctx) => {
+      if (ctx?.before && !superseded(id)) setStatus(id, ctx.before);
+    },
     onSuccess: job => {
-      // the last refresh and the job sources are cached under the same prefix, but have no pages
-      client.setQueriesData<{ pages?: JobListResponse[] }>({ queryKey: qk.jobs() }, data =>
-        data?.pages
-          ? { ...data, pages: data.pages.map(p => ({ ...p, jobs: p.jobs.map(j => (j.id === job.id ? job : j)) })) }
-          : data,
-      );
-      client.setQueryData<JobDetail>(qk.job(job.id), old => (old ? { ...old, ...job } : old));
+      if (!superseded(job.id)) patchJob(client, job.id, () => job);
     },
   });
 }

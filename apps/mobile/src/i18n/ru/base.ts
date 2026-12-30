@@ -14,6 +14,7 @@ export const base = {
     save: 'Сохранить',
     cancel: 'Отмена',
     close: 'Закрыть',
+    undo: 'Отменить',
     choose: 'Выбрать…',
     none: 'Нет',
     and: 'и',

@@ -30,6 +30,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.lg,
+    borderCurve: 'continuous',
     padding: spacing.md,
     marginBottom: spacing.lg,
   },

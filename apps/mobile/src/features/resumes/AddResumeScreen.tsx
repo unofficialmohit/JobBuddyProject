@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import { Button, ErrorNote, Screen, Text, TextField } from '@mobile/components/ui';
 import { errorMessage, fieldErrors } from '@mobile/api/client';
 import { useAddResume } from '@mobile/features/resumes/api';

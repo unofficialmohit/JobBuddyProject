@@ -1,5 +1,5 @@
 import { FlatList, StyleSheet, Switch, View } from 'react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import type { JobSourceStatus } from '@jobbuddy/shared';
 import { EmptyState, ErrorNote, ListSkeleton, Screen, Text } from '@mobile/components/ui';
 import { useJobSources, useSetDisabledSources } from '@mobile/features/jobs/api';

@@ -2689,6 +2689,7 @@ __metadata:
     react-native: "npm:0.89.1"
     react-native-dotenv: "npm:^5.0.0"
     react-native-gesture-handler: "npm:^3.5.1"
+    react-native-haptic-feedback: "npm:^3.0.0"
     react-native-keyboard-controller: "npm:^1.25.0"
     react-native-mmkv: "npm:^4.3.2"
     react-native-nitro-modules: "npm:^0.37.2"
@@ -12355,6 +12356,19 @@ __metadata:
     react: "*"
     react-native: "*"
   checksum: 10c0/03600386ce949c889ce8362129d04f6727e3641ea771b7548930b10e2a87c52d09a31109077a5aeb636ae26ba02e8c1df61b64d21b0704c7713cf6d8ef789e2f
+  languageName: node
+  linkType: hard
+
+"react-native-haptic-feedback@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "react-native-haptic-feedback@npm:3.0.0"
+  peerDependencies:
+    react: ">=18.0.0"
+    react-native: ">=0.71.0"
+  peerDependenciesMeta:
+    react:
+      optional: true
+  checksum: 10c0/209566a098470b33e209aafc333dc897f911dc71243a41ab5486cb067e995dde78daa276b33b6c13b004bf1168352452bf39c4d9c536b6d3c9c210b6d78028cf
   languageName: node
   linkType: hard
 

@@ -1,7 +1,7 @@
-import { FlatList, StyleSheet, View } from 'react-native';
-import { toast } from 'sonner-native';
+import { StyleSheet, View } from 'react-native';
+import { toast } from '@mobile/lib/toast';
 import type { BlockedCompany } from '@jobbuddy/shared';
-import { Button, EmptyState, ErrorNote, ListSkeleton, Row, Screen, Text } from '@mobile/components/ui';
+import { Button, EmptyState, ErrorNote, List, ListSkeleton, Row, Screen, Text } from '@mobile/components/ui';
 import { useBlockCompany, useBlockedCompanies } from '@mobile/features/jobs/api';
 import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
@@ -49,7 +49,8 @@ export function BlockedCompaniesScreen({ navigation }: AppScreen<'BlockedCompani
   const pull = usePullRefresh(refetch);
   return (
     <Screen preset="fixed" edges={['top', 'bottom']} padded={false}>
-      <FlatList
+      <List
+        rows="fade"
         data={data ?? []}
         keyExtractor={c => c.id}
         contentContainerStyle={styles.content}

@@ -1,6 +1,6 @@
 import { Alert, StyleSheet, View } from 'react-native';
 import { Send } from 'lucide-react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import {
   Button,
   EmptyState,
@@ -214,7 +214,12 @@ const styles = StyleSheet.create({
   list: { gap: spacing.xs },
   actions: { flexDirection: 'row', gap: spacing.xs },
   flex: { flex: 1 },
-  facts: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, overflow: 'hidden' },
+  facts: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
   fact: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import { keyImportTemplate, parseKeyImport, type ProviderName } from '@jobbuddy/shared';
 import { Button, TextField } from '@mobile/components/ui';
 import { ContactSheet } from '@mobile/features/contacts/ContactSheet';

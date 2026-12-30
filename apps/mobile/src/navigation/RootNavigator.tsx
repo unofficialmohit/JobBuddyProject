@@ -170,7 +170,7 @@ export function RootNavigator() {
       {signedIn ? (
         <SignedIn />
       ) : (
-        <AuthStack.Navigator screenOptions={{ headerShown: false }}>
+        <AuthStack.Navigator screenOptions={{ headerShown: false, animation: 'fade' }}>
           <AuthStack.Screen name="Login" component={LoginScreen} />
           <AuthStack.Screen name="Signup" component={SignupScreen} />
         </AuthStack.Navigator>

@@ -1,9 +1,21 @@
-import { useMemo, useState } from 'react';
-import { Alert, FlatList, StyleSheet, View } from 'react-native';
-import { toast } from 'sonner-native';
+import { useMemo, useRef, useState } from 'react';
+import { Alert, StyleSheet, View, type FlatList } from 'react-native';
+import { useScrollToTop } from '@react-navigation/native';
+import { toast } from '@mobile/lib/toast';
 import { groupThreads, type Thread } from '@jobbuddy/shared';
 import { errorMessage } from '@mobile/api/client';
-import { Button, EmptyState, ErrorNote, Header, ListSkeleton, Row, Screen, Select, Text } from '@mobile/components/ui';
+import {
+  Button,
+  EmptyState,
+  ErrorNote,
+  Header,
+  List,
+  ListSkeleton,
+  Row,
+  Screen,
+  Select,
+  Text,
+} from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
 import { useApprove, useCampaigns, useEmails } from '@mobile/features/outreach/api';
 import { count } from '@mobile/features/outreach/review/helpers';
@@ -71,6 +83,9 @@ export function ReviewScreen({ navigation }: TabScreen<'Review'>) {
   const approveAll = useApprove();
   const threads = useMemo(() => groupThreads(drafts.data?.pages.flatMap(p => p.emails) ?? []), [drafts.data]);
 
+  const listRef = useRef<FlatList<Thread>>(null);
+  useScrollToTop(listRef);
+
   const options = [
     { value: '', label: tx('review.allCampaigns') },
     ...(campaigns ?? []).map(c => ({ value: c.id, label: c.name })),
@@ -120,7 +135,9 @@ export function ReviewScreen({ navigation }: TabScreen<'Review'>) {
         ) : undefined
       }
     >
-      <FlatList
+      <List
+        ref={listRef}
+        rows="fade" // an approved draft makes room for the next one
         data={drafts.isPending || drafts.error ? [] : threads}
         keyExtractor={t => t.id}
         renderItem={({ item }) => (

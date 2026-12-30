@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { loginSchema, signupSchema } from '@jobbuddy/shared';
 import { AppLogo, Button, ErrorNote, Screen, Text, TextField } from '@mobile/components/ui';
 import { getBaseUrl } from '@mobile/api/baseUrl';
@@ -10,10 +11,18 @@ import { tx } from '@mobile/i18n';
 import { mergedErrors, zodErrors } from '@mobile/lib/form';
 import type { AuthScreen as Props } from '@mobile/navigation/types';
 import { spacing } from '@mobile/theme';
+import { greet } from '@mobile/theme/motion';
+
+/** The page comes up in parts once per app start, not each time someone switches between the two forms. */
+let greeted = false;
 
 function AuthForm({ mode, onSwitch }: { mode: 'login' | 'signup'; onSwitch: () => void }) {
   useBackToExit();
   const auth = useAuth(mode);
+  const [first] = useState(() => !greeted);
+  useEffect(() => {
+    greeted = true;
+  }, []);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [local, setLocal] = useState<Record<string, string>>({});
@@ -35,7 +44,7 @@ function AuthForm({ mode, onSwitch }: { mode: 'login' | 'signup'; onSwitch: () =
         </View>
       }
     >
-      <View style={styles.brand}>
+      <Animated.View entering={first ? greet[0] : undefined} style={styles.brand}>
         <AppLogo />
         <Text variant="title" accessibilityRole="header" style={styles.name}>
           JobBuddy
@@ -43,8 +52,8 @@ function AuthForm({ mode, onSwitch }: { mode: 'login' | 'signup'; onSwitch: () =
         <Text color="textDim" center>
           {tx('auth.tagline')}
         </Text>
-      </View>
-      <View style={styles.form}>
+      </Animated.View>
+      <Animated.View entering={first ? greet[1] : undefined} style={styles.form}>
         <Text variant="heading">{mode === 'login' ? tx('auth.loginTitle') : tx('auth.signupTitle')}</Text>
         <TextField
           label={tx('auth.email')}
@@ -84,7 +93,7 @@ function AuthForm({ mode, onSwitch }: { mode: 'login' | 'signup'; onSwitch: () =
           onPress={onSwitch}
           block
         />
-      </View>
+      </Animated.View>
       {__DEV__ ? (
         <Text variant="caption" color="textDim" center>
           {tx('auth.server', { url: getBaseUrl() })}

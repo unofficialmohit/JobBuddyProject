@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { RefreshControl, StyleSheet, View, type ViewStyle } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
+import { ScrollEdge, useScrollEdge } from '@mobile/components/ui/ScrollEdge';
 import { spacing, useTheme } from '@mobile/theme';
 
 type Props = {
@@ -16,6 +17,8 @@ type Props = {
   refreshing?: boolean;
   onRefresh?: () => void;
   contentStyle?: ViewStyle;
+  /** the scrolling part, to move it from outside (back to the top) */
+  scrollRef?: Ref<KeyboardAwareScrollViewRef>;
 };
 
 /** Every screen: theme background, safe-area insets, and a scroll or keyboard-aware form container. */
@@ -29,9 +32,11 @@ export function Screen({
   refreshing,
   onRefresh,
   contentStyle,
+  scrollRef,
 }: Props) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { offset, onScroll } = useScrollEdge();
   const pad = {
     paddingTop: edges.includes('top') ? insets.top + spacing.xs : 0,
     paddingBottom: edges.includes('bottom') ? insets.bottom : 0,
@@ -53,14 +58,20 @@ export function Screen({
         <View style={[styles.root, padded && styles.padded, contentStyle]}>{children}</View>
       ) : (
         // every scrolling screen keeps a focused field above the keyboard (forms and inline fields alike)
-        <KeyboardAwareScrollView
-          bottomOffset={spacing.xl}
-          contentContainerStyle={inner}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={preset === 'form' ? undefined : refresh}
-        >
-          {children}
-        </KeyboardAwareScrollView>
+        <View style={styles.root}>
+          <KeyboardAwareScrollView
+            ref={scrollRef}
+            bottomOffset={spacing.xl}
+            contentContainerStyle={inner}
+            keyboardShouldPersistTaps="handled"
+            refreshControl={preset === 'form' ? undefined : refresh}
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+          >
+            {children}
+          </KeyboardAwareScrollView>
+          <ScrollEdge offset={offset} />
+        </View>
       )}
       {footer ? (
         <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.background }]}>

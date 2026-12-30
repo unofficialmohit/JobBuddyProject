@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { toast } from 'sonner-native';
+import { toast } from '@mobile/lib/toast';
 import type { ResumeView } from '@jobbuddy/shared';
 import { errorMessage } from '@mobile/api/client';
 import { Button } from '@mobile/components/ui';

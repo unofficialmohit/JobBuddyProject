@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ArrowLeft } from 'lucide-react-native';
-import { IconButton, Text } from '@mobile/components/ui';
+import { BackButton, Text } from '@mobile/components/ui';
 import { tx } from '@mobile/i18n';
 import { spacing } from '@mobile/theme';
 
@@ -9,7 +8,7 @@ import { spacing } from '@mobile/theme';
 export function BackBar({ title, onBack, right }: { title: string; onBack: () => void; right?: ReactNode }) {
   return (
     <View style={styles.bar}>
-      <IconButton icon={ArrowLeft} label={tx('jobDetail.back')} onPress={onBack} />
+      <BackButton label={tx('jobDetail.back')} onPress={onBack} />
       <Text variant="subheading" numberOfLines={1} style={styles.title} accessibilityRole="header">
         {title}
       </Text>
@@ -19,6 +18,6 @@ export function BackBar({ title, onBack, right }: { title: string; onBack: () =>
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginLeft: -spacing.xs },
-  title: { flex: 1 },
+  bar: { flexDirection: 'row', alignItems: 'center' },
+  title: { flex: 1, marginRight: spacing.xs },
 });

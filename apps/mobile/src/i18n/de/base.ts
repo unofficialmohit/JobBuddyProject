@@ -14,6 +14,7 @@ export const base = {
     save: 'Speichern',
     cancel: 'Abbrechen',
     close: 'Schließen',
+    undo: 'Rückgängig',
     choose: 'Auswählen…',
     none: 'Keine',
     and: 'und',

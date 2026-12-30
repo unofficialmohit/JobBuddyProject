@@ -1,8 +1,9 @@
 import { forwardRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { Eye, EyeOff, X } from 'lucide-react-native';
 import { Field } from '@mobile/components/ui/Field';
 import { Text } from '@mobile/components/ui/Text';
+import { Touchable } from '@mobile/components/ui/Touchable';
 import { tx } from '@mobile/i18n';
 import { fonts, radius, spacing, TOUCH, useTheme } from '@mobile/theme';
 
@@ -30,7 +31,8 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(funct
         style={[
           styles.box,
           { borderColor: error ? colors.danger : focused ? colors.ring : colors.input, backgroundColor: colors.card },
-          focused && styles.focused,
+          // a soft ring around the box: the text inside does not shift as a thicker border would make it
+          focused && { boxShadow: `0 0 0 3px ${error ? colors.danger : colors.ring}33` },
           multiline && styles.multi,
         ]}
       >
@@ -61,7 +63,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(funct
           </Text>
         ) : null}
         {clearable && input.value ? (
-          <Pressable
+          <Touchable
             accessibilityRole="button"
             accessibilityLabel={tx('common.clearText')}
             onPress={() => input.onChangeText?.('')}
@@ -69,10 +71,10 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(funct
             style={styles.clear}
           >
             <X size={20} color={colors.textDim} />
-          </Pressable>
+          </Touchable>
         ) : null}
         {secret ? (
-          <Pressable
+          <Touchable
             accessibilityRole="button"
             accessibilityLabel={shown ? tx('common.hidePassword') : tx('common.showPassword')}
             onPress={() => setShown(v => !v)}
@@ -80,7 +82,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(funct
             style={styles.eye}
           >
             {shown ? <EyeOff size={20} color={colors.textDim} /> : <Eye size={20} color={colors.textDim} />}
-          </Pressable>
+          </Touchable>
         ) : null}
       </View>
     </Field>
@@ -88,8 +90,14 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(funct
 });
 
 const styles = StyleSheet.create({
-  box: { minHeight: TOUCH, borderWidth: 1, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center' },
-  focused: { borderWidth: 2 },
+  box: {
+    minHeight: TOUCH,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   multi: { alignItems: 'flex-start' },
   input: { flex: 1, fontFamily: fonts.regular, fontSize: 16, paddingHorizontal: spacing.sm, paddingVertical: 10 },
   multiInput: { minHeight: 160, paddingTop: spacing.sm },
