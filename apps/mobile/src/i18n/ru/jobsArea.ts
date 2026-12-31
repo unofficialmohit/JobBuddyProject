@@ -41,7 +41,6 @@ export const jobsArea = {
     clearFilters: 'Сбросить фильтры',
   },
   jobDetail: {
-    back: 'Назад',
     notFound: 'Не удалось загрузить вакансию',
     posted: 'опубликовано {{when}}',
     draft: 'Составить письмо',

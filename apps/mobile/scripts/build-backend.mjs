@@ -44,6 +44,9 @@ await build({
   entryPoints: [path.join(repo, 'apps/api/src/embedded/main.ts')],
   outfile,
   bundle: true,
+  // half the size; the names stay readable in Settings → System
+  minify: true,
+  keepNames: true,
   platform: 'node',
   target: 'node24',
   format: 'cjs',
@@ -62,7 +65,11 @@ fs.writeFileSync(
   path.join(out, 'package.json'),
   JSON.stringify({ name: 'jobbuddy-embedded', private: true, main: 'main.js' }, null, 2),
 );
-fs.cpSync(path.join(repo, 'packages/db/migrations'), path.join(out, 'migrations'), { recursive: true });
+// the snapshots only help to write the next migration
+fs.cpSync(path.join(repo, 'packages/db/migrations'), path.join(out, 'migrations'), {
+  recursive: true,
+  filter: file => !file.endsWith('_snapshot.json'),
+});
 // the fonts of a resume PDF: the bundle has no node_modules to read them from
 const fonts = path.dirname(
   createRequire(path.join(repo, 'packages/core/package.json')).resolve('@expo-google-fonts/noto-sans/package.json'),

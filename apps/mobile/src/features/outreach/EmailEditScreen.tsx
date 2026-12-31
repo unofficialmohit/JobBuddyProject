@@ -1,11 +1,20 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import { groupThreads } from '@jobbuddy/shared';
-import { Button, EmptyState, ErrorNote, ListSkeleton, Screen, Segmented, Text } from '@mobile/components/ui';
+import {
+  askFirst,
+  BackBar,
+  Button,
+  EmptyState,
+  ErrorNote,
+  FormSkeleton,
+  Screen,
+  Segmented,
+  Text,
+} from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
 import { useApprove, useCancelEmail, useEmail, useEmails } from '@mobile/features/outreach/api';
-import { BackBar } from '@mobile/features/jobs/BackBar';
 import { DraftEditor } from '@mobile/features/outreach/review/DraftEditor';
 import { count } from '@mobile/features/outreach/review/helpers';
 import { SetupHint } from '@mobile/features/outreach/review/SetupHint';
@@ -50,14 +59,18 @@ export function EmailEditScreen({ navigation, route }: AppScreen<'EmailEdit'>) {
     );
   };
   const drop = () =>
-    Alert.alert(tx('review.dontSendTitle'), tx('review.dontSendBody'), [
-      { text: tx('review.keepReviewing'), style: 'cancel' },
-      {
-        text: tx('review.dontSend'),
-        style: 'destructive',
-        onPress: () => first && cancel.mutate(first.id, { onSuccess: done }),
-      },
-    ]);
+    askFirst({
+      title: tx('review.dontSendTitle'),
+      body: tx('review.dontSendBody'),
+      keep: tx('review.keepReviewing'),
+      answers: [
+        {
+          label: tx('review.dontSend'),
+          danger: true,
+          onPress: () => first && cancel.mutate(first.id, { onSuccess: done }),
+        },
+      ],
+    });
 
   const isDraft = email?.status === 'draft';
   const who = first?.contact?.name ? `${first.contact.name} <${first.to}>` : (first?.to ?? '');
@@ -70,18 +83,15 @@ export function EmailEditScreen({ navigation, route }: AppScreen<'EmailEdit'>) {
       footer={
         isDraft && first ? (
           <View style={styles.footer}>
-            {dirty ? (
-              <Text variant="caption" color="textDim" style={styles.hint}>
-                {tx('emailEdit.saveFirst')}
-              </Text>
-            ) : null}
+            <SetupHint error={approve.error ?? cancel.error} />
             <View style={styles.footRow}>
-              <Button label={tx('review.dontSend')} variant="ghost" disabled={busy} onPress={drop} />
+              <Button label={tx('review.dontSend')} variant="danger" disabled={busy} onPress={drop} />
               <Button
                 label={approve.isPending ? tx('review.approving') : tx('review.approveAndSend')}
                 busy={approve.isPending}
                 disabled={dirty || busy}
                 onPress={send}
+                style={styles.send}
               />
             </View>
           </View>
@@ -89,7 +99,7 @@ export function EmailEditScreen({ navigation, route }: AppScreen<'EmailEdit'>) {
       }
     >
       {detail.isPending ? (
-        <ListSkeleton rows={4} />
+        <FormSkeleton fields={2} />
       ) : !email ? (
         <EmptyState
           title={tx('emailEdit.loadError')}
@@ -135,7 +145,6 @@ export function EmailEditScreen({ navigation, route }: AppScreen<'EmailEdit'>) {
             canRewrite={!!settings.data?.ai.enabled}
             onDirty={onDirty}
           />
-          <SetupHint error={approve.error ?? cancel.error} />
           <ErrorNote error={drafts.error} />
         </View>
       )}
@@ -145,7 +154,7 @@ export function EmailEditScreen({ navigation, route }: AppScreen<'EmailEdit'>) {
 
 const styles = StyleSheet.create({
   col: { gap: spacing.md },
-  footer: { flex: 1, gap: spacing.xxs, alignItems: 'flex-end' },
-  footRow: { flexDirection: 'row', gap: spacing.xs },
-  hint: { textAlign: 'right' },
+  footer: { flex: 1, gap: spacing.xs },
+  footRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  send: { flexGrow: 1 },
 });

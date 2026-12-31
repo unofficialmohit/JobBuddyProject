@@ -48,5 +48,8 @@
       "prettier --write"
     ],
     "*.{json,yml,yaml,css}": "prettier --write"
+  },
+  "resolutions": {
+    "@bottom-tabs/react-navigation/color": "^4.2.3"
   }
 }

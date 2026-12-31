@@ -7,6 +7,7 @@ import Animated, {
   cancelAnimation,
   measure,
   scrollTo,
+  useAnimatedReaction,
   useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -19,11 +20,18 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
+import { Glass, PaneContent } from '@mobile/components/ui/Glass';
 import { tx } from '@mobile/i18n';
 import { radius, spacing, useTheme } from '@mobile/theme';
-import { curve, duration, FLICK_BACK, project, rubberBand, spring } from '@mobile/theme/motion';
+import { curve, duration, FLICK_BACK, onceSteady, project, rubberBand, spring } from '@mobile/theme/motion';
 
-type List = { gesture: NativeGesture; ref: AnimatedRef<Animated.FlatList>; offset: SharedValue<number> };
+type List = {
+  gesture: NativeGesture;
+  ref: AnimatedRef<Animated.FlatList>;
+  offset: SharedValue<number>;
+  /** the sheet has come in; until then its list builds nothing new */
+  arrived: boolean;
+};
 const ListContext = createContext<List | null>(null);
 
 type Props = {
@@ -42,21 +50,32 @@ export function Sheet(props: Props) {
   const reduce = useReducedMotion();
   const [shown, setShown] = useState(props.open); // stays true until the sheet has left the screen
   if (props.open && !shown) setShown(true);
+  const drawn = useSharedValue(false); // the window is there
   return (
     <Modal
       visible={shown}
       transparent
       animationType={reduce ? 'fade' : 'none'}
       onRequestClose={props.onClose}
+      onShow={() => drawn.set(true)}
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <Body {...props} onHidden={() => setShown(false)} />
+      <Body
+        {...props}
+        drawn={drawn}
+        onHidden={() => {
+          drawn.set(false);
+          setShown(false);
+        }}
+      />
     </Modal>
   );
 }
 
-function Body({ open, onClose, tall, children, onHidden }: Props & { onHidden: () => void }) {
+type BodyProps = Props & { drawn: SharedValue<boolean>; onHidden: () => void };
+
+function Body({ open, onClose, tall, children, drawn, onHidden }: BodyProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
@@ -69,11 +88,12 @@ function Body({ open, onClose, tall, children, onHidden }: Props & { onHidden: (
   const onList = useSharedValue(false); // the finger is on the list, not on the sheet around it
   const offset = useSharedValue(0);
   const ref = useAnimatedRef<Animated.FlatList>();
+  const [arrived, setArrived] = useState(false);
 
   useEffect(() => {
     if (height.get() === 0) {
       if (!open) onHidden(); // closed before it was ever seen
-      return; // otherwise onLayout brings it in
+      return; // otherwise it comes in below
     }
     if (open) {
       leaving.set(false);
@@ -90,12 +110,23 @@ function Body({ open, onClose, tall, children, onHidden }: Props & { onHidden: (
   }, [open]);
 
   const onLayout = (e: LayoutChangeEvent) => {
-    const first = height.get() === 0;
+    if (height.get() === 0) y.set(e.nativeEvent.layout.height); // below the edge
     height.set(e.nativeEvent.layout.height);
-    if (!first) return;
-    y.set(e.nativeEvent.layout.height);
-    y.set(withTiming(0, { duration: duration.sheet, easing: curve.sheet }));
   };
+  useAnimatedReaction(
+    () => drawn.get() && height.get() > 0,
+    (ready, was) => {
+      if (!ready || was) return; // once: its height can change later on
+      onceSteady(() => {
+        if (leaving.get()) return; // closed meanwhile
+        y.set(
+          withTiming(0, { duration: duration.sheet, easing: curve.sheet }, () => {
+            if (!leaving.get()) scheduleOnRN(setArrived, true); // also when a finger caught it on its way
+          }),
+        );
+      });
+    },
+  );
 
   const gesture = useNativeGesture();
   const pan = usePanGesture({
@@ -159,24 +190,23 @@ function Body({ open, onClose, tall, children, onHidden }: Props & { onHidden: (
         <Animated.View
           onLayout={onLayout}
           onAccessibilityEscape={onClose}
-          style={[
-            styles.sheet,
-            tall ? styles.tall : styles.fitted,
-            { backgroundColor: colors.card, paddingBottom: insets.bottom },
-            sheetStyle,
-          ]}
+          style={[tall ? styles.tall : styles.fitted, { paddingBottom: insets.bottom }, sheetStyle]}
         >
-          {/* pulled up a little, the sheet still reaches the bottom edge */}
-          <View style={[styles.below, { backgroundColor: colors.card }]} />
+          <Glass kind="pane" style={styles.pane} />
           <View style={[styles.grabber, { backgroundColor: colors.input }]} />
-          <ListContext.Provider value={{ gesture, ref, offset }}>{children}</ListContext.Provider>
+          <PaneContent>
+            <ListContext.Provider value={{ gesture, ref, offset, arrived }}>{children}</ListContext.Provider>
+          </PaneContent>
         </Animated.View>
       </GestureDetector>
     </GestureHandlerRootView>
   );
 }
 
-/** The scrolling list of a `Sheet`. */
+/**
+ * The scrolling list of a `Sheet`. While the sheet comes in it stays as it opened, with the rows that are in view: rows
+ * built meanwhile would make the sheet stutter.
+ */
 export function SheetList<T>({
   startOffset = 0,
   ...list
@@ -186,12 +216,20 @@ export function SheetList<T>({
 }) {
   const sheet = useContext(ListContext);
   if (!sheet) throw new Error('SheetList must be inside a Sheet');
-  const { gesture, ref, offset } = sheet;
+  const { gesture, ref, offset, arrived } = sheet;
+  const [first] = useState(list);
   useEffect(() => offset.set(startOffset), [offset, startOffset]);
   const onScroll = useAnimatedScrollHandler(e => offset.set(e.contentOffset.y));
   return (
     <GestureDetector gesture={gesture}>
-      <Animated.FlatList<T> ref={ref} {...list} onScroll={onScroll} bounces={false} overScrollMode="never" />
+      <Animated.FlatList<T>
+        ref={ref}
+        {...(arrived ? list : first)}
+        windowSize={arrived ? list.windowSize : 1}
+        onScroll={onScroll}
+        bounces={false}
+        overScrollMode="never"
+      />
     </GestureDetector>
   );
 }
@@ -199,10 +237,18 @@ export function SheetList<T>({
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { backgroundColor: '#00000066' },
-  sheet: { borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderCurve: 'continuous' },
   fitted: { maxHeight: '70%' },
   tall: { height: '88%' },
-  below: { position: 'absolute', top: '100%', left: 0, right: 0, height: 200 },
+  // taller than the sheet: pulled up a little, it still reaches the bottom edge
+  pane: {
+    position: 'absolute',
+    top: 0,
+    bottom: -200,
+    left: -1, // the lines at its sides stay out of sight
+    right: -1,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+  },
   grabber: {
     alignSelf: 'center',
     width: 36,

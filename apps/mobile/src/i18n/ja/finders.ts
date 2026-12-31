@@ -3,7 +3,6 @@ export const findersArea = {
   finders: {
     keyRequired: '{{name}} を有効にするには、設定 → API キーで API キーを追加してください。',
     title: 'メール検索',
-    rowHint: '連絡先を探す検索を選ぶ',
     intro: '連絡先を探すとき、信頼できる連絡先が見つかるまでこれらを順に実行します。不要なものはオフにしてください。',
     off: 'オフ。連絡先検索では使いません。',
     needs: {

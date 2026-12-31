@@ -41,7 +41,6 @@ export const jobsArea = {
     clearFilters: 'फ़िल्टर साफ़ करें',
   },
   jobDetail: {
-    back: 'पीछे',
     notFound: 'यह नौकरी लोड नहीं हो सकी',
     posted: '{{when}} पोस्ट हुई',
     draft: 'ईमेल का ड्राफ़्ट बनाएँ',

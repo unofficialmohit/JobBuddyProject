@@ -2,7 +2,6 @@
 export const systemArea = {
   system: {
     title: 'ਸਿਸਟਮ',
-    intro: 'JobBuddy ਪਿੱਛੇ ਚੱਲ ਰਹੇ ਸਰਵਰਾਂ ਦੀ ਲਾਈਵ ਸਥਿਤੀ। ਲੌਗ ਵੇਖਣ ਲਈ ਕਿਸੇ ਉੱਤੇ ਟੈਪ ਕਰੋ।',
     node: 'Node ਸਰਵਰ',
     python: 'Python ਰਨਟਾਈਮ',
     checking: 'ਜਾਂਚ ਹੋ ਰਹੀ ਹੈ…',

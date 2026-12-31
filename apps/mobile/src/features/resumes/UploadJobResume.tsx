@@ -1,6 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
 import { StyleSheet, View } from 'react-native';
-import { Upload } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import { Button, ErrorNote } from '@mobile/components/ui';
 import { useJobResume, useUploadJobResume } from '@mobile/features/resumes/api';
@@ -23,7 +22,6 @@ export function UploadJobResume({ jobId }: { jobId: string }) {
   return (
     <View style={styles.box}>
       <Button
-        icon={Upload}
         variant="outline"
         label={tx(upload.isPending ? 'jobResume.uploading' : job?.own ? 'jobResume.uploadOther' : 'jobResume.upload')}
         busy={choose.isPending}

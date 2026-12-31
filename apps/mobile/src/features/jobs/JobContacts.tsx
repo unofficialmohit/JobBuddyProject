@@ -1,16 +1,24 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Search, UserPlus } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import { type ContactView, contactInputSchema, splitCompanyInboxes } from '@jobbuddy/shared';
-import { Button, ErrorNote, FoldSection, Skeleton, Text, TextField } from '@mobile/components/ui';
+import {
+  Button,
+  ErrorNote,
+  FoldSection,
+  FormFooter,
+  GlassGroup,
+  Skeleton,
+  Text,
+  TextField,
+} from '@mobile/components/ui';
 import { useAddContact } from '@mobile/features/contacts/api';
 import { ContactSheet } from '@mobile/features/contacts/ContactSheet';
 import { useDiscoverContacts, useJobContacts, useJobEmailed, useLookupProgress } from '@mobile/features/jobs/api';
 import { tx } from '@mobile/i18n';
-import { mergedErrors, zodErrors } from '@mobile/lib/form';
+import { formError, mergedErrors, zodErrors } from '@mobile/lib/form';
 import { num } from '@mobile/lib/format';
-import { radius, spacing, useTheme } from '@mobile/theme';
+import { spacing, useTheme } from '@mobile/theme';
 
 function AddContact({ company, onDone }: { company: string; onDone: () => void }) {
   const add = useAddContact();
@@ -64,15 +72,14 @@ function AddContact({ company, onDone }: { company: string; onDone: () => void }
         onChangeText={setRole}
         error={e.role}
       />
-      <ErrorNote error={Object.keys(e).length ? null : add.error} />
-      <View style={styles.buttons}>
-        <Button
-          label={add.isPending ? tx('jobDetail.contacts.saving') : tx('jobDetail.contacts.save')}
-          onPress={submit}
-          busy={add.isPending}
-        />
+      <FormFooter
+        label={add.isPending ? tx('jobDetail.contacts.saving') : tx('jobDetail.contacts.save')}
+        onSubmit={submit}
+        busy={add.isPending}
+        error={formError(add.error, local)}
+      >
         <Button label={tx('jobDetail.contacts.cancel')} variant="ghost" onPress={onDone} />
-      </View>
+      </FormFooter>
     </View>
   );
 }
@@ -132,24 +139,18 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
         <View style={styles.list}>
           {shownPeople.map(c => (
             <View key={c.id} style={[styles.contact, { borderBottomColor: colors.border }]}>
-              <View style={styles.nameRow}>
-                <Text variant="smallMedium" numberOfLines={1} style={styles.shrink}>
-                  {c.name ?? c.email}
-                  {c.role ? (
-                    <Text variant="small" color="textDim">
-                      {` · ${c.role}`}
-                    </Text>
-                  ) : null}
-                </Text>
-                {emailedAt.has(c.email) ? (
-                  <View style={[styles.badge, { backgroundColor: colors.fitReview }]}>
-                    <Text variant="caption" color="onPrimary" numberOfLines={1}>
-                      {tx('jobTools.alreadyEmailed')}
-                    </Text>
-                  </View>
+              <Text variant="smallMedium" numberOfLines={1}>
+                {c.name ?? c.email}
+                {c.role ? (
+                  <Text variant="small" color="textDim">
+                    {` · ${c.role}`}
+                  </Text>
                 ) : null}
-              </View>
+              </Text>
               <Text variant="caption" color="textDim" numberOfLines={2}>
+                {emailedAt.has(c.email) ? (
+                  <Text variant="caption" color="fitReview">{`${tx('jobTools.alreadyEmailed')} · `}</Text>
+                ) : null}
                 {c.name ? `${c.email} · ` : ''}
                 {tx(`jobDetail.contacts.confidence.${c.confidence}`)}
                 {c.verified ? tx('jobDetail.contacts.verified') : ''} · {tx(`jobDetail.contacts.source.${c.source}`)}
@@ -158,14 +159,13 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
           ))}
           {shownInboxes.length ? <CompanyInboxes inboxes={shownInboxes} /> : null}
           {total > SHOWN ? (
-            <View style={styles.addRow}>
-              <Button
-                label={all ? tx('jobDetail.showLess') : tx('jobTools.showMoreCount', { n: total - SHOWN })}
-                variant="ghost"
-                size="sm"
-                onPress={() => setAll(v => !v)}
-              />
-            </View>
+            <Button
+              label={all ? tx('jobDetail.showLess') : tx('jobTools.showMoreCount', { n: total - SHOWN })}
+              variant="ghost"
+              size="sm"
+              edge="left"
+              onPress={() => setAll(v => !v)}
+            />
           ) : null}
         </View>
       ) : (
@@ -197,7 +197,7 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
       <ContactSheet visible={adding} title={tx('jobDetail.contacts.addTitle')} onClose={() => setAdding(false)}>
         {adding ? <AddContact company={company} onDone={() => setAdding(false)} /> : null}
       </ContactSheet>
-      <View style={styles.buttons}>
+      <GlassGroup style={styles.buttons}>
         <Button
           label={
             discover.isPending
@@ -206,7 +206,6 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
                 ? tx('jobDetail.contacts.findAgain')
                 : tx('jobDetail.contacts.find')
           }
-          icon={Search}
           variant="outline"
           size="sm"
           busy={discover.isPending}
@@ -215,14 +214,8 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
             discover.mutate({ jobId });
           }}
         />
-        <Button
-          label={tx('jobDetail.contacts.add')}
-          icon={UserPlus}
-          variant="outline"
-          size="sm"
-          onPress={() => setAdding(true)}
-        />
-      </View>
+        <Button label={tx('jobDetail.contacts.add')} variant="ghost" size="sm" onPress={() => setAdding(true)} />
+      </GlassGroup>
     </FoldSection>
   );
 }
@@ -231,10 +224,6 @@ const styles = StyleSheet.create({
   list: { gap: spacing.xxs },
   inboxes: { gap: spacing.xxs, paddingTop: spacing.xs },
   contact: { paddingVertical: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  shrink: { flexShrink: 1 },
-  badge: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 },
-  addRow: { alignItems: 'flex-start' },
   form: { gap: spacing.sm },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
 });

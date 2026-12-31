@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { FileSearch } from '@mobile/components/ui/icons';
 import type { ResumeMatch as Match } from '@jobbuddy/shared';
 import { Button, ErrorNote, FoldSection, Select, Text } from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
 import { useResumeMatch, useResumeMatches } from '@mobile/features/jobs/api';
 import { OptimizeResume } from '@mobile/features/jobs/OptimizeResume';
+import { WordList } from '@mobile/features/jobs/WordList';
 import { useJobResumeList, useOptimizeResume, useResumePrompt } from '@mobile/features/resumes/api';
 import { tx } from '@mobile/i18n';
 import { dayTime } from '@mobile/lib/format';
-import { radius, spacing, useTheme, type Colors } from '@mobile/theme';
+import { spacing, useTheme, type Colors } from '@mobile/theme';
 
 const IMPORTANCE_COLOR: Record<Match['gaps'][number]['importance'], keyof Colors> = {
   high: 'danger',
@@ -58,35 +58,8 @@ function Result({ match }: { match: Match }) {
         </View>
       ) : null}
 
-      {match.missingKeywords.length ? (
-        <View style={styles.gap}>
-          <Text variant="smallMedium">{tx('jobTools.keywords')}</Text>
-          <View style={styles.chips}>
-            {match.missingKeywords.map(k => (
-              <View key={k} style={[styles.chip, { borderColor: colors.input }]}>
-                <Text variant="caption" color="textDim">
-                  {k}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      {match.strengths.length ? (
-        <View style={styles.gap}>
-          <Text variant="smallMedium">{tx('jobTools.strengths')}</Text>
-          <View style={styles.chips}>
-            {match.strengths.map(k => (
-              <View key={k} style={[styles.chip, { backgroundColor: colors.accent, borderColor: colors.accent }]}>
-                <Text variant="caption" color="onAccent">
-                  {k}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : null}
+      <WordList title={tx('jobTools.keywords')} words={match.missingKeywords} />
+      <WordList title={tx('jobTools.strengths')} words={match.strengths} />
     </View>
   );
 }
@@ -175,10 +148,11 @@ export function ResumeMatch({ jobId }: { jobId: string }) {
                     ? tx('jobTools.matchRunAgain')
                     : tx('jobTools.matchRun')
               }
-              icon={FileSearch}
               variant="outline"
+              size="sm"
               busy={run.isPending}
               onPress={check}
+              style={styles.start}
             />
           ) : null}
           <ErrorNote error={run.error} />
@@ -198,6 +172,5 @@ const styles = StyleSheet.create({
   gap: { gap: spacing.xs },
   gapHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   item: { gap: 2, paddingVertical: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { borderRadius: radius.sm, borderWidth: 1, paddingHorizontal: spacing.xs, paddingVertical: 2 },
+  start: { alignSelf: 'flex-start' },
 });

@@ -1,3 +1,4 @@
+import { flushCompileCache } from 'node:module';
 import path from 'node:path';
 import { app as phone, channel } from 'nodejs-mobile-react-native-reborn/rn-bridge';
 import { createCore, type CoreDeps } from '@jobbuddy/core';
@@ -69,6 +70,9 @@ async function boot(source: Record<string, string>) {
   });
   state = 'ready';
   send({ type: 'ready', port: env.PORT, db: handle.kind });
+  // Node.js keeps its compiled code for the next start, but writes it only when it exits, and Android and iOS never let
+  // it: write it now, after the first screen has its answers.
+  setTimeout(flushCompileCache, 5_000);
 }
 
 channel.on('message', (raw: string) => {

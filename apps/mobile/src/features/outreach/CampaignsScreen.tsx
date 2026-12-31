@@ -1,9 +1,20 @@
 import { RefreshControl, StyleSheet, View } from 'react-native';
-import { Plus } from '@mobile/components/ui/icons';
-import { Button, EmptyState, ErrorNote, List, ListSkeleton, Row, RowGap, Screen, Text } from '@mobile/components/ui';
+import { Megaphone, Plus } from '@mobile/components/ui/icons';
+import {
+  BackBar,
+  Button,
+  EmptyState,
+  IconButton,
+  List,
+  ListNote,
+  ListSkeleton,
+  LoadError,
+  Row,
+  Screen,
+  Text,
+} from '@mobile/components/ui';
 import { rate } from '@mobile/features/campaigns/rate';
 import { useCampaigns, useSummary } from '@mobile/features/outreach/api';
-import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { tx } from '@mobile/i18n';
 import { num } from '@mobile/lib/format';
 import type { AppScreen } from '@mobile/navigation/types';
@@ -23,7 +34,13 @@ export function CampaignsScreen({ navigation }: AppScreen<'Campaigns'>) {
       preset="fixed"
       edges={['top', 'bottom']}
       padded={false}
-      header={<BackBar title={tx('campaigns.title')} onBack={navigation.goBack} />}
+      header={
+        <BackBar
+          title={tx('campaigns.title')}
+          onBack={navigation.goBack}
+          right={<IconButton icon={Plus} label={tx('campaigns.newCampaign')} onPress={create} />}
+        />
+      }
     >
       <List
         data={campaigns ?? []}
@@ -37,34 +54,21 @@ export function CampaignsScreen({ navigation }: AppScreen<'Campaigns'>) {
             colors={[colors.primary]}
           />
         }
-        ListHeaderComponent={
-          <View style={styles.head}>
-            <Text variant="small" color="textDim">
-              {tx('campaigns.subtitle')}
-            </Text>
-            <Button icon={Plus} label={tx('campaigns.newCampaign')} onPress={create} block />
-            <Text variant="caption" color="textDim">
-              {tx('campaigns.scope')}
-            </Text>
-          </View>
-        }
+        ListFooterComponent={campaigns?.length ? <ListNote>{tx('campaigns.scope')}</ListNote> : undefined}
         ListEmptyComponent={
           isPending ? (
             <ListSkeleton />
           ) : error ? (
-            <View style={styles.head}>
-              <ErrorNote error={error} />
-              <Button variant="outline" label={tx('common.retry')} onPress={() => void refetch()} />
-            </View>
+            <LoadError error={error} onRetry={() => void refetch()} />
           ) : (
             <EmptyState
+              icon={Megaphone}
               title={tx('campaigns.emptyTitle')}
               body={tx('campaigns.emptyBody')}
               action={<Button label={tx('campaigns.newCampaign')} onPress={create} />}
             />
           )
         }
-        ItemSeparatorComponent={RowGap}
         renderItem={({ item: c }) => {
           const f = funnel.get(c.id);
           const sent = f?.sent ?? 0;
@@ -106,7 +110,6 @@ export function CampaignsScreen({ navigation }: AppScreen<'Campaigns'>) {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.md, paddingBottom: spacing.xxl },
-  head: { gap: spacing.sm, marginBottom: spacing.md },
   cell: { gap: 2 },
   title: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   flex: { flex: 1 },

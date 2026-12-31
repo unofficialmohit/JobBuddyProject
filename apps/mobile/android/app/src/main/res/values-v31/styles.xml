@@ -2,25 +2,169 @@
 
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+        <item name="colorAccent">@color/look_teal_accent</item>
     </style>
 
-    <!-- With the phone's colours chosen in Settings: the buttons of system dialogs. -->
+    <!-- With another colour chosen in Settings: the buttons of system dialogs. -->
+    <style name="AppTheme.Sky">
+        <item name="colorAccent">@color/look_sky_accent</item>
+    </style>
+    <style name="AppTheme.Green">
+        <item name="colorAccent">@color/look_green_accent</item>
+    </style>
+    <style name="AppTheme.Mint">
+        <item name="colorAccent">@color/look_mint_accent</item>
+    </style>
+    <style name="AppTheme.Lime">
+        <item name="colorAccent">@color/look_lime_accent</item>
+    </style>
+    <style name="AppTheme.Olive">
+        <item name="colorAccent">@color/look_olive_accent</item>
+    </style>
+    <style name="AppTheme.Yellow">
+        <item name="colorAccent">@color/look_yellow_accent</item>
+    </style>
+    <style name="AppTheme.Gold">
+        <item name="colorAccent">@color/look_gold_accent</item>
+    </style>
+    <style name="AppTheme.Peach">
+        <item name="colorAccent">@color/look_peach_accent</item>
+    </style>
+    <style name="AppTheme.Orange">
+        <item name="colorAccent">@color/look_orange_accent</item>
+    </style>
+    <style name="AppTheme.Brown">
+        <item name="colorAccent">@color/look_brown_accent</item>
+    </style>
+    <style name="AppTheme.Red">
+        <item name="colorAccent">@color/look_red_accent</item>
+    </style>
+    <style name="AppTheme.Pink">
+        <item name="colorAccent">@color/look_pink_accent</item>
+    </style>
+    <style name="AppTheme.Magenta">
+        <item name="colorAccent">@color/look_magenta_accent</item>
+    </style>
+    <style name="AppTheme.Purple">
+        <item name="colorAccent">@color/look_purple_accent</item>
+    </style>
+    <style name="AppTheme.Indigo">
+        <item name="colorAccent">@color/look_indigo_accent</item>
+    </style>
+    <style name="AppTheme.Blue">
+        <item name="colorAccent">@color/look_blue_accent</item>
+    </style>
+    <style name="AppTheme.Gray">
+        <item name="colorAccent">@color/look_gray_accent</item>
+    </style>
     <style name="AppTheme.Phone">
         <item name="colorAccent">@color/phone_accent</item>
     </style>
 
-    <!-- Android 12+ system splash: same pine ground and J; the app's own splash continues from it. -->
-    <style name="LaunchTheme" parent="AppTheme">
-        <item name="android:windowSplashScreenBackground">@color/brand_pine</item>
+    <!-- Android 12+ system splash: ground and logo of the chosen colour; the app's own splash continues from it. -->
+    <style name="LaunchDeep" parent="AppTheme">
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_mark</item>
+    </style>
+    <style name="LaunchBright" parent="AppTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_mark_ink</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="LaunchTheme" parent="LaunchDeep">
+        <item name="android:windowSplashScreenBackground">@color/look_teal</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_teal</item>
+        <item name="android:windowBackground">@color/look_teal</item>
+    </style>
+
+    <!-- The same in the other colours. Android remembers these by name (look/Look.kt), so the names must stay. -->
+    <style name="LaunchTheme.Sky" parent="LaunchBright">
+        <item name="android:windowSplashScreenBackground">@color/look_sky</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_sky</item>
+        <item name="android:windowBackground">@color/look_sky</item>
+    </style>
+    <style name="LaunchTheme.Green" parent="LaunchDeep">
+        <item name="android:windowSplashScreenBackground">@color/brand_pine</item>
         <item name="android:windowSplashScreenIconBackgroundColor">@color/brand_pine</item>
         <item name="android:windowBackground">@color/brand_pine</item>
     </style>
-
-    <!-- The same in the phone's colours. Android remembers it by name (look/Look.kt), so the name must stay. -->
-    <style name="LaunchTheme.Phone">
-        <item name="android:windowSplashScreenBackground">@color/phone_ground</item>
+    <style name="LaunchTheme.Mint" parent="LaunchBright">
+        <item name="android:windowSplashScreenBackground">@color/look_mint</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_mint</item>
+        <item name="android:windowBackground">@color/look_mint</item>
+    </style>
+    <style name="LaunchTheme.Lime" parent="LaunchBright">
+        <item name="android:windowSplashScreenBackground">@color/look_lime</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_lime</item>
+        <item name="android:windowBackground">@color/look_lime</item>
+    </style>
+    <style name="LaunchTheme.Olive" parent="LaunchDeep">
+        <item name="android:windowSplashScreenBackground">@color/look_olive</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_olive</item>
+        <item name="android:windowBackground">@color/look_olive</item>
+    </style>
+    <style name="LaunchTheme.Yellow" parent="LaunchBright">
+        <item name="android:windowSplashScreenBackground">@color/look_yellow</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_yellow</item>
+        <item name="android:windowBackground">@color/look_yellow</item>
+    </style>
+    <style name="LaunchTheme.Gold" parent="LaunchDeep">
+        <item name="android:windowSplashScreenBackground">@color/look_gold</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_gold</item>
+        <item name="android:windowBackground">@color/look_gold</item>
+    </style>
+    <style name="LaunchTheme.Peach" parent="LaunchBright">
+        <item name="android:windowSplashScreenBackground">@color/look_peach</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_peach</item>
+        <item name="android:windowBackground">@color/look_peach</item>
+    </style>
+    <style name="LaunchTheme.Orange" parent="LaunchDeep">
+        <item name="android:windowSplashScreenBackground">@color/look_orange</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_orange</item>
+        <item name="android:windowBackground">@color/look_orange</item>
+    </style>
+    <style name="LaunchTheme.Brown" parent="LaunchDeep">
+        <item name="android:windowSplashScreenBackground">@color/look_brown</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_brown</item>
+        <item name="android:windowBackground">@color/look_brown</item>
+    </style>
+    <style name="LaunchTheme.Red" parent="LaunchDeep">
+        <item name="android:windowSplashScreenBackground">@color/look_red</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_red</item>
+        <item name="android:windowBackground">@color/look_red</item>
+    </style>
+    <style name="LaunchTheme.Pink" parent="LaunchDeep">
+        <item name="android:windowSplashScreenBackground">@color/look_pink</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_pink</item>
+        <item name="android:windowBackground">@color/look_pink</item>
+    </style>
+    <style name="LaunchTheme.Magenta" parent="LaunchDeep">
+        <item name="android:windowSplashScreenBackground">@color/look_magenta</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_magenta</item>
+        <item name="android:windowBackground">@color/look_magenta</item>
+    </style>
+    <style name="LaunchTheme.Purple" parent="LaunchDeep">
+        <item name="android:windowSplashScreenBackground">@color/look_purple</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_purple</item>
+        <item name="android:windowBackground">@color/look_purple</item>
+    </style>
+    <style name="LaunchTheme.Indigo" parent="LaunchDeep">
+        <item name="android:windowSplashScreenBackground">@color/look_indigo</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_indigo</item>
+        <item name="android:windowBackground">@color/look_indigo</item>
+    </style>
+    <style name="LaunchTheme.Blue" parent="LaunchDeep">
+        <item name="android:windowSplashScreenBackground">@color/look_blue</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_blue</item>
+        <item name="android:windowBackground">@color/look_blue</item>
+    </style>
+    <style name="LaunchTheme.Gray" parent="LaunchDeep">
+        <item name="android:windowSplashScreenBackground">@color/look_gray</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/look_gray</item>
+        <item name="android:windowBackground">@color/look_gray</item>
+    </style>
+    <style name="LaunchTheme.Phone" parent="LaunchDeep">
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_mark_phone</item>
+        <item name="android:windowSplashScreenBackground">@color/phone_ground</item>
         <item name="android:windowSplashScreenIconBackgroundColor">@color/phone_ground</item>
         <item name="android:windowBackground">@color/phone_ground</item>
     </style>

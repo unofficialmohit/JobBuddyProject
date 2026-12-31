@@ -2,7 +2,6 @@
 export const aboutArea = {
   about: {
     title: '关于应用',
-    rowHint: '版本、构建信息和更新',
     updates: '更新',
     intro: '在 GitHub 上查找更新的构建，同一版本下被替换的构建也能找到。',
     check: '检查更新',

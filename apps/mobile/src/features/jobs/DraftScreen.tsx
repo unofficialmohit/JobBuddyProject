@@ -1,19 +1,20 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
+  BackBar,
   Button,
   EmptyState,
-  ErrorNote,
   Field,
+  FormFooter,
+  LoadError,
+  type Option,
   Screen,
   Section,
   Select,
   Skeleton,
   Text,
-  type Option,
 } from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
-import { BackBar } from '@mobile/features/jobs/BackBar';
 import { DraftEditor } from '@mobile/features/jobs/DraftEditor';
 import { useJob, useJobContacts } from '@mobile/features/jobs/api';
 import { useCampaigns, useDraft } from '@mobile/features/outreach/api';
@@ -31,7 +32,7 @@ export function DraftScreen({ route, navigation }: AppScreen<'Draft'>) {
   const { jobId, contactId } = route.params;
   const { data: job } = useJob(jobId);
   const { data: contacts } = useJobContacts(contactId ? jobId : null);
-  const { data: campaigns, isPending, error } = useCampaigns();
+  const { data: campaigns, isPending, error, refetch } = useCampaigns();
   const { data: settings } = useSettings();
   const draft = useDraft();
   const active = campaigns?.filter(c => c.status === 'active') ?? [];
@@ -57,15 +58,7 @@ export function DraftScreen({ route, navigation }: AppScreen<'Draft'>) {
             <Button label={tx('draft.close')} variant="ghost" onPress={() => leave(navigation)} />
             {result.created.length ? <Button label={tx('draft.reviewDrafts')} onPress={goReview} /> : null}
           </>
-        ) : (
-          <Button
-            label={draft.isPending ? tx('draft.writing') : tx('draft.write')}
-            onPress={submit}
-            disabled={!chosen}
-            busy={draft.isPending}
-            block
-          />
-        )
+        ) : undefined
       }
     >
       <View style={styles.body}>
@@ -113,7 +106,7 @@ export function DraftScreen({ route, navigation }: AppScreen<'Draft'>) {
             {isPending ? (
               <Skeleton height={48} />
             ) : error ? (
-              <ErrorNote error={error} />
+              <LoadError error={error} onRetry={() => void refetch()} />
             ) : active.length ? (
               <Select label={tx('draft.campaign')} value={chosen} options={options} onChange={setCampaignId} />
             ) : (
@@ -129,7 +122,13 @@ export function DraftScreen({ route, navigation }: AppScreen<'Draft'>) {
                 }
               />
             )}
-            <ErrorNote error={draft.error} />
+            <FormFooter
+              label={draft.isPending ? tx('draft.writing') : tx('draft.write')}
+              onSubmit={submit}
+              disabled={!chosen}
+              busy={draft.isPending}
+              error={draft.error}
+            />
           </>
         )}
       </View>

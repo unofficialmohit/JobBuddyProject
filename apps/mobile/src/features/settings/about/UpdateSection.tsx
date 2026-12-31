@@ -1,5 +1,4 @@
 import { Linking, Platform, StyleSheet, View } from 'react-native';
-import { Download, PackageCheck, RefreshCw } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import type { AppBuild } from '@jobbuddy/shared';
 import { Button, ProgressBar, Section, Text } from '@mobile/components/ui';
@@ -13,7 +12,7 @@ import {
 } from '@mobile/features/settings/about/update';
 import { tx } from '@mobile/i18n';
 import { dayTime, num } from '@mobile/lib/format';
-import { radius, spacing, useTheme } from '@mobile/theme';
+import { spacing } from '@mobile/theme';
 
 const mb = (bytes: number) => num(Math.round(bytes / 1_000_000));
 
@@ -31,7 +30,6 @@ const install = (build: AppBuild, file: string) =>
 
 /** Check for a newer build, download it with its progress, and hand it to Android's installer. */
 export function UpdateSection() {
-  const { colors } = useTheme();
   const update = useAppUpdate();
   const { phase } = update;
   const build = 'build' in update ? update.build : undefined;
@@ -44,8 +42,8 @@ export function UpdateSection() {
     : '';
 
   return (
-    <Section title={tx('about.updates')} style={styles.first}>
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <Section quiet title={tx('about.updates')} style={styles.first}>
+      <View style={styles.body}>
         {heading ? (
           <View style={styles.text} accessibilityLiveRegion="polite">
             <Text
@@ -72,7 +70,12 @@ export function UpdateSection() {
             <Text variant="small" color="textDim">
               {progress}
             </Text>
-            <Button variant="outline" label={tx('common.cancel')} onPress={() => cancelDownload(update.build)} block />
+            <Button
+              variant="outline"
+              label={tx('common.cancel')}
+              onPress={() => cancelDownload(update.build)}
+              style={styles.start}
+            />
           </>
         ) : phase === 'ready' ? (
           <>
@@ -80,10 +83,9 @@ export function UpdateSection() {
               {tx('about.installHint')}
             </Text>
             <Button
-              icon={PackageCheck}
               label={tx('about.install')}
               onPress={() => void install(update.build, update.file)}
-              block
+              style={styles.start}
             />
           </>
         ) : build && !android && phase === 'available' ? (
@@ -91,23 +93,25 @@ export function UpdateSection() {
             <Text variant="small" color="textDim">
               {tx('about.openPageHint')}
             </Text>
-            <Button label={tx('about.openPage')} onPress={() => void Linking.openURL(build.page)} block />
+            <Button
+              label={tx('about.openPage')}
+              onPress={() => void Linking.openURL(build.page)}
+              style={styles.start}
+            />
           </>
         ) : build && (phase === 'available' || phase === 'failed') ? (
           <Button
-            icon={Download}
             label={tx(phase === 'failed' ? 'common.retry' : 'about.download')}
             onPress={() => void downloadUpdate(build)}
-            block
+            style={styles.start}
           />
         ) : (
           <Button
-            variant={phase === 'idle' ? 'primary' : 'outline'}
-            icon={RefreshCw}
+            variant="outline"
             label={tx(phase === 'idle' || phase === 'checking' ? 'about.check' : 'about.checkAgain')}
             busy={phase === 'checking' || phase === 'verifying'}
             onPress={() => void checkForUpdate()}
-            block
+            style={styles.start}
           />
         )}
       </View>
@@ -117,12 +121,7 @@ export function UpdateSection() {
 
 const styles = StyleSheet.create({
   first: { marginTop: spacing.sm },
-  card: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
+  body: { gap: spacing.sm, paddingTop: spacing.xs },
   text: { gap: 2 },
+  start: { alignSelf: 'flex-start' },
 });

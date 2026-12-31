@@ -10,7 +10,6 @@ export const resumesArea = {
     nameHint: 'सिर्फ़ आपके लिए, जैसे “फ्रंटएंड रिज़्यूमे”।',
     namePlaceholder: 'फ्रंटएंड रिज़्यूमे',
     add: 'रिज़्यूमे जोड़ें',
-    addShort: 'जोड़ें',
     adding: 'जोड़ रहे हैं…',
     added: 'रिज़्यूमे जोड़ा गया',
     renamed: 'रिज़्यूमे का नाम बदला गया',

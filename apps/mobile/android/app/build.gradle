@@ -1,3 +1,5 @@
+import java.nio.file.FileSystems
+
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
@@ -118,6 +120,10 @@ android {
             universalApk true
         }
     }
+    androidResources {
+        // the app's own languages (src/i18n): the libraries bring their texts in about 80 more
+        localeFilters += ["en", "de", "es", "es-rES", "es-rUS", "fr", "fr-rCA", "hi", "ja", "pa", "pt", "pt-rBR", "pt-rPT", "ru", "zh-rCN", "zh-rHK", "zh-rTW"]
+    }
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -135,8 +141,17 @@ android {
             // see https://reactnative.dev/docs/signed-apk-android.
             signingConfig signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
+            shrinkResources enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
+    }
+}
+
+// Compressed native libraries halve the download (Node.js alone: 66 MB, 22 MB compressed); Android unpacks them when it
+// installs the app. Debug builds stay as they are, so that they build faster.
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        if (variant.buildType != "debug") variant.packaging.jniLibs.useLegacyPackaging.set(true)
     }
 }
 
@@ -157,6 +172,21 @@ if (rootProject.ext.jobbuddyScraper) {
     def requirements = new File(scraperDir, "requirements.txt")
     // the native packages (lxml, cryptography…) pinned to the versions Chaquopy publishes ready-built for Android
     def constraints = new File(scraperDir, "constraints/android.txt")
+    // the parts of those packages that the worker never loads (tests, build tools, mail and chat protocols)
+    def unused = new File(scraperDir, "constraints/unused.txt")
+    tasks.matching { it.name ==~ /install\w*PythonRequirements/ }.configureEach {
+        inputs.file(unused)
+        doLast {
+            // <output>/<common or an ABI>/<path in the list>
+            def paths = unused.readLines()*.trim().findAll { it && !it.startsWith("#") }
+                .collect { FileSystems.default.getPathMatcher("glob:" + (it.startsWith("**/") ? it : "*/" + it)) }
+            outputs.files.files.findAll { it.directory }.each { out ->
+                def found = []
+                out.eachFileRecurse { file -> if (paths.any { it.matches(out.toPath().relativize(file.toPath())) }) found << file }
+                delete(found)
+            }
+        }
+    }
     chaquopy {
         defaultConfig {
             // 3.13: Chaquopy has Android builds of Scrapy's native dependencies for 3.13, not yet for 3.14.

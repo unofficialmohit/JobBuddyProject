@@ -1,7 +1,8 @@
 import { forwardRef, useState, type ComponentRef } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 import { Eye, EyeOff, X } from '@mobile/components/ui/icons';
 import { Field, outline } from '@mobile/components/ui/Field';
+import { Glass } from '@mobile/components/ui/Glass';
 import { Text } from '@mobile/components/ui/Text';
 import { Touchable } from '@mobile/components/ui/Touchable';
 import { tx } from '@mobile/i18n';
@@ -27,14 +28,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(funct
   const [shown, setShown] = useState(false);
   return (
     <Field label={label} hint={hint} error={error} optional={optional}>
-      <View
-        style={[
-          styles.box,
-          { backgroundColor: colors.card },
-          outline(colors, focused, error),
-          multiline && styles.multi,
-        ]}
-      >
+      <Glass style={[styles.box, outline(colors, focused, error), multiline && styles.multi]}>
         <TextInput
           ref={ref}
           accessibilityLabel={label}
@@ -83,7 +77,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(funct
             {shown ? <EyeOff size={20} color={colors.textDim} /> : <Eye size={20} color={colors.textDim} />}
           </Touchable>
         ) : null}
-      </View>
+      </Glass>
     </Field>
   );
 });
@@ -91,9 +85,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(funct
 const styles = StyleSheet.create({
   box: {
     minHeight: TOUCH,
-    borderWidth: 1,
     borderRadius: radius.md,
-    borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
   },

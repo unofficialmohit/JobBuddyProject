@@ -3,7 +3,6 @@ export const findersArea = {
   finders: {
     keyRequired: 'Add an API key for {{name}} in Settings → API keys to turn it on.',
     title: 'Email finders',
-    rowHint: 'Choose which finders look for contacts',
     intro:
       'When you look for contacts, these finders run in order until a confident contact is found. Turn off the ones you do not want.',
     off: 'Off. Contact searches skip it.',

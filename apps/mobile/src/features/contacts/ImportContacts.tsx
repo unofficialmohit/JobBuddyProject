@@ -2,7 +2,7 @@ import { readFile } from '@dr.pogodin/react-native-fs';
 import { errorCodes, isErrorWithCode, keepLocalCopy, pick, types } from '@react-native-documents/picker';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Button, ErrorNote, Text, TextField } from '@mobile/components/ui';
+import { Button, FormFooter, Text, TextField } from '@mobile/components/ui';
 import { ContactSheet } from '@mobile/features/contacts/ContactSheet';
 import { useImportContacts } from '@mobile/features/contacts/api';
 import { tx } from '@mobile/i18n';
@@ -55,7 +55,7 @@ export function ImportContacts({ visible, onClose }: { visible: boolean; onClose
               {tx('contacts.importLine', { line: e.line, message: e.message })}
             </Text>
           ))}
-          <Button label={tx('contacts.done')} onPress={close} block />
+          <FormFooter label={tx('contacts.done')} onSubmit={close} />
         </View>
       ) : (
         <View style={{ gap: spacing.lg }}>
@@ -76,18 +76,12 @@ export function ImportContacts({ visible, onClose }: { visible: boolean; onClose
             autoCapitalize="none"
             autoCorrect={false}
           />
-          {readError ? (
-            <Text variant="small" color="danger">
-              {readError}
-            </Text>
-          ) : null}
-          <ErrorNote error={importCsv.error} />
-          <Button
+          <FormFooter
             label={importCsv.isPending ? tx('contacts.importing') : tx('contacts.import')}
-            onPress={() => importCsv.mutate(csv)}
+            onSubmit={() => importCsv.mutate(csv)}
             busy={importCsv.isPending}
             disabled={!csv.trim()}
-            block
+            error={readError ?? importCsv.error}
           />
         </View>
       )}

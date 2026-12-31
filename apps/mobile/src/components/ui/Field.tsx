@@ -42,7 +42,7 @@ export function outline(colors: Colors, focused: boolean, error?: string) {
   const strong = error ? colors.danger : colors.ring;
   return {
     borderColor: error || focused ? strong : colors.input,
-    boxShadow: focused ? `0 0 0 3px ${strong}33` : undefined,
+    ...(focused ? { boxShadow: `0 0 0 3px ${strong}33` } : null),
   };
 }
 

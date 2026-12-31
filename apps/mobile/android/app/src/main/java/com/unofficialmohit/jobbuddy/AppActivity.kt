@@ -5,6 +5,7 @@ import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 import com.unofficialmohit.jobbuddy.look.Look
+import com.unofficialmohit.jobbuddy.look.StartScreen
 
 /** The app's one screen. The launcher opens it through one of the entries in the manifest, which differ in their icon. */
 class AppActivity : ReactActivity() {
@@ -17,8 +18,9 @@ class AppActivity : ReactActivity() {
     // Leave the launch theme; the JS splash keeps the same screen until the app is ready.
     setTheme(Look.appTheme(this))
     super.onCreate(null)
-    // Seen for a moment between the system's splash and the first drawing: the splash's colour, not the theme's grey.
+    // Seen if the JavaScript side takes very long: the splash's colour, not the theme's grey.
     window.setBackgroundDrawableResource(Look.ground(this))
+    StartScreen.keepUntilSplash(this)
   }
 
   override fun onStop() {

@@ -2,7 +2,6 @@
 export const aboutArea = {
   about: {
     title: 'About app',
-    rowHint: 'Version, build details and updates',
     updates: 'Updates',
     intro: 'Looks for a newer build on GitHub, also when a build was replaced under the same version.',
     check: 'Check for updates',

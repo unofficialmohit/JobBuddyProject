@@ -4,7 +4,6 @@ export const findersArea = {
     keyRequired:
       'Füge unter Einstellungen → API-Schlüssel einen API-Schlüssel für {{name}} hinzu, um es einzuschalten.',
     title: 'E-Mail-Finder',
-    rowHint: 'Wähle, welche Finder Kontakte suchen',
     intro:
       'Bei der Kontaktsuche laufen diese Finder der Reihe nach, bis ein verlässlicher Kontakt gefunden ist. Schalte aus, was du nicht willst.',
     off: 'Aus. Die Kontaktsuche überspringt ihn.',

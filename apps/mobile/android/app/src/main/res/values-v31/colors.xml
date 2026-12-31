@@ -1,5 +1,5 @@
 <resources>
-  <!-- the same steps as `brand` in src/theme/phoneColors.ts: the app's own splash continues from this one -->
+  <!-- the same steps as `phoneLook` in src/theme/look.ts: the app's own splash continues from this one -->
   <color name="phone_ground">@android:color/system_accent1_700</color>
   <color name="phone_paper">@android:color/system_accent1_50</color>
   <color name="phone_accent">@android:color/system_accent1_600</color>

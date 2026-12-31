@@ -48,10 +48,30 @@ else
   echo "Python.xcframework already vendored (delete ios/Python to refresh)."
 fi
 
-# tidy <folder>: drops what the app never reads
+# Python's own tests, editor, installer and windows: about 45 MB that an app cannot use
+stdlib="$(ls -d "$out/Python.xcframework/lib"/python3.*)"
+(cd "$stdlib" && rm -rf test idlelib turtledemo tkinter turtle.py ensurepip venv pydoc_data)
+for slice in "$out/Python.xcframework"/ios-*/lib-*/python3.*/lib-dynload; do
+  rm -f "$slice"/_test*.so "$slice"/_ctypes_test*.so "$slice"/_xxtestfuzz*.so "$slice"/xxlimited*.so "$slice"/xxsubtype*.so
+done
+
+# tidy <folder>: drops what the app never reads, and the parts of the packages that the worker never loads
 tidy() {
   rm -rf "$1/bin"
   find "$1" \( -name '*.dist-info' -o -name '__pycache__' \) -type d -prune -exec rm -rf {} +
+  python3 - "$1" "$scraper/constraints/unused.txt" <<'PY'
+import pathlib, shutil, sys
+root = pathlib.Path(sys.argv[1])
+for line in open(sys.argv[2], encoding='utf-8'):
+    path = line.strip()
+    if not path or path.startswith('#'):
+        continue
+    for found in list(root.glob(path)):
+        if found.is_dir():
+            shutil.rmtree(found)
+        elif found.exists():
+            found.unlink()
+PY
 }
 
 # certifi supplies the CA bundle (iOS Python has no system one); the bridge points SSL_CERT_FILE at it.

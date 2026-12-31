@@ -85,7 +85,7 @@ export function FoldSection({
         onPress={() => setOpen(v => !v)}
         sink={1} // as wide as the page: it lights up, the row stays still
         unstable_pressDelay={SCROLL_DELAY}
-        pressedStyle={{ backgroundColor: colors.muted }}
+        pressedColor={colors.muted}
         style={styles.head}
       >
         <Text variant="subheading" style={styles.title}>

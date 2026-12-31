@@ -4,10 +4,9 @@ import { useMutation } from '@tanstack/react-query';
 import { toast } from '@mobile/lib/toast';
 import { changePasswordSchema, type AuthTokens, type ChangePasswordInput } from '@jobbuddy/shared';
 import { api } from '@mobile/api/client';
-import { Button, ErrorNote, Screen, Text, TextField } from '@mobile/components/ui';
-import { BackBar } from '@mobile/features/settings/parts/BackBar';
+import { BackBar, FormFooter, Screen, Text, TextField } from '@mobile/components/ui';
 import { tx } from '@mobile/i18n';
-import { mergedErrors, zodErrors } from '@mobile/lib/form';
+import { formError, mergedErrors, zodErrors } from '@mobile/lib/form';
 import { leave } from '@mobile/navigation/actions';
 import type { AppScreen } from '@mobile/navigation/types';
 import { useSession } from '@mobile/store/session';
@@ -33,7 +32,7 @@ export function ChangePasswordScreen({ navigation }: AppScreen<'ChangePassword'>
     const problems = zodErrors(checked.error);
     if (checked.success && next !== confirm) problems.confirm = tx('changePassword.mismatch');
     setLocal(problems);
-    if (!checked.success || problems.confirm) return;
+    if (!checked.success || problems.confirm) return toast.error(tx('common.checkFields'));
     change.mutate(checked.data, {
       onSuccess: () => {
         toast.success(tx('changePassword.done'));
@@ -44,7 +43,11 @@ export function ChangePasswordScreen({ navigation }: AppScreen<'ChangePassword'>
 
   const e = mergedErrors(local, change.error);
   return (
-    <Screen preset="form" header={<BackBar title={tx('changePassword.title')} onBack={() => leave(navigation)} />}>
+    <Screen
+      preset="form"
+      edges={['top', 'bottom']}
+      header={<BackBar title={tx('changePassword.title')} onBack={() => leave(navigation)} />}
+    >
       <View style={styles.form}>
         <Text variant="small" color="textDim">
           {tx('changePassword.intro')}
@@ -83,8 +86,12 @@ export function ChangePasswordScreen({ navigation }: AppScreen<'ChangePassword'>
           returnKeyType="go"
           onSubmitEditing={submit}
         />
-        <ErrorNote error={Object.keys(e).length ? null : change.error} />
-        <Button label={tx('changePassword.submit')} onPress={submit} busy={change.isPending} block />
+        <FormFooter
+          label={tx('changePassword.submit')}
+          onSubmit={submit}
+          busy={change.isPending}
+          error={formError(change.error, local)}
+        />
       </View>
     </Screen>
   );

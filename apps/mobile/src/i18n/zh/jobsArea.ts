@@ -40,7 +40,6 @@ export const jobsArea = {
     clearFilters: '清除筛选',
   },
   jobDetail: {
-    back: '返回',
     notFound: '无法加载此职位',
     posted: '发布于{{when}}',
     draft: '撰写邮件',

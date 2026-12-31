@@ -1,6 +1,7 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type FlatList } from 'react-native';
 import { useScrollToTop } from '@react-navigation/native';
+import { Send } from '@mobile/components/ui/icons';
 import {
   OUTBOX_VIEWS,
   groupThreads,
@@ -17,10 +18,11 @@ import {
 import {
   Button,
   EmptyState,
-  ErrorNote,
   Header,
   List,
+  ListNote,
   ListSkeleton,
+  LoadError,
   Row,
   Screen,
   StatusText,
@@ -29,7 +31,7 @@ import {
 } from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
 import { useEmails } from '@mobile/features/outreach/api';
-import { ViewChips } from '@mobile/features/outreach/review/ViewChips';
+import { ViewTabs } from '@mobile/features/outreach/ViewTabs';
 import { tx } from '@mobile/i18n';
 import { dayTime, num, plural } from '@mobile/lib/format';
 import type { TabScreen } from '@mobile/navigation/types';
@@ -76,7 +78,7 @@ const JobRow = memo(function JobRow({
   return (
     <Row onPress={() => onOpen(row)}>
       <View style={styles.head}>
-        <Text variant="subheading" numberOfLines={2} style={styles.flex}>
+        <Text variant="bodyMedium" numberOfLines={2} style={styles.flex}>
           {title}
         </Text>
         <StatusText status={threadStatus(lead)} />
@@ -106,7 +108,7 @@ export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
   }, [emails.data]);
   const { all } = rows;
   const shown = rows[view];
-  const chips = VIEWS.map(v => ({ key: v, label: viewLabel(v), count: rows[v].length }));
+  const tabs = VIEWS.map(v => ({ key: v, label: viewLabel(v), count: rows[v].length }));
 
   const onOpen = useCallback(
     (row: OutboxRow) => navigation.navigate('Conversation', row.job ? { jobId: row.job.id } : { emailId: row.id }),
@@ -117,12 +119,9 @@ export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
 
   const header = (
     <View style={styles.header}>
-      <Text variant="small" color="textDim">
-        {tx('outboxScreen.subtitle')}
-      </Text>
-      <ViewChips chips={chips} value={view} onChange={setView} />
+      <ViewTabs tabs={tabs} value={view} onChange={setView} />
       {emails.data ? (
-        <Text variant="small" color="textDim">
+        <Text variant="caption" color="textDim" style={styles.pad}>
           {plural(shown.length, 'job')}
           {view !== 'all'
             ? ` · ${tx('outboxScreen.ofTotal', { shown: num(shown.length), total: num(all.length) })}`
@@ -140,7 +139,7 @@ export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
         data={emails.isPending || emails.error ? [] : shown}
         keyExtractor={row => row.id}
         renderItem={({ item: row }) => (
-          <View style={styles.item}>
+          <View style={styles.pad}>
             <JobRow row={row} timing={when(row.lead, rules, now)} onOpen={onOpen} />
           </View>
         )}
@@ -150,12 +149,10 @@ export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
             {emails.isPending ? (
               <ListSkeleton />
             ) : emails.error ? (
-              <View style={styles.gap}>
-                <ErrorNote error={emails.error} />
-                <Button label={tx('common.retry')} variant="outline" onPress={() => void emails.refetch()} />
-              </View>
+              <LoadError error={emails.error} onRetry={() => void emails.refetch()} />
             ) : !all.length ? (
               <EmptyState
+                icon={Send}
                 title={tx('outboxScreen.emptyTitle')}
                 body={tx('outboxScreen.emptyBody')}
                 action={<Button label={tx('outboxScreen.emptyAction')} onPress={() => goToTab(navigation, 'Review')} />}
@@ -169,16 +166,17 @@ export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
           </View>
         }
         ListFooterComponent={
-          emails.hasNextPage ? (
-            <View style={styles.pad}>
+          <View style={styles.end}>
+            {emails.hasNextPage ? (
               <Button
                 label={emails.isFetchingNextPage ? tx('outboxScreen.loading') : tx('outboxScreen.loadOlder')}
                 variant="outline"
                 busy={emails.isFetchingNextPage}
                 onPress={() => void emails.fetchNextPage()}
               />
-            </View>
-          ) : undefined
+            ) : null}
+            {shown.length ? <ListNote>{tx('outboxScreen.subtitle')}</ListNote> : null}
+          </View>
         }
         refreshing={pull.isRefreshing}
         onRefresh={pull.onRefresh}
@@ -191,10 +189,9 @@ export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { paddingBottom: spacing.xxl },
-  header: { paddingHorizontal: spacing.md, gap: spacing.xs, paddingBottom: spacing.sm },
+  header: { gap: spacing.sm },
   pad: { paddingHorizontal: spacing.md },
-  gap: { gap: spacing.sm },
-  item: { paddingHorizontal: spacing.md, paddingBottom: spacing.xs },
+  end: { gap: spacing.md, paddingHorizontal: spacing.md, paddingTop: spacing.md },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   foot: {
     flexDirection: 'row',

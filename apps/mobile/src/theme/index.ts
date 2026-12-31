@@ -1,6 +1,6 @@
 import { useColorScheme } from 'react-native';
 import type { Colors } from '@mobile/theme/colors';
-import { useLook } from '@mobile/theme/look';
+import { DEFAULT_COLOR, isAdaptive, lookOf, useLook } from '@mobile/theme/look';
 
 export type { Colors };
 
@@ -24,7 +24,9 @@ export const fonts = {
 /** Type scale: 16 is body; nothing a person must read goes below 13. The larger the text, the closer its letters. */
 export const type = {
   title: { fontFamily: fonts.semibold, fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
-  heading: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 26, letterSpacing: -0.3 },
+  /** a screen opened from another one: smaller than a tab's title, still above the headings of the page */
+  barTitle: { fontFamily: fonts.semibold, fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
+  heading: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },
   subheading: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22, letterSpacing: -0.1 },
   body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24 },
   bodyMedium: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 24 },
@@ -45,5 +47,8 @@ export function useTheme() {
   return { colors, dark };
 }
 
-/** The two colours of the logo and the splash. */
+/** The two colours of the logo. */
 export const useBrand = () => useLook(s => s.brand);
+
+/** The same for the splash, which carries on from the system's own start-up screen: the default colour where that cannot change. */
+export const useSplashBrand = () => useLook(s => (isAdaptive ? s.brand : lookOf(DEFAULT_COLOR).brand));

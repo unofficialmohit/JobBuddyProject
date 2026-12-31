@@ -1,9 +1,9 @@
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Ban } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import type { JobDetail } from '@jobbuddy/shared';
 import { errorMessage } from '@mobile/api/client';
-import { Button, ErrorNote, IconButton, Text } from '@mobile/components/ui';
+import { askFirst, Button, ErrorNote, IconButton, Text } from '@mobile/components/ui';
 import { useBlockCompany } from '@mobile/features/jobs/api';
 import { tx } from '@mobile/i18n';
 import { plural } from '@mobile/lib/format';
@@ -16,7 +16,7 @@ export function BlockedNote({ job }: { job: Company }) {
   const { colors } = useTheme();
   const unblock = useBlockCompany();
   return (
-    <View style={[styles.note, { borderColor: colors.border, backgroundColor: colors.muted }]}>
+    <View style={[styles.note, { backgroundColor: colors.muted }]}>
       <Text variant="small">{tx('companies.blockedNote', { company: job.company })}</Text>
       <Button
         label={tx('companies.unblock')}
@@ -53,22 +53,23 @@ export function BlockCompany({ job }: { job: Company }) {
         onError: e => toast.error(errorMessage(e)),
       },
     );
-  const ask = () =>
-    Alert.alert(tx('companies.blockTitle', { company }), tx('companies.blockBody'), [
-      { text: tx('common.cancel'), style: 'cancel' },
-      ...(waiting
-        ? [{ text: tx('companies.blockCancel', { count: plural(waiting, 'email') }), onPress: run(true) }]
-        : []),
-      { text: tx('companies.block'), onPress: run(false) },
-    ]);
+  const ask = () => {
+    const only = { label: tx('companies.block'), onPress: run(false) };
+    askFirst({
+      title: tx('companies.blockTitle', { company }),
+      body: tx('companies.blockBody'),
+      answers: waiting
+        ? [{ label: tx('companies.blockCancel', { count: plural(waiting, 'email') }), onPress: run(true) }, only]
+        : [only],
+    });
+  };
   return <IconButton icon={Ban} label={tx('companies.block')} busy={block.isPending} onPress={ask} />;
 }
 
 const styles = StyleSheet.create({
   note: {
     gap: spacing.xs,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
     borderCurve: 'continuous',
     padding: spacing.md,
   },

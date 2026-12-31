@@ -1,15 +1,24 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import { FileText } from '@mobile/components/ui/icons';
+import { StyleSheet, View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 import { toast } from '@mobile/lib/toast';
 import type { ResumeView } from '@jobbuddy/shared';
-import { Button, EmptyState, ErrorNote, ListSkeleton, Text, TextField } from '@mobile/components/ui';
+import {
+  askFirst,
+  Button,
+  EmptyState,
+  ErrorNote,
+  GlassGroup,
+  ListSkeleton,
+  LoadError,
+  Text,
+  TextField,
+} from '@mobile/components/ui';
 import { useDeleteResume, useRenameResume, useResumes, useSetDefaultResume } from '@mobile/features/resumes/api';
 import { ResumeFileButtons } from '@mobile/features/resumes/ResumeFileButtons';
 import { fileInfo } from '@mobile/lib/format';
 import { tx } from '@mobile/i18n';
-import { radius, spacing, useTheme } from '@mobile/theme';
+import { spacing, useTheme } from '@mobile/theme';
 import { leave, reflow } from '@mobile/theme/motion';
 
 function ResumeRow({ resume }: { resume: ResumeView }) {
@@ -34,28 +43,28 @@ function ResumeRow({ resume }: { resume: ResumeView }) {
   };
 
   const confirmDelete = () =>
-    Alert.alert(tx('resumes.deleteTitle', { name: resume.name }), tx('resumes.deleteBody'), [
-      { text: tx('common.cancel'), style: 'cancel' },
-      {
-        text: tx('resumes.delete'),
-        style: 'destructive',
-        onPress: () => remove.mutate(resume.id, { onSuccess: () => toast.success(tx('resumes.deleted')) }),
-      },
-    ]);
+    askFirst({
+      title: tx('resumes.deleteTitle', { name: resume.name }),
+      body: tx('resumes.deleteBody'),
+      answers: [
+        {
+          label: tx('resumes.delete'),
+          danger: true,
+          onPress: () => remove.mutate(resume.id, { onSuccess: () => toast.success(tx('resumes.deleted')) }),
+        },
+      ],
+    });
 
   return (
-    <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]}>
-      <View style={styles.head}>
-        <FileText size={22} color={colors.textDim} />
-        <View style={styles.flex}>
-          <Text variant="bodyMedium" numberOfLines={1}>
-            {resume.name}
-            {resume.isDefault ? `  ·  ${tx('resumes.defaultBadge')}` : ''}
-          </Text>
-          <Text variant="caption" color="textDim">
-            {fileInfo(resume)}
-          </Text>
-        </View>
+    <View style={[styles.resume, { borderBottomColor: colors.border }]}>
+      <View>
+        <Text variant="bodyMedium" numberOfLines={1}>
+          {resume.name}
+        </Text>
+        <Text variant="caption" color="textDim">
+          {resume.isDefault ? `${tx('resumes.defaultBadge')} · ` : ''}
+          {fileInfo(resume)}
+        </Text>
       </View>
       {name !== null ? (
         <View style={styles.form}>
@@ -66,7 +75,7 @@ function ResumeRow({ resume }: { resume: ResumeView }) {
             onChangeText={setName}
             maxLength={60}
           />
-          <View style={styles.actions}>
+          <GlassGroup style={styles.actions}>
             <Button size="sm" variant="ghost" label={tx('common.cancel')} onPress={() => setName(null)} />
             <Button
               size="sm"
@@ -75,16 +84,16 @@ function ResumeRow({ resume }: { resume: ResumeView }) {
               busy={rename.isPending}
               disabled={!name.trim()}
             />
-          </View>
+          </GlassGroup>
         </View>
       ) : (
-        <View style={styles.actions}>
+        <GlassGroup style={styles.actions}>
           <ResumeFileButtons resume={resume} />
-          <Button size="sm" variant="outline" label={tx('resumes.rename')} onPress={() => setName(resume.name)} />
+          <Button size="sm" variant="ghost" label={tx('resumes.rename')} onPress={() => setName(resume.name)} />
           {resume.isDefault ? null : (
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost"
               label={tx('resumes.makeDefault')}
               busy={makeDefault.isPending}
               onPress={() =>
@@ -94,8 +103,8 @@ function ResumeRow({ resume }: { resume: ResumeView }) {
               }
             />
           )}
-          <Button size="sm" variant="ghost" label={tx('resumes.delete')} onPress={confirmDelete} />
-        </View>
+          <Button size="sm" variant="danger" label={tx('resumes.delete')} onPress={confirmDelete} />
+        </GlassGroup>
       )}
       <ErrorNote error={rename.error ?? makeDefault.error ?? remove.error} />
     </View>
@@ -104,15 +113,15 @@ function ResumeRow({ resume }: { resume: ResumeView }) {
 
 /** The resumes screen in settings: every resume and which one is the default. */
 export function ResumesManager({ onAdd }: { onAdd: () => void }) {
-  const { data: resumes, isPending, error } = useResumes();
+  const { data: resumes, isPending, error, refetch } = useResumes();
   return (
-    <View style={styles.list}>
+    <View>
       {isPending ? (
         <ListSkeleton rows={2} />
       ) : resumes?.length ? (
         // only a deleted resume fades, not all of them when the screen closes
         <LayoutAnimationConfig skipExiting>
-          <View style={styles.list}>
+          <View>
             {resumes.map(r => (
               <Animated.View key={r.id} exiting={leave} layout={reflow}>
                 <ResumeRow resume={r} />
@@ -120,19 +129,23 @@ export function ResumesManager({ onAdd }: { onAdd: () => void }) {
             ))}
           </View>
         </LayoutAnimationConfig>
-      ) : error ? null : (
+      ) : error ? (
+        <LoadError error={error} onRetry={() => void refetch()} />
+      ) : (
         <EmptyState title={tx('resumes.empty')} action={<Button label={tx('resumes.add')} onPress={onAdd} />} />
       )}
-      <ErrorNote error={error} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: spacing.lg },
-  card: { gap: spacing.sm, borderWidth: 1, borderRadius: radius.lg, borderCurve: 'continuous', padding: spacing.md },
-  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  flex: { flex: 1 },
+  resume: {
+    gap: spacing.sm,
+    marginRight: -spacing.md,
+    paddingRight: spacing.md,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   form: { gap: spacing.md },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.xs },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
 });

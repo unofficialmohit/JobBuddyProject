@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Keyboard, Linking, View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import {
   SMTP_PRESETS,
@@ -8,13 +8,12 @@ import {
   type SettingsView,
   type SmtpPreset,
 } from '@jobbuddy/shared';
-import { Button, ErrorNote, Section, Select, SwitchRow, Text, TextField } from '@mobile/components/ui';
+import { Button, FormFooter, FormSkeleton, Section, Select, SwitchRow, Text, TextField } from '@mobile/components/ui';
 import { useSaveSmtp, useSettings, useTestSmtp } from '@mobile/features/account/api';
-import { FormFooter, FormSkeleton } from '@mobile/features/settings/forms/FormFooter';
 import { gap } from '@mobile/features/settings/forms/styles';
 import { tx } from '@mobile/i18n';
 import { errorMessage } from '@mobile/api/client';
-import { mergedErrors, zodErrors, type FormProps } from '@mobile/lib/form';
+import { formError, mergedErrors, zodErrors, type FormProps } from '@mobile/lib/form';
 
 const APP_PASSWORDS = 'https://myaccount.google.com/apppasswords';
 
@@ -63,7 +62,7 @@ function Inner({ onDone, submitLabel = tx('smtp.saveCheck'), settings }: FormPro
     const errs = zodErrors(checked.error);
     if (!saved?.password.set && !password) errs.password = tx('smtp.needPassword');
     setLocal(errs);
-    if (!checked.success || errs.password) return;
+    if (!checked.success || errs.password) return toast.error(tx('common.checkFields'));
     setCheckFailed(false);
     save.mutate(checked.data, {
       onSuccess: () => {
@@ -73,7 +72,10 @@ function Inner({ onDone, submitLabel = tx('smtp.saveCheck'), settings }: FormPro
             toast.success(tx('smtp.saved'));
             onDone?.();
           },
-          onError: () => setCheckFailed(true),
+          onError: () => {
+            Keyboard.dismiss(); // room to read why
+            setCheckFailed(true);
+          },
         });
       },
     });
@@ -198,17 +200,22 @@ function Inner({ onDone, submitLabel = tx('smtp.saveCheck'), settings }: FormPro
         <SwitchRow label={tx('smtp.tls')} hint={tx('smtp.tlsHint')} value={secure} onChange={setSecure} />
       </Section>
 
-      {checkFailed ? (
-        <View accessibilityRole="alert" style={{ gap: 4 }}>
-          <Text variant="smallMedium" color="danger">
-            {tx('smtp.loginFailed')}
-          </Text>
-          <Text variant="small" color="textDim">{`${errorMessage(test.error)} ${tx('smtp.loginFailedHint')}`}</Text>
-        </View>
-      ) : (
-        <ErrorNote error={Object.keys(e).length ? null : save.error} />
-      )}
-      <FormFooter label={submitLabel} busy={save.isPending || test.isPending} onSubmit={submit}>
+      <FormFooter
+        label={submitLabel}
+        busy={save.isPending || test.isPending}
+        onSubmit={submit}
+        error={checkFailed ? null : formError(save.error, local)}
+        note={
+          checkFailed ? (
+            <View accessibilityRole="alert" style={{ gap: 4 }}>
+              <Text variant="smallMedium" color="danger">
+                {tx('smtp.loginFailed')}
+              </Text>
+              <Text variant="small" color="textDim">{`${errorMessage(test.error)} ${tx('smtp.loginFailedHint')}`}</Text>
+            </View>
+          ) : null
+        }
+      >
         {checkFailed && onDone ? <Button variant="ghost" label={tx('smtp.continueAnyway')} onPress={onDone} /> : null}
       </FormFooter>
     </View>

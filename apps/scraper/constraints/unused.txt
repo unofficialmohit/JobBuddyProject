@@ -1,0 +1,46 @@
+# Parts of the packages the worker never loads. The phone builds leave them out, so the app is smaller.
+# One path per line, inside the packages folder; ** is any folder. Used by apps/mobile/android/app/build.gradle and
+# apps/mobile/scripts/ios-python.sh. After a change, or after a package update, run the worker's tests without these parts.
+
+**/test
+**/tests
+
+# build tools
+setuptools
+_distutils_hack
+distutils-precedence.pth
+cffi
+pycparser
+pyasn1_modules
+**/sboms
+
+# Twisted's mail, chat, SSH, DNS and test programs (Scrapy imports conch.telnet and conch.insults, so those stay)
+twisted/conch/client
+twisted/conch/openssh_compat
+twisted/conch/scripts
+twisted/conch/ssh
+twisted/conch/ui
+twisted/enterprise
+twisted/mail
+twisted/names
+twisted/newsfragments
+twisted/pair
+twisted/positioning
+twisted/runner
+twisted/scripts
+twisted/tap
+twisted/trial
+twisted/words
+
+# lxml's sources and the modules besides etree and html
+lxml/includes
+lxml/isoschematron
+lxml/*.pyx
+lxml/*.pxi
+lxml/*.h
+lxml/html/diff*.so
+lxml/html/diff.py
+lxml/objectify*.so
+lxml/sax*.so
+lxml/sax.py
+zope/interface/*.c

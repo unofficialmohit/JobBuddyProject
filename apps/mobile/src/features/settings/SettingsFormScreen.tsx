@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { FileJson, Plus } from '@mobile/components/ui/icons';
+import { Plus } from '@mobile/components/ui/icons';
 import { qk } from '@mobile/api/keys';
-import { Button, Later, Screen, Text } from '@mobile/components/ui';
+import { BackBar, Button, IconButton, Later, Screen, Text } from '@mobile/components/ui';
 import { AiForm } from '@mobile/features/settings/forms/AiForm';
 import { ProfileForm } from '@mobile/features/settings/forms/ProfileForm';
 import { ProvidersForm } from '@mobile/features/settings/forms/ProvidersForm';
 import { ResumesManager } from '@mobile/features/resumes/ResumesManager';
 import { SendingForm } from '@mobile/features/settings/forms/SendingForm';
 import { SmtpForm } from '@mobile/features/settings/forms/SmtpForm';
-import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { HideEmailedSwitch } from '@mobile/features/settings/parts/HideEmailedSwitch';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 import { tx } from '@mobile/i18n';
@@ -40,26 +39,20 @@ export function SettingsFormScreen({ navigation, route }: AppScreen<'SettingsFor
           right={
             form === 'keys' ? (
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                icon={FileJson}
+                edge="right"
                 label={tx('keyImport.button')}
                 onPress={() => setImporting(true)}
               />
             ) : form === 'resume' ? (
-              <Button
-                size="sm"
-                icon={Plus}
-                label={tx('resumes.addShort')}
-                accessibilityHint={tx('resumes.addTitle')}
-                onPress={addResume}
-              />
+              <IconButton icon={Plus} label={tx('resumes.addTitle')} onPress={addResume} />
             ) : undefined
           }
         />
       }
     >
-      <Text color="textDim" style={{ marginBottom: spacing.lg }}>
+      <Text variant="small" color="textDim" style={{ marginBottom: spacing.lg }}>
         {tx(`setup.steps.${form}.intro`)}
       </Text>
       <Later>

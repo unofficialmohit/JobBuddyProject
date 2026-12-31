@@ -2,7 +2,6 @@
 export const systemArea = {
   system: {
     title: 'Sistema',
-    intro: 'Estado en vivo de los servidores detrás de JobBuddy. Toca uno para ver su registro.',
     node: 'Servidor Node',
     python: 'Entorno Python',
     checking: 'Comprobando…',

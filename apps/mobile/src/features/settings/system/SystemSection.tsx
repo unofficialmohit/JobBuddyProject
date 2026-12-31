@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { uptimeParts, type Runtime, type SystemStatus } from '@jobbuddy/shared';
-import { Group, GroupRow, Section, Text } from '@mobile/components/ui';
+import { Row, Section, Text } from '@mobile/components/ui';
 import { useSystemStatus } from '@mobile/features/settings/system/api';
 import { tx } from '@mobile/i18n';
 import type { AppStackParams } from '@mobile/navigation/types';
@@ -68,25 +68,21 @@ export function SystemSection() {
   ];
 
   return (
-    <Section title={tx('system.title')}>
-      <Text variant="small" color="textDim">
-        {tx('system.intro')}
-      </Text>
-      <Group>
-        {rows.map(({ runtime, name, line }) => (
-          <GroupRow
-            key={runtime}
-            onPress={() => navigation.navigate('RuntimeLogs', { runtime })}
-            accessibilityLabel={`${name}. ${line.state}.${tx('system.rowHint')}`}
-            mark={<View style={[styles.dot, { backgroundColor: colors[DOT[line.tone]] }]} />}
-          >
-            <Text variant="bodyMedium">{name}</Text>
-            <Text variant="caption" color="textDim" accessibilityLiveRegion="polite">
-              {line.text}
-            </Text>
-          </GroupRow>
-        ))}
-      </Group>
+    <Section quiet title={tx('system.title')}>
+      {rows.map(({ runtime, name, line }) => (
+        <Row
+          key={runtime}
+          opens
+          onPress={() => navigation.navigate('RuntimeLogs', { runtime })}
+          accessibilityLabel={`${name}. ${line.state}.${tx('system.rowHint')}`}
+          mark={<View style={[styles.dot, { backgroundColor: colors[DOT[line.tone]] }]} />}
+        >
+          <Text>{name}</Text>
+          <Text variant="caption" color="textDim" accessibilityLiveRegion="polite">
+            {line.text}
+          </Text>
+        </Row>
+      ))}
     </Section>
   );
 }

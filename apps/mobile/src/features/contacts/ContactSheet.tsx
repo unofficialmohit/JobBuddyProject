@@ -30,7 +30,13 @@ export function ContactSheet({
       <Screen
         preset="form"
         edges={['top', 'bottom']}
-        header={<Header title={title} right={<IconButton icon={X} label={tx('contacts.close')} onPress={onClose} />} />}
+        header={
+          <Header
+            size="inner"
+            title={title}
+            right={<IconButton icon={X} label={tx('contacts.close')} onPress={onClose} />}
+          />
+        }
       >
         {subtitle ? (
           <Text variant="small" color="textDim" style={{ marginBottom: spacing.md }}>

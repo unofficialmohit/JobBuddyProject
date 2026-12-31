@@ -36,7 +36,7 @@ class AppInfoModule(private val context: ReactApplicationContext) : ReactContext
     })
   }
 
-  /** On its own thread: an APK is over 100 MB, and the other native modules must not wait for it. */
+  /** On its own thread: an APK is tens of megabytes, and the other native modules must not wait for it. */
   @ReactMethod
   fun sha256(path: String, promise: Promise) {
     thread(name = "sha256") {

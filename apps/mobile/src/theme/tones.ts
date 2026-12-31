@@ -1,7 +1,6 @@
-import type { Brand } from '@mobile/theme/brandMark';
 import { darkColors, lightColors, type Colors } from '@mobile/theme/colors';
 
-/** The steps of the phone's main colour, light to dark, in the order the native side sends them (LookModule.kt). */
+/** The steps of a palette, light to dark: ours (palettes.ts) and the phone's, as the native side sends it (LookModule.kt). */
 const STEPS = [10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900] as const;
 type Step = (typeof STEPS)[number];
 type Tones = Record<Step, string>;
@@ -23,7 +22,7 @@ function contrast(a: string, b: string): number {
 }
 
 /** `share` of the way from `a` to `b`. */
-function mix(a: string, b: string, share: number): string {
+export function mix(a: string, b: string, share: number): string {
   const to = toRgb(b);
   return toHex(toRgb(a).map((v, i) => v + (to[i]! - v) * share));
 }
@@ -34,16 +33,16 @@ function tinted(grey: string, accent: string): string {
   const like = toRgb(accent);
   const [low, high] = [Math.min(...from), Math.max(...from)];
   const [least, most] = [Math.min(...like), Math.max(...like)];
-  if (most === least) return toHex(from.map(() => (low + high) / 2)); // the phone's colour is a plain grey
+  if (most === least) return toHex(from.map(() => (low + high) / 2)); // a plain grey
   return toHex(like.map(v => low + ((v - least) / (most - least)) * (high - low)));
 }
 
 /**
- * JobBuddy's colours made from the phone's main colour. Light and dark each take their own step of it, and a step that
- * would be hard to read on any of the grounds it is used on is passed over for the next stronger one. Colours that mean
- * something (sent, bounced, qualified) stay the same.
+ * JobBuddy's colours made from one palette. Light and dark each take their own step of it, and a step that would be hard
+ * to read on any of the grounds it is used on is passed over for the next stronger one. Colours that mean something
+ * (sent, bounced, qualified) stay the same. A `bright` palette fills buttons with the same light step in both themes.
  */
-export function fromPhone(palette: string[]): { light: Colors; dark: Colors; brand: Brand } {
+export function fromPalette(palette: string[], bright = false): { light: Colors; dark: Colors; tones: Tones } {
   const tones = Object.fromEntries(STEPS.map((step, i) => [step, palette[i]])) as Tones;
   const readable = (steps: Step[], grounds: string[], atLeast: number) =>
     tones[steps.find(s => grounds.every(g => contrast(tones[s], g) >= atLeast)) ?? steps[steps.length - 1]!];
@@ -55,31 +54,32 @@ export function fromPhone(palette: string[]): { light: Colors; dark: Colors; bra
     ...retint(lightColors, ['text', 'textDim', 'secondary']),
     accent: mix(lightColors.card, tones[100], 0.55),
     onAccent: tones[900],
-    onPrimary: tones[10],
+    onFill: bright ? tones[900] : tones[10],
   };
   light.primary = readable(
     [600, 700, 800, 900],
     [light.background, light.card, light.muted, light.secondary, light.accent],
     4.5,
   );
+  light.fill = bright ? tones[200] : light.primary;
   light.ring = readable([500, 600, 700, 800], [light.background, light.card], 3);
 
   const dark: Colors = {
     ...darkColors,
     ...retint(darkColors, ['background', 'card', 'secondary', 'muted', 'textDim']),
     onAccent: tones[50],
-    onPrimary: tones[900],
+    onFill: tones[900],
   };
   dark.accent = mix(dark.card, tones[700], 0.45);
   dark.primary = readable(
     [200, 100, 50, 10],
-    [dark.background, dark.card, dark.muted, dark.secondary, dark.accent, dark.onPrimary],
+    [dark.background, dark.card, dark.muted, dark.secondary, dark.accent, dark.onFill],
     4.5,
   );
+  dark.fill = dark.primary;
   dark.ring = readable([400, 300, 200, 100], [dark.background, dark.card], 3);
 
-  // the same steps as in android/app/src/main/res/values-v31/colors.xml
-  return { light, dark, brand: { ground: tones[700], paper: tones[50] } };
+  return { light, dark, tones };
 }
 
 /** The dark theme on pure black, where an AMOLED screen switches its pixels off. Cards stay just visible on it. */

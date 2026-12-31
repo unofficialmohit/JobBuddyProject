@@ -2,7 +2,6 @@
 export const aboutArea = {
   about: {
     title: 'À propos de l’app',
-    rowHint: 'Version, détails du build et mises à jour',
     updates: 'Mises à jour',
     intro: 'Cherche un build plus récent sur GitHub, même si un build a été remplacé sous la même version.',
     check: 'Rechercher des mises à jour',

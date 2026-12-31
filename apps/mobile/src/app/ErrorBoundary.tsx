@@ -15,9 +15,7 @@ function Fallback({ error, onReset }: { error: Error; onReset: () => void }) {
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
       <View style={styles.body}>
-        <View style={[styles.icon, { backgroundColor: colors.muted }]}>
-          <TriangleAlert size={28} color={colors.danger} />
-        </View>
+        <TriangleAlert size={48} strokeWidth={1.25} color={colors.danger} />
         <Text variant="title" center accessibilityRole="header">
           {tx('common.somethingWrong')}
         </Text>
@@ -56,7 +54,6 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   body: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.xl, gap: spacing.md },
-  icon: { width: 64, height: 64, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   detail: {
     alignSelf: 'stretch',
     borderWidth: 1,

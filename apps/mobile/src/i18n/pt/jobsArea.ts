@@ -41,7 +41,6 @@ export const jobsArea = {
     clearFilters: 'Limpar filtros',
   },
   jobDetail: {
-    back: 'Voltar',
     notFound: 'Não foi possível carregar esta vaga',
     posted: 'publicada {{when}}',
     draft: 'Redigir um e-mail',

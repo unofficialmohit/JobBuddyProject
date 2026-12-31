@@ -1,11 +1,15 @@
-import { Alert, StyleSheet, View } from 'react-native';
-import { Send } from '@mobile/components/ui/icons';
+import { StyleSheet, View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import {
+  askFirst,
+  BackBar,
   Button,
   EmptyState,
   ErrorNote,
+  Facts,
+  GlassGroup,
   ListSkeleton,
+  LoadError,
   Row,
   Screen,
   Section,
@@ -16,16 +20,14 @@ import { CampaignForm } from '@mobile/features/campaigns/CampaignForm';
 import { rate } from '@mobile/features/campaigns/rate';
 import { useApprove, useCampaigns, useEmails, useSaveCampaign, useSummary } from '@mobile/features/outreach/api';
 import { SetupHint } from '@mobile/features/outreach/review/SetupHint';
-import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { tx } from '@mobile/i18n';
 import { num, plural } from '@mobile/lib/format';
 import type { AppScreen } from '@mobile/navigation/types';
-import { radius, spacing, useTheme } from '@mobile/theme';
+import { spacing } from '@mobile/theme';
 import { goToTab } from '@mobile/navigation/actions';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 
 export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
-  const { colors } = useTheme();
   const id = route.params?.id;
   const { data: campaigns, isPending } = useCampaigns();
   const { data: summary } = useSummary();
@@ -79,17 +81,20 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
   const jobEmails = emails.data?.pages.flatMap(p => p.emails).filter(m => m.step === 0) ?? [];
   const waiting = campaign.threads.draft ?? 0;
   const sendAll = () =>
-    Alert.alert(tx('campaignSend.confirmTitle'), tx('campaignSend.confirmBody', { drafts: plural(waiting, 'draft') }), [
-      { text: tx('common.cancel'), style: 'cancel' },
-      {
-        text: tx('campaignSend.send'),
-        onPress: () =>
-          approve.mutate(
-            { campaignId: campaign.id },
-            { onSuccess: r => toast.success(tx('campaignSend.queued', { n: r.approved })) },
-          ),
-      },
-    ]);
+    askFirst({
+      title: tx('campaignSend.confirmTitle'),
+      body: tx('campaignSend.confirmBody', { drafts: plural(waiting, 'draft') }),
+      answers: [
+        {
+          label: tx('campaignSend.send'),
+          onPress: () =>
+            approve.mutate(
+              { campaignId: campaign.id },
+              { onSuccess: r => toast.success(tx('campaignSend.queued', { n: r.approved })) },
+            ),
+        },
+      ],
+    });
   const notes = [
     paused ? tx('campaign.pausedNote') : null,
     campaign.attachResume && campaign.resumeName ? tx('resumes.onCampaign', { name: campaign.resumeName }) : null,
@@ -118,7 +123,6 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
       ) : null}
       <View style={styles.send}>
         <Button
-          icon={Send}
           label={tx('campaignSend.button', { drafts: plural(waiting, 'draft') })}
           onPress={sendAll}
           disabled={!waiting || paused}
@@ -130,7 +134,7 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
         </Text>
         <SetupHint error={approve.error} />
       </View>
-      <View style={styles.actions}>
+      <GlassGroup style={styles.actions}>
         <View style={styles.flex}>
           <Button
             variant="outline"
@@ -153,15 +157,15 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
             }
           />
         </View>
-      </View>
+      </GlassGroup>
       <ErrorNote error={save.error} />
-      <Section title={tx('campaignSend.jobs')}>
+      <Section rows title={tx('campaignSend.jobs')}>
         {emails.isPending ? (
-          <ListSkeleton />
+          <ListSkeleton rows={3} />
         ) : emails.error ? (
-          <ErrorNote error={emails.error} />
+          <LoadError error={emails.error} onRetry={() => void emails.refetch()} />
         ) : jobEmails.length ? (
-          <View style={styles.list}>
+          <View>
             {jobEmails.map(m => (
               <Row
                 key={m.id}
@@ -179,28 +183,13 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
             ))}
           </View>
         ) : (
-          <Text variant="small" color="textDim">
+          <Text variant="small" color="textDim" style={styles.none}>
             {tx('campaignSend.empty')}
           </Text>
         )}
       </Section>
-      <Section title={tx('campaign.results')}>
-        <View style={[styles.facts, { borderColor: colors.border, backgroundColor: colors.card }]}>
-          {facts.map(([label, value], i) => (
-            <View
-              key={label}
-              style={[
-                styles.fact,
-                i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-              ]}
-            >
-              <Text variant="small" color="textDim">
-                {label}
-              </Text>
-              <Text variant="number">{value}</Text>
-            </View>
-          ))}
-        </View>
+      <Section rows title={tx('campaign.results')}>
+        <Facts facts={facts} />
       </Section>
       <Section title={tx('campaign.settings')}>
         <CampaignForm
@@ -217,21 +206,7 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
 const styles = StyleSheet.create({
   intro: { marginBottom: spacing.md },
   send: { gap: spacing.xs, marginTop: spacing.sm, marginBottom: spacing.xs },
-  list: { gap: spacing.xs },
   actions: { flexDirection: 'row', gap: spacing.xs },
   flex: { flex: 1 },
-  facts: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-  },
-  fact: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    minHeight: 44,
-  },
+  none: { paddingTop: spacing.xs },
 });

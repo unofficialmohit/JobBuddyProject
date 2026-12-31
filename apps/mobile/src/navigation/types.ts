@@ -1,4 +1,4 @@
-import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import type { NativeBottomTabScreenProps } from '@bottom-tabs/react-navigation';
 import type { CompositeScreenProps, NavigatorScreenParams } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { ConversationSource } from '@mobile/features/outreach/api';
@@ -47,7 +47,7 @@ export type AppStackParams = {
 
 export type AppScreen<K extends keyof AppStackParams> = NativeStackScreenProps<AppStackParams, K>;
 export type TabScreen<K extends keyof TabParams> = CompositeScreenProps<
-  BottomTabScreenProps<TabParams, K>,
+  NativeBottomTabScreenProps<TabParams, K>,
   NativeStackScreenProps<AppStackParams>
 >;
 export type AuthScreen<K extends keyof AuthStackParams> = NativeStackScreenProps<AuthStackParams, K>;

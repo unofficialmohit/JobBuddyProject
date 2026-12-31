@@ -6,8 +6,11 @@ export const lightColors = {
   background: '#f8f7f2',
   text: '#141d19',
   card: '#fefdfb',
+  /** words, icons and lines in the app's colour */
   primary: '#095b41',
-  onPrimary: '#fbfaf6',
+  /** areas in the app's colour, such as a button, and what stands on them; `primary` too, unless that is a bright one */
+  fill: '#095b41',
+  onFill: '#fbfaf6',
   secondary: '#eaece4',
   muted: '#eeede7',
   textDim: '#505b56',
@@ -39,7 +42,8 @@ export const darkColors: Colors = {
   text: '#edebe5',
   card: '#121a17',
   primary: '#75c59b',
-  onPrimary: '#09140f',
+  fill: '#75c59b',
+  onFill: '#09140f',
   secondary: '#1f2924',
   muted: '#1c2420',
   textDim: '#9da7a2',

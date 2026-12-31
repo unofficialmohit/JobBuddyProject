@@ -1,10 +1,9 @@
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import type { JobSourceStatus } from '@jobbuddy/shared';
-import { EmptyState, ErrorNote, List, ListSkeleton, Screen, Text } from '@mobile/components/ui';
+import { BackBar, EmptyState, List, ListSkeleton, LoadError, Screen, Text, Toggle } from '@mobile/components/ui';
 import { useJobSources, useSetDisabledSources } from '@mobile/features/jobs/api';
 import { sourceName } from '@mobile/features/jobs/labels';
-import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 import { tx } from '@mobile/i18n';
 import { ago, plural } from '@mobile/lib/format';
@@ -77,7 +76,7 @@ export function JobSourcesScreen({ navigation }: AppScreen<'JobSources'>) {
           sources.isPending ? (
             <ListSkeleton rows={8} />
           ) : sources.error ? (
-            <ErrorNote error={sources.error} />
+            <LoadError error={sources.error} onRetry={() => void sources.refetch()} />
           ) : (
             <EmptyState title={tx('jobSources.empty')} />
           )
@@ -92,29 +91,27 @@ export function JobSourcesScreen({ navigation }: AppScreen<'JobSources'>) {
             <View style={[styles.row, { borderBottomColor: colors.border }]}>
               <View style={[styles.dot, { backgroundColor: colors[DOT[health]] }]} />
               <View style={styles.text}>
-                <Text variant="bodyMedium">{name}</Text>
-                <Text variant="small" color={health === 'failed' ? 'stateBounced' : 'textDim'} selectable>
+                <Text>{name}</Text>
+                <Text variant="caption" color={health === 'failed' ? 'stateBounced' : 'textDim'} selectable>
                   {text}
                 </Text>
                 {on && s.remoteOnly ? (
-                  <Text variant="small" color="textDim">
+                  <Text variant="caption" color="textDim">
                     {tx('jobSources.remoteOnly')}
                   </Text>
                 ) : null}
                 {s.scrapy ? (
-                  <Text variant="small" color="textDim">
+                  <Text variant="caption" color="textDim">
                     {tx('finders.usesScrapy')}
                   </Text>
                 ) : null}
               </View>
-              <Switch
+              <Toggle
                 value={on}
                 onValueChange={next => {
                   if (locked && next) toast.error(tx('finders.keyRequired', { name }));
                   else toggle(s.source, next);
                 }}
-                trackColor={{ true: colors.primary, false: colors.muted }}
-                thumbColor={colors.card}
                 accessibilityLabel={tx('jobSources.toggle', { name })}
                 accessibilityState={{ checked: on }}
               />
@@ -133,7 +130,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.md,
+    marginRight: -spacing.md,
+    paddingRight: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   dot: { width: 8, height: 8, borderRadius: 4 },

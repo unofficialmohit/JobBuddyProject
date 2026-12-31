@@ -41,7 +41,6 @@ export const jobsArea = {
     clearFilters: '絞り込みをクリア',
   },
   jobDetail: {
-    back: '戻る',
     notFound: 'この求人を読み込めませんでした',
     posted: '{{when}}に掲載',
     draft: 'メールを下書き',

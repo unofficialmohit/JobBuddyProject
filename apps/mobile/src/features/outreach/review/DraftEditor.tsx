@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Sparkles } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import type { EmailView } from '@jobbuddy/shared';
-import { Button, ErrorNote, Text, TextField } from '@mobile/components/ui';
+import { Button, ErrorNote, Footer, Text, TextField } from '@mobile/components/ui';
 import { useEditEmail, useRewriteEmail } from '@mobile/features/outreach/api';
 import { tx } from '@mobile/i18n';
-import { spacing } from '@mobile/theme';
+import { spacing, TOUCH } from '@mobile/theme';
 
-/** One draft: subject and message fields, save/undo, and (first emails only) an AI rewrite of the opener. */
+/** One draft: subject and message fields, undo (Save is in the footer once something changed), and (first emails only) an AI rewrite of the opener. */
 export function DraftEditor({
   email,
   canRewrite,
@@ -59,17 +58,11 @@ export function DraftEditor({
         style={styles.body}
       />
       <View style={styles.actions}>
-        <Button
-          label={edit.isPending ? tx('emailEdit.saving') : tx('emailEdit.save')}
-          variant="outline"
-          onPress={save}
-          disabled={!dirty}
-          busy={edit.isPending}
-        />
         {dirty ? (
           <Button
             label={tx('emailEdit.undo')}
             variant="ghost"
+            edge="left"
             onPress={() => {
               setSubject(email.subject);
               setBody(email.body);
@@ -85,8 +78,8 @@ export function DraftEditor({
         <View style={styles.rewrite}>
           <Button
             label={rewrite.isPending ? tx('emailEdit.rewriting') : tx('emailEdit.rewrite')}
-            icon={Sparkles}
             variant="ghost"
+            edge="left"
             busy={rewrite.isPending}
             disabled={dirty}
             accessibilityHint={dirty ? tx('emailEdit.rewriteBlocked') : undefined}
@@ -107,7 +100,26 @@ export function DraftEditor({
           ) : null}
         </View>
       ) : null}
-      <ErrorNote error={edit.error ?? rewrite.error} />
+      <ErrorNote error={rewrite.error} />
+      {dirty ? (
+        <Footer>
+          <View style={styles.saving}>
+            <ErrorNote error={edit.error} />
+            <View style={styles.saveRow}>
+              <Text variant="caption" color="textDim" style={styles.hint}>
+                {tx('emailEdit.saveFirst')}
+              </Text>
+              <Button
+                label={edit.isPending ? tx('emailEdit.saving') : tx('emailEdit.save')}
+                variant="outline"
+                size="sm"
+                onPress={save}
+                busy={edit.isPending}
+              />
+            </View>
+          </View>
+        </Footer>
+      ) : null}
     </View>
   );
 }
@@ -115,6 +127,9 @@ export function DraftEditor({
 const styles = StyleSheet.create({
   col: { gap: spacing.md },
   body: { minHeight: 240 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
+  actions: { minHeight: TOUCH, justifyContent: 'center' },
+  saving: { flex: 1, gap: spacing.xs },
+  saveRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  hint: { flex: 1 },
   rewrite: { alignItems: 'flex-start', gap: 2 },
 });

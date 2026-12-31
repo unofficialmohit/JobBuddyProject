@@ -3,16 +3,18 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { Platform, StatusBar, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
 import { queryClient } from '@mobile/api/queryClient';
 import { BackendGate } from '@mobile/app/BackendGate';
+import { ConfirmModal } from '@mobile/components/ui';
 import { SendingNotice } from '@mobile/backend/SendingNotice';
 import { ErrorBoundary } from '@mobile/app/ErrorBoundary';
 import { IntroScreens } from '@mobile/features/appearance/IntroScreens';
 import { RootNavigator } from '@mobile/navigation/RootNavigator';
 import { usePreferences } from '@mobile/store/preferences';
 import { fonts, radius, useTheme } from '@mobile/theme';
+import { drawnGlass } from '@mobile/theme/glass';
 
 export default function App() {
   const { colors, dark } = useTheme();
@@ -22,7 +24,8 @@ export default function App() {
   return (
     // its colour is behind every screen: without it the phone's grey window shines through while screens change
     <GestureHandlerRootView style={[styles.root, { backgroundColor: colors.background }]}>
-      <SafeAreaProvider>
+      {/* without the first numbers it draws nothing until the phone has told them, a dark moment before the splash */}
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <KeyboardProvider>
           <QueryClientProvider client={queryClient}>
             <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
@@ -38,6 +41,7 @@ export default function App() {
                 )}
               </BackendGate>
             </ErrorBoundary>
+            <ConfirmModal />
             <Toaster
               position="top-center"
               theme={dark ? 'dark' : 'light'}
@@ -46,8 +50,7 @@ export default function App() {
                 titleStyle: { fontFamily: fonts.medium },
                 descriptionStyle: { fontFamily: fonts.regular, color: colors.textDim },
                 style: {
-                  backgroundColor: colors.card,
-                  borderColor: colors.border,
+                  ...drawnGlass('pane', colors, dark),
                   borderRadius: radius.lg,
                   borderCurve: 'continuous',
                 },

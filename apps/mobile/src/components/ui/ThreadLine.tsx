@@ -10,7 +10,7 @@ const PENDING: EmailStatus[] = ['draft', 'queued', 'sending'];
 
 /**
  * One email thread drawn as a line of stops: the first email, then each follow-up.
- * A filled stop has gone out (or ended); a ring is still to come.
+ * A filled stop has gone out (or ended); a ring is still to come, a grey ring was cancelled.
  */
 export function ThreadLine({ steps }: { steps: Step[] }) {
   const { colors } = useTheme();
@@ -36,7 +36,6 @@ export function ThreadLine({ steps }: { steps: Step[] }) {
                   ? {
                       backgroundColor: colors.background,
                       borderColor: pending ? colors.stateQueued : colors.stateCancelled,
-                      borderStyle: ended ? 'dashed' : 'solid',
                     }
                   : { backgroundColor: colors[STATE_COLOR[s.status]], borderColor: 'transparent' },
               ]}

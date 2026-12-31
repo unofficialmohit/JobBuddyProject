@@ -10,7 +10,6 @@ export const resumesArea = {
     nameHint: 'Solo para ti, por ejemplo «Currículum frontend».',
     namePlaceholder: 'Currículum frontend',
     add: 'Añadir currículum',
-    addShort: 'Añadir',
     adding: 'Añadiendo…',
     added: 'Currículum añadido',
     renamed: 'Currículum renombrado',

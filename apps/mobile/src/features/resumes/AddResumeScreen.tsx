@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
-import { Button, ErrorNote, Screen, Text, TextField } from '@mobile/components/ui';
+import { BackBar, Button, FormFooter, Screen, Text, TextField } from '@mobile/components/ui';
 import { errorMessage, fieldErrors } from '@mobile/api/client';
 import { useAddResume } from '@mobile/features/resumes/api';
 import { pickResumeFile, readResumeFile, type PickedFile } from '@mobile/features/resumes/file';
-import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { tx } from '@mobile/i18n';
+import { formError } from '@mobile/lib/form';
 import { leave } from '@mobile/navigation/actions';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing } from '@mobile/theme';
@@ -43,7 +43,7 @@ export function AddResumeScreen({ navigation }: AppScreen<'AddResume'>) {
       toast.success(tx('resumes.added'));
       leave(navigation);
     } catch {
-      // upload errors show under the form
+      // upload errors show above the button
     } finally {
       setReading(false);
     }
@@ -84,18 +84,11 @@ export function AddResumeScreen({ navigation }: AppScreen<'AddResume'>) {
         error={errors.publicLink}
         hint={tx('resume.linkHint')}
       />
-      {error ? (
-        <Text variant="small" color="danger">
-          {error}
-        </Text>
-      ) : (
-        <ErrorNote error={Object.keys(errors).length ? null : add.error} />
-      )}
-      <Button
+      <FormFooter
         label={reading || add.isPending ? tx('resumes.adding') : tx('resumes.add')}
-        onPress={() => void submit()}
+        onSubmit={() => void submit()}
         busy={reading || add.isPending}
-        block
+        error={error ?? formError(add.error)}
       />
     </Screen>
   );

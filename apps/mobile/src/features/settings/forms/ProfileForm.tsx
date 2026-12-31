@@ -10,12 +10,20 @@ import {
   type Profile,
   type WorkMode,
 } from '@jobbuddy/shared';
-import { ChipInput, ErrorNote, Section, Select, SwitchRow, TextField, ToggleChips } from '@mobile/components/ui';
+import {
+  ChipInput,
+  FormFooter,
+  FormSkeleton,
+  Section,
+  Select,
+  SwitchRow,
+  TextField,
+  ToggleChips,
+} from '@mobile/components/ui';
 import { useProfile, useSaveProfile } from '@mobile/features/account/api';
-import { FormFooter, FormSkeleton } from '@mobile/features/settings/forms/FormFooter';
 import { gap } from '@mobile/features/settings/forms/styles';
 import { tx } from '@mobile/i18n';
-import { mergedErrors, toNumber, zodErrors, type FormProps } from '@mobile/lib/form';
+import { formError, mergedErrors, toNumber, zodErrors, type FormProps } from '@mobile/lib/form';
 
 const labels = <T extends string>(prefix: string, keys: readonly T[]) =>
   Object.fromEntries(keys.map(k => [k, tx(`${prefix}.${k}`)])) as Record<T, string>;
@@ -259,8 +267,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), profile }: FormProps &
         />
       </Section>
 
-      <ErrorNote error={Object.keys(e).length ? null : save.error} />
-      <FormFooter label={submitLabel} busy={save.isPending} onSubmit={submit} />
+      <FormFooter label={submitLabel} busy={save.isPending} onSubmit={submit} error={formError(save.error, local)} />
     </View>
   );
 }

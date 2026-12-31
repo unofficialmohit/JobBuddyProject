@@ -1316,13 +1316,27 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@babel/types@npm:^7.0.0, @babel/types@npm:^7.20.7, @babel/types@npm:^7.27.1, @babel/types@npm:^7.28.2, @babel/types@npm:^7.29.17, @babel/types@npm:^7.29.18, @babel/types@npm:^7.29.20, @babel/types@npm:^7.29.8, @babel/types@npm:^7.4.4":
+"@babel/types@npm:^7.0.0, @babel/types@npm:^7.20.7, @babel/types@npm:^7.26.0, @babel/types@npm:^7.27.1, @babel/types@npm:^7.28.2, @babel/types@npm:^7.29.17, @babel/types@npm:^7.29.18, @babel/types@npm:^7.29.20, @babel/types@npm:^7.29.8, @babel/types@npm:^7.4.4":
   version: 7.29.20
   resolution: "@babel/types@npm:7.29.20"
   dependencies:
     "@babel/helper-string-parser": "npm:^7.29.20"
     "@babel/helper-validator-identifier": "npm:^7.29.20"
   checksum: 10c0/0e2e7dd592ebbaba52b3acb1f25888d073bf956326dee4bf33ee82db663646f3e6a87e0e5ccb4a4d886d8fcc37f8e6299e68edac7dc63d69daa0e4e9b489139f
+  languageName: node
+  linkType: hard
+
+"@bottom-tabs/react-navigation@npm:^1.5.1":
+  version: 1.5.1
+  resolution: "@bottom-tabs/react-navigation@npm:1.5.1"
+  dependencies:
+    color: "npm:^5.0.0"
+  peerDependencies:
+    "@react-navigation/native": ">=7"
+    react: "*"
+    react-native: "*"
+    react-native-bottom-tabs: "*"
+  checksum: 10c0/5334e9d70c01a2202204be3c17a0e390a0790a6a988854fb674e2021e802284e10eccf8420c887ecd9e1f2fb51503a9049772d3241b83128922f3c7c4576b1f5
   languageName: node
   linkType: hard
 
@@ -1345,6 +1359,16 @@ __metadata:
     hashery: "npm:^1.5.1"
     keyv: "npm:^5.6.0"
   checksum: 10c0/99e901accd71eeb0bce91484d6c66d7ef2c731b541561eb5dc9ea7fed78bdc0b65e5dd2a80edde50191143bcfc5f238fc4742475b32e82d43b43eea224038e35
+  languageName: node
+  linkType: hard
+
+"@callstack/liquid-glass@npm:^0.8.2":
+  version: 0.8.2
+  resolution: "@callstack/liquid-glass@npm:0.8.2"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/3eb3340b335eba263d75a2301fa5afc7e1202a5b306915949abdb4d23bd10ed8edeebf6604a281ff4dbfb6ab363e8c987caf6f2d9418c0eef5ffdd4b32865954
   languageName: node
   linkType: hard
 
@@ -2662,6 +2686,8 @@ __metadata:
     "@babel/plugin-transform-export-namespace-from": "npm:^7.25.0"
     "@babel/preset-env": "npm:^7.25.3"
     "@babel/runtime": "npm:^7.25.0"
+    "@bottom-tabs/react-navigation": "npm:^1.5.1"
+    "@callstack/liquid-glass": "npm:^0.8.2"
     "@dr.pogodin/react-native-fs": "npm:^2.41.0"
     "@jobbuddy/shared": "workspace:*"
     "@react-native-clipboard/clipboard": "npm:^1.17.2"
@@ -2672,13 +2698,13 @@ __metadata:
     "@react-native/community-cli-plugin": "npm:0.89.1"
     "@react-native/metro-config": "npm:0.89.1"
     "@react-native/typescript-config": "npm:0.89.1"
-    "@react-navigation/bottom-tabs": "npm:^7.22.1"
     "@react-navigation/native": "npm:^7.5.3"
     "@react-navigation/native-stack": "npm:^7.21.2"
     "@tanstack/react-query": "npm:^5.108.7"
     "@types/react": "npm:^19.2.0"
     axios: "npm:^1.22.0"
     babel-plugin-module-resolver: "npm:^5.0.3"
+    babel-plugin-react-compiler: "npm:^1.0.0"
     esbuild: "npm:^0.28.0"
     i18next: "npm:^27.2.12"
     immer: "npm:^11.2.14"
@@ -2687,6 +2713,7 @@ __metadata:
     react: "npm:19.3.0"
     react-i18next: "npm:^18.0.2"
     react-native: "npm:0.89.1"
+    react-native-bottom-tabs: "npm:^1.5.1"
     react-native-dotenv: "npm:^5.0.0"
     react-native-gesture-handler: "npm:^3.5.1"
     react-native-haptic-feedback: "npm:^3.0.0"
@@ -5284,23 +5311,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@react-navigation/bottom-tabs@npm:^7.22.1":
-  version: 7.23.0
-  resolution: "@react-navigation/bottom-tabs@npm:7.23.0"
-  dependencies:
-    "@react-navigation/elements": "npm:^2.9.48"
-    color: "npm:^4.2.3"
-    sf-symbols-typescript: "npm:^2.1.0"
-  peerDependencies:
-    "@react-navigation/native": ^7.5.4
-    react: ">= 18.2.0"
-    react-native: "*"
-    react-native-safe-area-context: ">= 4.0.0"
-    react-native-screens: ">= 4.0.0"
-  checksum: 10c0/acb18ef5a49166af795e89843c1598b3c34be7a532c3eb7389c2b8b2832f38349523fdbee94f0a2f976b5424cdad50dfa70e41eacb6219148bec82658cb6d429
-  languageName: node
-  linkType: hard
-
 "@react-navigation/core@npm:^7.25.2":
   version: 7.25.2
   resolution: "@react-navigation/core@npm:7.25.2"
@@ -6765,6 +6775,15 @@ __metadata:
   peerDependencies:
     "@babel/core": ^7.4.0 || ^8.0.0-0 <8.0.0
   checksum: 10c0/7c8b2497c29fa880e0acdc8e7b93e29b81b154179b83beb0476eb2c4e7a78b6b42fc35c2554ca250c9bd6d39941eaf75416254b8592ce50979f9a12e1d51c049
+  languageName: node
+  linkType: hard
+
+"babel-plugin-react-compiler@npm:^1.0.0":
+  version: 1.0.0
+  resolution: "babel-plugin-react-compiler@npm:1.0.0"
+  dependencies:
+    "@babel/types": "npm:^7.26.0"
+  checksum: 10c0/9406267ada8d7dbdfe8906b40ecadb816a5f4cee2922bee23f7729293b369624ee135b5a9b0f263851c263c9787522ac5d97016c9a2b82d1668300e42b18aff8
   languageName: node
   linkType: hard
 
@@ -12337,6 +12356,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"react-native-bottom-tabs@npm:^1.5.1":
+  version: 1.5.1
+  resolution: "react-native-bottom-tabs@npm:1.5.1"
+  dependencies:
+    react-freeze: "npm:^1.0.0"
+    sf-symbols-typescript: "npm:^2.0.0"
+    use-latest-callback: "npm:^0.2.1"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/c4a4521450beb73648cae3b993f41fddc65d3c760e2c0ed60218bc29dc796622606d8a85992b23746bb58c9a78df516f81a1d2ef774482dcec692bc5e5864894
+  languageName: node
+  linkType: hard
+
 "react-native-dotenv@npm:^5.0.0":
   version: 5.0.0
   resolution: "react-native-dotenv@npm:5.0.0"
@@ -13087,7 +13120,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"sf-symbols-typescript@npm:^2.1.0":
+"sf-symbols-typescript@npm:^2.0.0, sf-symbols-typescript@npm:^2.1.0":
   version: 2.2.0
   resolution: "sf-symbols-typescript@npm:2.2.0"
   checksum: 10c0/3f3bbf33aaad19e619d6f169899b39e9fe9c5fd21f0d6d511100e36887606ad349109ddc6ff82933f2b8cbf437dd7105c2ae6b0059b291dc47f143b30c2074cc
@@ -14177,7 +14210,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"use-latest-callback@npm:^0.2.4":
+"use-latest-callback@npm:^0.2.1, use-latest-callback@npm:^0.2.4":
   version: 0.2.6
   resolution: "use-latest-callback@npm:0.2.6"
   peerDependencies:

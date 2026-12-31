@@ -10,7 +10,6 @@ export const resumesArea = {
     nameHint: 'For you only, e.g. “Frontend resume”.',
     namePlaceholder: 'Frontend resume',
     add: 'Add resume',
-    addShort: 'Add',
     adding: 'Adding…',
     added: 'Resume added',
     renamed: 'Resume renamed',

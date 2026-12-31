@@ -10,7 +10,6 @@ export const resumesArea = {
     nameHint: '自分用の名前です。例：「フロントエンド用履歴書」',
     namePlaceholder: 'フロントエンド用履歴書',
     add: '履歴書を追加',
-    addShort: '追加',
     adding: '追加中…',
     added: '履歴書を追加しました',
     renamed: '履歴書の名前を変更しました',

@@ -1,63 +1,49 @@
 import type { LucideIcon } from '@mobile/components/ui/icons';
 import { StyleSheet, View } from 'react-native';
-import { GroupRow, Text } from '@mobile/components/ui';
-import { radius, spacing, useTheme, type Colors } from '@mobile/theme';
+import { Row, Text } from '@mobile/components/ui';
+import { spacing, useTheme, type Colors } from '@mobile/theme';
 
-/** A row of a `Group` that opens another screen: icon, title, optional hint or state, arrow. */
+/** How a setting stands, in a word or two at the right end of its row; `spoken` says it in full. */
+type State = { text: string; spoken?: string; color?: keyof Colors };
+
+/** A row of the settings: what it is, how it stands, and an arrow when a tap opens another screen. */
 export function NavRow({
   icon: Icon,
   title,
-  hint,
   state,
+  opens = true,
   onPress,
 }: {
   icon: LucideIcon;
   title: string;
-  hint?: string;
-  /** how it stands in a word or two, beside the title so the row stays one line; `spoken` says it in full */
-  state?: { text: string; spoken: string; color?: keyof Colors };
+  state?: State;
+  opens?: boolean;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
-  const more = hint ?? state?.spoken;
   return (
-    <GroupRow
+    <Row
       onPress={onPress}
-      accessibilityLabel={more ? `${title}. ${more}` : title}
-      mark={
-        <View style={[styles.tile, { backgroundColor: colors.accent }]}>
-          <Icon size={18} color={colors.primary} />
-        </View>
-      }
+      opens={opens}
+      accessibilityLabel={state ? `${title}. ${state.spoken ?? state.text}` : title}
+      mark={<Icon size={20} color={colors.textDim} />}
     >
       <View style={styles.line}>
-        <Text variant="bodyMedium" numberOfLines={1} style={styles.title}>
+        <Text numberOfLines={1} style={styles.title}>
           {title}
         </Text>
         {state ? (
-          <Text variant="small" color={state.color ?? 'textDim'} numberOfLines={1}>
+          <Text variant="small" color={state.color ?? 'textDim'} numberOfLines={1} style={styles.state}>
             {state.text}
           </Text>
         ) : null}
       </View>
-      {hint ? (
-        <Text variant="caption" color="textDim" numberOfLines={2}>
-          {hint}
-        </Text>
-      ) : null}
-    </GroupRow>
+    </Row>
   );
 }
 
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  title: { flex: 1 },
-  tile: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  line: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  title: { flexGrow: 1, flexShrink: 0, maxWidth: '75%' },
+  state: { flexShrink: 1, textAlign: 'right' },
 });

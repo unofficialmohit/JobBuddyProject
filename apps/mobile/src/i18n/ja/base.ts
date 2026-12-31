@@ -10,6 +10,7 @@ export const base = {
     email: { one: '通のメール', many: '通のメール' },
   },
   common: {
+    back: '戻る',
     optional: '任意',
     save: '保存',
     cancel: 'キャンセル',

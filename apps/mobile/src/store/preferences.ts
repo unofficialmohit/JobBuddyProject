@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Language } from '@mobile/i18n/languages';
 import { mmkvStorage } from '@mobile/lib/storage';
-import { setLook, type ColorChoice } from '@mobile/theme/look';
+import { DEFAULT_COLOR, setLook, type ColorChoice } from '@mobile/theme/look';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 
@@ -29,14 +29,23 @@ export const usePreferences = create<PreferencesState>()(
     set => ({
       language: null,
       theme: 'system',
-      color: 'green',
+      color: DEFAULT_COLOR,
       black: false,
       introDone: usedBefore,
       setLanguage: language => set({ language }),
       setTheme: theme => set({ theme }),
       finishIntro: () => set({ introDone: true }),
     }),
-    { name: 'preferences', storage: createJSONStorage(() => mmkvStorage) },
+    {
+      name: 'preferences',
+      storage: createJSONStorage(() => mmkvStorage),
+      version: 3,
+      // a default is saved along with any other choice, so the one of that version was not chosen
+      migrate: (saved, version) => {
+        const { color = 'green', ...rest } = saved as Partial<PreferencesState>;
+        return { ...rest, color: color === ['green', 'teal', 'sky'][version] ? DEFAULT_COLOR : color };
+      },
+    },
   ),
 );
 

@@ -40,7 +40,6 @@ export const jobsArea = {
     clearFilters: 'Clear filters',
   },
   jobDetail: {
-    back: 'Back',
     notFound: 'This job could not be loaded',
     posted: 'posted {{when}}',
     draft: 'Draft an email',
@@ -73,7 +72,7 @@ export const jobsArea = {
     aiResult: '{{score}} / 5 · {{decision}}',
     decision: { apply: 'Apply', consider: 'Consider', skip: 'Skip' },
     aiOn: 'A second opinion from your AI provider: role fit, proof in your resume, pay and red flags, scored 1 to 5.',
-    aiOff: 'Turn on an AI provider in Settings to get a 1–5 fit score with a reason.',
+    aiOff: 'Turn on an AI provider in Settings to get a fit score from 1 to 5 with a reason.',
     thePosting: 'The posting',
     showWhole: 'Show the whole posting',
     showLess: 'Show less',

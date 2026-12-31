@@ -6,7 +6,7 @@ import { themeOptions } from '@mobile/features/appearance/themes';
 import { tx, useLanguage } from '@mobile/i18n';
 import { LANGUAGES } from '@mobile/i18n/languages';
 import { usePreferences } from '@mobile/store/preferences';
-import { spacing, useTheme } from '@mobile/theme';
+import { spacing } from '@mobile/theme';
 import { greet, stepBack, stepForward } from '@mobile/theme/motion';
 
 /** The title and the note take one line each in every language, so the list does not jump when another one is picked. */
@@ -19,7 +19,6 @@ const oneLine = {
 
 /** The two pages shown once, when the app is opened for the first time: language, then theme. Choices apply at once. */
 export function IntroScreens() {
-  const { colors } = useTheme();
   const language = useLanguage();
   const theme = usePreferences(s => s.theme);
   const { setLanguage, setTheme, finishIntro } = usePreferences.getState();
@@ -50,11 +49,11 @@ export function IntroScreens() {
       // stays in place while the languages scroll
       header={
         <Animated.View entering={greeting ? greet[0] : step} style={styles.head}>
-          <AppLogo size={64} />
-          <Text variant="heading" center accessibilityRole="header" {...oneLine}>
+          <AppLogo size={48} />
+          <Text variant="barTitle" accessibilityRole="header" {...oneLine}>
             {tx(page === 'language' ? 'intro.languageTitle' : 'intro.themeTitle')}
           </Text>
-          <Text variant="small" color="textDim" center {...oneLine}>
+          <Text variant="small" color="textDim" {...oneLine}>
             {tx('intro.later')}
           </Text>
         </Animated.View>
@@ -76,17 +75,12 @@ export function IntroScreens() {
         {page === 'language'
           ? LANGUAGES.map(l => (
               <RadioRow key={l.code} selected={l.code === language} label={l.name} onPress={() => setLanguage(l.code)}>
-                <Text variant="bodyMedium">{l.name}</Text>
+                <Text>{l.name}</Text>
               </RadioRow>
             ))
-          : themeOptions().map(({ value, label, icon: Icon }) => (
+          : themeOptions().map(({ value, label }) => (
               <RadioRow key={value} selected={value === theme} label={label} onPress={() => setTheme(value)}>
-                <View style={styles.theme}>
-                  <Text variant="bodyMedium" style={styles.flex}>
-                    {label}
-                  </Text>
-                  <Icon size={22} color={colors.textDim} />
-                </View>
+                <Text>{label}</Text>
               </RadioRow>
             ))}
       </Animated.View>
@@ -96,8 +90,7 @@ export function IntroScreens() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  head: { alignItems: 'center', gap: spacing.xs, paddingTop: spacing.xl },
-  list: { gap: spacing.xs, paddingTop: spacing.sm },
-  theme: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  head: { alignItems: 'flex-start', gap: spacing.xxs, paddingTop: spacing.lg },
+  list: { paddingTop: spacing.sm },
   footer: { flex: 1, flexDirection: 'row', gap: spacing.xs },
 });

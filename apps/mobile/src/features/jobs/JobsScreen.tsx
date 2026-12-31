@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, type FlatList } from 'react-native';
+import { ScrollView, StyleSheet, View, type FlatList } from 'react-native';
 import { useScrollToTop } from '@react-navigation/native';
-import { Bookmark, BookmarkMinus, EyeOff, Plus, RefreshCw, Undo2 } from '@mobile/components/ui/icons';
+import { Bookmark, BookmarkMinus, Briefcase, EyeOff, Plus, RefreshCw, Undo2 } from '@mobile/components/ui/icons';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { toast } from '@mobile/lib/toast';
 import {
@@ -15,21 +15,22 @@ import {
 import {
   Button,
   EmptyState,
-  ErrorNote,
   FitScore,
+  GlassGroup,
   Header,
   IconButton,
   List,
   ListSkeleton,
+  LoadError,
+  type Option,
   Screen,
+  SearchField,
   Segmented,
   Select,
+  type SwipeAction,
   SwipeRow,
   Text,
-  TextField,
   Touchable,
-  type Option,
-  type SwipeAction,
 } from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
 import {
@@ -95,14 +96,14 @@ const JobRow = memo(function JobRow({
       ? {
           label: tx('jobDetail.shortlist'),
           icon: Bookmark,
-          tone: { back: 'primary', text: 'onPrimary' },
+          tone: { back: 'fill', text: 'onFill' },
           leaves: false,
           run: () => onAct(job, 'shortlist'),
         }
       : {
           label: tx(status === 'shortlisted' ? 'jobDetail.removeShortlist' : 'jobDetail.restore'),
           icon: status === 'shortlisted' ? BookmarkMinus : Undo2,
-          tone: { back: 'primary', text: 'onPrimary' },
+          tone: { back: 'fill', text: 'onFill' },
           leaves: view !== 'open',
           run: () => onAct(job, 'undo'),
         };
@@ -131,7 +132,7 @@ const JobRow = memo(function JobRow({
         onPress={() => onOpen(job.id)}
         sink={1}
         unstable_pressDelay={SCROLL_DELAY}
-        pressedStyle={{ backgroundColor: colors.muted }}
+        pressedColor={colors.muted}
         style={[styles.row, { backgroundColor: colors.background }]}
       >
         <View style={[styles.rowLine, { borderBottomColor: colors.border }]}>
@@ -172,14 +173,8 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
   const [view, setView] = useState<View_>('open');
   const [mode, setMode] = useState<WorkMode | ''>('');
   const [sort, setSort] = useState<Sort>('score');
-  const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
-
-  // typing searches 2 s after the last keystroke; the keyboard search key searches at once
-  useEffect(() => {
-    const t = setTimeout(() => setQ(search.trim()), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(t);
-  }, [search]);
+  const [cleared, setCleared] = useState(0);
 
   const filters: JobFilters = useMemo(
     () => ({
@@ -250,7 +245,7 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
   useScrollToTop(listRef);
 
   const clearFilters = () => {
-    setSearch('');
+    setCleared(n => n + 1);
     setQ('');
     setBucket('qualified');
     setView('open');
@@ -280,35 +275,33 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
   const failed = last.data?.stats.filter(s => s.error).length ?? 0;
   const header = (
     <View style={styles.filters}>
-      <TextField
+      <SearchField
         label={tx('jobList.search')}
-        value={search}
-        onChangeText={t => {
-          setSearch(t);
-          if (!t) setQ('');
-        }}
         placeholder={tx('jobList.searchPlaceholder')}
+        delay={SEARCH_DEBOUNCE_MS}
         clearable
-        returnKeyType="search"
-        autoCapitalize="none"
-        autoCorrect={false}
-        onSubmitEditing={() => setQ(search.trim())}
+        cleared={cleared}
+        onSearch={setQ}
       />
       <Segmented options={BUCKET_OPTIONS} labels={bucketLabels} value={bucket} onChange={setBucket} />
-      <Select label={tx('jobList.status')} value={view} options={viewOptions} onChange={setView} />
-      <View style={styles.pair}>
-        <View style={styles.shrink}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        style={styles.choices}
+      >
+        <GlassGroup style={styles.choicesRow}>
+          <Select compact label={tx('jobList.status')} value={view} options={viewOptions} onChange={setView} />
           <Select
+            compact
             label={tx('jobList.workMode')}
             value={mode || 'any'}
             options={modeOptions}
             onChange={v => setMode(v === 'any' ? '' : v)}
           />
-        </View>
-        <View style={styles.shrink}>
-          <Select label={tx('jobList.sort')} value={sort} options={sortOptions} onChange={setSort} />
-        </View>
-      </View>
+          <Select compact label={tx('jobList.sort')} value={sort} options={sortOptions} onChange={setSort} />
+        </GlassGroup>
+      </ScrollView>
       <View style={styles.scope}>
         <Text variant="caption" color="textDim">
           {jobs.isPending
@@ -370,16 +363,17 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
     jobs.isPending || jobs.hasNextPage ? (
       <ListSkeleton rows={6} />
     ) : jobs.error ? (
-      <ErrorNote error={jobs.error} />
+      <LoadError error={jobs.error} onRetry={() => void jobs.refetch()} />
     ) : total === 0 && pristine ? (
       <EmptyState
+        icon={Briefcase}
         title={tx('jobList.emptyTitle')}
         body={tx('jobList.emptyBody')}
         action={
-          <View style={styles.actions}>
+          <GlassGroup style={styles.actions}>
             <Button label={tx('jobList.refreshNow')} onPress={runRefresh} busy={refreshing} size="sm" />
             <Button label={tx('jobList.seeReview')} variant="outline" onPress={() => setBucket('review')} size="sm" />
-          </View>
+          </GlassGroup>
         }
       />
     ) : (
@@ -455,8 +449,14 @@ const styles = StyleSheet.create({
   content: { paddingBottom: spacing.xxl },
   pad: { paddingHorizontal: spacing.md },
   filters: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
-  pair: { flexDirection: 'row', gap: spacing.sm },
-  shrink: { flex: 1, minWidth: 0 },
+  // the strip cuts off what sticks out of it: a little room for a button that swells under the finger
+  choices: { marginHorizontal: -spacing.md, marginVertical: -spacing.xxs },
+  choicesRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xxs,
+  },
   scope: { gap: 2 },
   // edge to edge; the text lines up with the rest of the page and so does the line under it
   row: { paddingLeft: spacing.md },

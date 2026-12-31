@@ -1,9 +1,8 @@
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import type { EmailFinder, EmailFinderStatus } from '@jobbuddy/shared';
-import { EmptyState, ErrorNote, List, ListSkeleton, Screen, Text } from '@mobile/components/ui';
+import { BackBar, EmptyState, List, ListSkeleton, LoadError, Screen, Text, Toggle } from '@mobile/components/ui';
 import { useEmailFinders, useSetDisabledFinders } from '@mobile/features/contacts/api';
-import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 import { tx } from '@mobile/i18n';
 import { leave } from '@mobile/navigation/actions';
@@ -61,7 +60,7 @@ export function EmailFindersScreen({ navigation }: AppScreen<'EmailFinders'>) {
           finders.isPending ? (
             <ListSkeleton rows={8} />
           ) : finders.error ? (
-            <ErrorNote error={finders.error} />
+            <LoadError error={finders.error} onRetry={() => void finders.refetch()} />
           ) : (
             <EmptyState title={tx('finders.empty')} />
           )
@@ -76,29 +75,27 @@ export function EmailFindersScreen({ navigation }: AppScreen<'EmailFinders'>) {
             <View style={[styles.row, { borderBottomColor: colors.border }]}>
               <View style={[styles.dot, { backgroundColor: colors[DOT[health]] }]} />
               <View style={styles.text}>
-                <Text variant="bodyMedium">{name}</Text>
+                <Text>{name}</Text>
                 {OWN.includes(f.finder) ? (
-                  <Text variant="small" color="textDim">
+                  <Text variant="caption" color="textDim">
                     {tx(`finders.about.${f.finder}`)}
                   </Text>
                 ) : null}
-                <Text variant="small" color="textDim">
+                <Text variant="caption" color="textDim">
                   {text}
                 </Text>
                 {f.scrapy ? (
-                  <Text variant="small" color="textDim">
+                  <Text variant="caption" color="textDim">
                     {tx('finders.usesScrapy')}
                   </Text>
                 ) : null}
               </View>
-              <Switch
+              <Toggle
                 value={on}
                 onValueChange={next => {
                   if (locked && next) toast.error(tx('finders.keyRequired', { name }));
                   else toggle(f.finder, next);
                 }}
-                trackColor={{ true: colors.primary, false: colors.muted }}
-                thumbColor={colors.card}
                 accessibilityLabel={tx('finders.toggle', {
                   name,
                   state: on ? tx('finders.on') : tx('finders.offState'),
@@ -120,7 +117,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.md,
+    marginRight: -spacing.md,
+    paddingRight: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   dot: { width: 8, height: 8, borderRadius: 4 },

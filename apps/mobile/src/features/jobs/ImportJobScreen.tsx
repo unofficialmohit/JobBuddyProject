@@ -3,10 +3,10 @@ import { View } from 'react-native';
 import { X } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import { importJobSchema } from '@jobbuddy/shared';
-import { Button, ErrorNote, Header, IconButton, Screen, Text, TextField } from '@mobile/components/ui';
+import { FormFooter, Header, IconButton, Screen, Text, TextField } from '@mobile/components/ui';
 import { useImportJob } from '@mobile/features/jobs/api';
 import { tx } from '@mobile/i18n';
-import { mergedErrors, zodErrors } from '@mobile/lib/form';
+import { formError, mergedErrors, zodErrors } from '@mobile/lib/form';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing } from '@mobile/theme';
 import { leave } from '@mobile/navigation/actions';
@@ -44,20 +44,12 @@ export function ImportJobScreen({ navigation }: AppScreen<'ImportJob'>) {
       preset="form"
       header={
         <Header
+          size="inner"
           title={tx('importJob.title')}
           right={<IconButton icon={X} label={tx('importJob.close')} onPress={() => leave(navigation)} />}
         />
       }
       edges={['top', 'bottom']}
-      footer={
-        <Button
-          label={importJob.isPending ? tx('importJob.submitting') : tx('importJob.submit')}
-          onPress={submit}
-          busy={importJob.isPending}
-          disabled={empty}
-          block
-        />
-      }
     >
       <View style={{ gap: spacing.md }}>
         <Text color="textDim">{tx('importJob.intro')}</Text>
@@ -100,8 +92,14 @@ export function ImportJobScreen({ navigation }: AppScreen<'ImportJob'>) {
             />
           </>
         ) : null}
-        <ErrorNote error={Object.keys(errors).length ? null : importJob.error} />
       </View>
+      <FormFooter
+        label={importJob.isPending ? tx('importJob.submitting') : tx('importJob.submit')}
+        onSubmit={submit}
+        busy={importJob.isPending}
+        disabled={empty}
+        error={formError(importJob.error, local)}
+      />
     </Screen>
   );
 }

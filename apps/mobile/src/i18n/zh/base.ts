@@ -10,6 +10,7 @@ export const base = {
     email: { one: '封邮件', many: '封邮件' },
   },
   common: {
+    back: '返回',
     optional: '可选',
     save: '保存',
     cancel: '取消',

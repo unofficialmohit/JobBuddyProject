@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import { contactInputSchema } from '@jobbuddy/shared';
-import { Button, ErrorNote, TextField } from '@mobile/components/ui';
+import { FormFooter, TextField } from '@mobile/components/ui';
 import { ContactSheet } from '@mobile/features/contacts/ContactSheet';
 import { useAddContact } from '@mobile/features/contacts/api';
 import { tx } from '@mobile/i18n';
-import { mergedErrors, zodErrors } from '@mobile/lib/form';
+import { formError, mergedErrors, zodErrors } from '@mobile/lib/form';
 import { spacing } from '@mobile/theme';
 
 const EMPTY = { email: '', name: '', role: '', company: '', domain: '' };
@@ -31,8 +31,8 @@ export function AddContact({ visible, onClose }: { visible: boolean; onClose: ()
         .map(([k, v]) => [k, v.trim()]),
     );
     const parsed = contactInputSchema.safeParse(input);
-    if (!parsed.success) return setLocal(zodErrors(parsed.error));
-    setLocal({});
+    setLocal(zodErrors(parsed.error));
+    if (!parsed.success) return toast.error(tx('common.checkFields'));
     add.mutate(parsed.data, {
       onSuccess: c => {
         toast.success(tx('contacts.addedToast', { name: c.name ?? c.email }));
@@ -90,12 +90,11 @@ export function AddContact({ visible, onClose }: { visible: boolean; onClose: ()
           autoCapitalize="none"
           autoCorrect={false}
         />
-        <ErrorNote error={Object.keys(errors).length ? null : add.error} />
-        <Button
+        <FormFooter
           label={add.isPending ? tx('contacts.adding') : tx('contacts.add')}
-          onPress={submit}
+          onSubmit={submit}
           busy={add.isPending}
-          block
+          error={formError(add.error, local)}
         />
       </View>
     </ContactSheet>

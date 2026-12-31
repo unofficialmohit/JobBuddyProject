@@ -3,7 +3,6 @@ export const findersArea = {
   finders: {
     keyRequired: '请先在 设置 → API 密钥 中添加 {{name}} 的 API 密钥，才能开启它。',
     title: '邮箱查找器',
-    rowHint: '选择用哪些查找器寻找联系人',
     intro: '查找联系人时，这些查找器会按顺序运行，直到找到可靠的联系人。关闭不想用的。',
     off: '已关闭。联系人搜索会跳过它。',
     needs: { key: '需要 API 密钥。', ai: '需要 AI 服务商（设置 → AI）。', scraper: '需要爬虫 worker。' },

@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import { keyImportTemplate, parseKeyImport, type ProviderName } from '@jobbuddy/shared';
-import { Button, TextField } from '@mobile/components/ui';
+import { Button, FormFooter, TextField } from '@mobile/components/ui';
 import { ContactSheet } from '@mobile/features/contacts/ContactSheet';
 import { tx } from '@mobile/i18n';
-import { spacing } from '@mobile/theme';
 
 export type KeyValues = Partial<Record<ProviderName, Record<string, string>>>;
 
@@ -60,16 +59,14 @@ export function KeyImportModal({
         error={error}
         style={styles.json}
       />
-      <View style={styles.buttons}>
-        <Button label={tx('keyImport.submit')} onPress={submit} />
-        <Button label={tx('keyImport.copy')} variant="outline" onPress={() => void Share.share({ message: text })} />
+      <FormFooter label={tx('keyImport.submit')} onSubmit={submit}>
         <Button label={tx('keyImport.cancel')} variant="ghost" onPress={onClose} />
-      </View>
+        <Button label={tx('keyImport.copy')} variant="outline" onPress={() => void Share.share({ message: text })} />
+      </FormFooter>
     </ContactSheet>
   );
 }
 
 const styles = StyleSheet.create({
   json: { minHeight: 260, fontFamily: 'monospace', fontSize: 13 },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.md },
 });

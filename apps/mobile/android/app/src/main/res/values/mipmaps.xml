@@ -1,4 +1,22 @@
 <resources>
-  <!-- before Android 12 the phone has no colours to follow -->
+  <!-- before Android 12 the icon keeps the default colour -->
+  <item name="ic_launcher_sky" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_teal" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_green" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_mint" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_lime" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_olive" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_yellow" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_gold" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_peach" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_orange" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_brown" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_red" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_pink" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_magenta" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_purple" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_indigo" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_blue" type="mipmap">@mipmap/ic_launcher</item>
+  <item name="ic_launcher_gray" type="mipmap">@mipmap/ic_launcher</item>
   <item name="ic_launcher_phone" type="mipmap">@mipmap/ic_launcher</item>
 </resources>

@@ -1,16 +1,19 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { Alert, StyleSheet, View, type FlatList } from 'react-native';
+import { StyleSheet, View, type FlatList } from 'react-native';
 import { useScrollToTop } from '@react-navigation/native';
+import { Inbox } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import { groupThreads, type EmailView, type Thread } from '@jobbuddy/shared';
 import { errorMessage } from '@mobile/api/client';
 import {
+  askFirst,
   Button,
   EmptyState,
-  ErrorNote,
   Header,
   List,
+  ListNote,
   ListSkeleton,
+  LoadError,
   Row,
   Screen,
   Select,
@@ -46,10 +49,10 @@ const DraftRow = memo(function DraftRow({
       },
     );
   return (
-    <View style={styles.item}>
+    <View style={styles.pad}>
       <Row onPress={() => onOpen(first.id)} accessibilityLabel={tx('review.rowLabel', { company: first.company })}>
         <View style={styles.rowHead}>
-          <Text variant="subheading" numberOfLines={1} style={styles.flex}>
+          <Text variant="bodyMedium" numberOfLines={1} style={styles.flex}>
             {first.company}
           </Text>
           <Text variant="caption" color="textDim">
@@ -98,29 +101,32 @@ export function ReviewScreen({ navigation }: TabScreen<'Review'>) {
   ];
 
   const confirmAll = () =>
-    Alert.alert(count(threads.length, 'review.approveAllTitle'), tx('review.approveAllBody'), [
-      { text: tx('review.keepReviewing'), style: 'cancel' },
-      {
-        text: tx('review.approveAllConfirm'),
-        onPress: () =>
-          approveAll.mutate(
-            { campaignId },
-            {
-              onSuccess: r => toast.success(count(r.approved, 'review.emailsApproved')),
-              onError: e => toast.error(errorMessage(e)),
-            },
-          ),
-      },
-    ]);
+    askFirst({
+      title: count(threads.length, 'review.approveAllTitle'),
+      body: tx('review.approveAllBody'),
+      keep: tx('review.keepReviewing'),
+      answers: [
+        {
+          label: tx('review.approveAllConfirm'),
+          onPress: () =>
+            approveAll.mutate(
+              { campaignId },
+              {
+                onSuccess: r => toast.success(count(r.approved, 'review.emailsApproved')),
+                onError: e => toast.error(errorMessage(e)),
+              },
+            ),
+        },
+      ],
+    });
 
   const header = (
     <View style={styles.header}>
-      <Text variant="small" color="textDim">
-        {tx('review.subtitle')}
-      </Text>
-      <Select label={tx('review.campaign')} value={campaignId} options={options} onChange={setCampaignId} />
+      <View style={styles.shrink}>
+        <Select compact label={tx('review.campaign')} value={campaignId} options={options} onChange={setCampaignId} />
+      </View>
       {drafts.data ? (
-        <Text variant="small" color="textDim">
+        <Text variant="caption" color="textDim">
           {count(threads.length, 'review.waiting')}
         </Text>
       ) : null}
@@ -157,13 +163,13 @@ export function ReviewScreen({ navigation }: TabScreen<'Review'>) {
               <ListSkeleton />
             </View>
           ) : drafts.error ? (
-            <View style={[styles.pad, styles.gap]}>
-              <ErrorNote error={drafts.error} />
-              <Button label={tx('common.retry')} variant="outline" onPress={() => void drafts.refetch()} />
+            <View style={styles.pad}>
+              <LoadError error={drafts.error} onRetry={() => void drafts.refetch()} />
             </View>
           ) : (
             <View style={styles.pad}>
               <EmptyState
+                icon={Inbox}
                 title={tx('review.emptyTitle')}
                 body={tx('review.emptyBody')}
                 action={<Button label={tx('review.emptyAction')} onPress={() => goToTab(navigation, 'Jobs')} />}
@@ -174,6 +180,7 @@ export function ReviewScreen({ navigation }: TabScreen<'Review'>) {
         ListFooterComponent={
           <View style={[styles.pad, styles.gap]}>
             <SetupHint error={approveAll.error} />
+            {threads.length ? <ListNote>{tx('review.subtitle')}</ListNote> : null}
             {drafts.isFetchingNextPage ? (
               <Text variant="small" color="textDim">
                 {tx('review.loadMore')}
@@ -195,10 +202,17 @@ export function ReviewScreen({ navigation }: TabScreen<'Review'>) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { paddingBottom: spacing.xxl },
-  header: { paddingHorizontal: spacing.md, gap: spacing.sm, paddingBottom: spacing.sm },
+  shrink: { flexShrink: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.xs,
+  },
   pad: { paddingHorizontal: spacing.md },
   gap: { gap: spacing.sm },
-  item: { paddingHorizontal: spacing.md, paddingBottom: spacing.xs },
   rowHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   rowFoot: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
   subject: { marginTop: 2 },

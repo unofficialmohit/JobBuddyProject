@@ -1,11 +1,21 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { FileText } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import type { JobResume as JobResumeView } from '@jobbuddy/shared';
-import { Button, ErrorNote, Fold, FoldSection, Select, Skeleton, Text, Touchable } from '@mobile/components/ui';
+import {
+  askFirst,
+  Button,
+  ErrorNote,
+  Fold,
+  FoldSection,
+  GlassGroup,
+  Select,
+  Skeleton,
+  Text,
+  Touchable,
+} from '@mobile/components/ui';
 import { useJobResume, useJobResumeList, usePickJobResume, useRemoveJobResume } from '@mobile/features/resumes/api';
 import { ResumeFileButtons } from '@mobile/features/resumes/ResumeFileButtons';
 import { ResumeNotesList, hasNotes } from '@mobile/features/resumes/ResumeNotesList';
@@ -13,38 +23,37 @@ import { UploadJobResume } from '@mobile/features/resumes/UploadJobResume';
 import { tx } from '@mobile/i18n';
 import { fileInfo } from '@mobile/lib/format';
 import type { AppStackParams } from '@mobile/navigation/types';
-import { radius, spacing, useTheme } from '@mobile/theme';
+import { spacing } from '@mobile/theme';
 
 const USUAL = 'usual';
 
 function OwnResume({ jobId, own }: { jobId: string; own: NonNullable<JobResumeView['own']> }) {
-  const { colors } = useTheme();
   const remove = useRemoveJobResume(jobId);
   const [showNotes, setShowNotes] = useState(false);
   const confirm = () =>
-    Alert.alert(tx('jobResume.removeTitle'), tx('jobResume.removeBody'), [
-      { text: tx('common.cancel'), style: 'cancel' },
-      {
-        text: tx('resumes.delete'),
-        style: 'destructive',
-        onPress: () => remove.mutate(undefined, { onSuccess: () => toast.success(tx('resumes.deleted')) }),
-      },
-    ]);
+    askFirst({
+      title: tx('jobResume.removeTitle'),
+      body: tx('jobResume.removeBody'),
+      answers: [
+        {
+          label: tx('resumes.delete'),
+          danger: true,
+          onPress: () => remove.mutate(undefined, { onSuccess: () => toast.success(tx('resumes.deleted')) }),
+        },
+      ],
+    });
   return (
-    <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]}>
-      <View style={styles.head}>
-        <FileText size={22} color={colors.textDim} />
-        <View style={styles.flex}>
-          <Text variant="smallMedium">{fileInfo(own)}</Text>
-          <Text variant="caption" color="textDim">
-            {tx('jobResume.onlyHere')}
-          </Text>
-        </View>
+    <View style={styles.own}>
+      <View>
+        <Text variant="smallMedium">{fileInfo(own)}</Text>
+        <Text variant="caption" color="textDim">
+          {tx('jobResume.onlyHere')}
+        </Text>
       </View>
-      <View style={styles.actions}>
+      <GlassGroup style={styles.actions}>
         <ResumeFileButtons resume={own} />
-        <Button size="sm" variant="ghost" label={tx('resumes.delete')} busy={remove.isPending} onPress={confirm} />
-      </View>
+        <Button size="sm" variant="danger" label={tx('resumes.delete')} busy={remove.isPending} onPress={confirm} />
+      </GlassGroup>
       {own.notes && hasNotes(own.notes) ? (
         <>
           <Touchable
@@ -119,16 +128,8 @@ export function JobResume({ jobId }: { jobId: string }) {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   gap: { gap: spacing.sm },
-  card: {
-    gap: spacing.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    padding: spacing.md,
-  },
-  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  own: { gap: spacing.xs, paddingTop: spacing.xs },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   link: { textDecorationLine: 'underline' },
 });

@@ -2,11 +2,9 @@ import { memo, useCallback, useRef, useState } from 'react';
 import { FlatList, Platform, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { toast } from '@mobile/lib/toast';
-import { Copy, Share2, Trash2 } from '@mobile/components/ui/icons';
 import { logsAsText, type LogLevel, type LogLine } from '@jobbuddy/shared';
 import { errorMessage } from '@mobile/api/client';
-import { Button, EmptyState, Screen, Text } from '@mobile/components/ui';
-import { BackBar } from '@mobile/features/settings/parts/BackBar';
+import { BackBar, Button, EmptyState, GlassGroup, Screen, Text } from '@mobile/components/ui';
 import { useRuntimeLogs } from '@mobile/features/settings/system/api';
 import { shareLogsPdf } from '@mobile/features/settings/system/logsPdf';
 import { tx } from '@mobile/i18n';
@@ -92,34 +90,25 @@ export function RuntimeLogsScreen({ navigation, route }: AppScreen<'RuntimeLogs'
           {phase === 'live' ? `${tx('system.live')} · ` : ''}
           {tx('system.lines', { count: lines.length })}
         </Text>
-        <View style={styles.actions}>
+        <GlassGroup style={styles.actions}>
           <Button
             variant="outline"
             size="sm"
-            icon={Trash2}
             label={tx('system.clear')}
             onPress={() => void run('clear', clearLogs)}
             busy={busy === 'clear'}
             disabled={!lines.length || busy !== null}
           />
+          <Button variant="outline" size="sm" label={tx('system.copy')} onPress={copy} disabled={!lines.length} />
           <Button
             variant="outline"
             size="sm"
-            icon={Copy}
-            label={tx('system.copy')}
-            onPress={copy}
-            disabled={!lines.length}
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            icon={Share2}
             label={tx('system.sharePdf')}
             onPress={() => void run('pdf', () => shareLogsPdf(runtime))}
             busy={busy === 'pdf'}
             disabled={!lines.length || busy !== null}
           />
-        </View>
+        </GlassGroup>
       </View>
       {note ? (
         <Text variant="small" color="textDim" accessibilityLiveRegion="polite">

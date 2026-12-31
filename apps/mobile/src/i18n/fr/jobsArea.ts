@@ -41,7 +41,6 @@ export const jobsArea = {
     clearFilters: 'Effacer les filtres',
   },
   jobDetail: {
-    back: 'Retour',
     notFound: 'Impossible de charger cette offre',
     posted: 'publiée {{when}}',
     draft: 'Rédiger un e-mail',

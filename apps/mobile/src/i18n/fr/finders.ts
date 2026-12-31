@@ -3,7 +3,6 @@ export const findersArea = {
   finders: {
     keyRequired: 'Ajoutez une clé API pour {{name}} dans Paramètres → Clés API pour l’activer.',
     title: 'Recherche d’e-mails',
-    rowHint: 'Choisissez les outils qui cherchent des contacts',
     intro:
       'Pour chercher des contacts, ces outils s’exécutent dans l’ordre jusqu’à trouver un contact fiable. Désactivez ceux que vous ne voulez pas.',
     off: 'Désactivé. La recherche de contacts l’ignore.',

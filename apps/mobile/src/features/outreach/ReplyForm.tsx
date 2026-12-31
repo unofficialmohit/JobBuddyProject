@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import type { MailMessage } from '@jobbuddy/shared';
-import { Button, Select, TextField } from '@mobile/components/ui';
+import { Button, FormFooter, Select, TextField } from '@mobile/components/ui';
 import { useReply } from '@mobile/features/outreach/api';
 import { SetupHint } from '@mobile/features/outreach/review/SetupHint';
 import { useJobResumeList } from '@mobile/features/resumes/api';
@@ -36,17 +36,22 @@ export function ReplyForm({
     else drafts.delete(message.id);
   };
 
+  // told by the promise: the form may be folded away before the mail is out
   const submit = () =>
-    reply.mutate(
-      { body: draft.body, messageId: message.id, resumeId: draft.resume === NO_RESUME ? null : draft.resume },
-      {
-        onSuccess: sent => {
+    reply
+      .mutateAsync({
+        body: draft.body,
+        messageId: message.id,
+        resumeId: draft.resume === NO_RESUME ? null : draft.resume,
+      })
+      .then(
+        sent => {
           drafts.delete(message.id);
           toast.success(tx('conversation.sent', { to: sent.address }));
           onClose();
         },
-      },
-    );
+        () => undefined, // shown above the button
+      );
 
   return (
     <View style={[styles.form, { borderTopColor: colors.border }]}>
@@ -66,16 +71,15 @@ export function ReplyForm({
         onChange={resume => update({ resume })}
         options={[{ value: NO_RESUME, label: tx('jobTools.noAttachment') }, ...options]}
       />
-      <SetupHint error={reply.error} />
-      <View style={styles.actions}>
-        <Button
-          label={reply.isPending ? tx('jobTools.sending') : tx('conversation.send')}
-          onPress={submit}
-          busy={reply.isPending}
-          disabled={!draft.body.trim()}
-        />
+      <FormFooter
+        label={reply.isPending ? tx('jobTools.sending') : tx('conversation.send')}
+        onSubmit={() => void submit()}
+        busy={reply.isPending}
+        disabled={!draft.body.trim()}
+        note={reply.error ? <SetupHint error={reply.error} /> : null}
+      >
         <Button label={tx('common.close')} variant="ghost" onPress={onClose} disabled={reply.isPending} />
-      </View>
+      </FormFooter>
     </View>
   );
 }
@@ -83,5 +87,4 @@ export function ReplyForm({
 const styles = StyleSheet.create({
   form: { gap: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md, marginTop: spacing.xs },
   message: { minHeight: 120 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
 });

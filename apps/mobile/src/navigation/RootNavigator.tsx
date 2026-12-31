@@ -1,4 +1,4 @@
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeBottomTabNavigator } from '@bottom-tabs/react-navigation';
 import {
   DarkTheme,
   DefaultTheme,
@@ -7,16 +7,9 @@ import {
   type Theme,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import {
-  Briefcase,
-  CalendarCheck,
-  Inbox,
-  Send,
-  Settings as SettingsIcon,
-  type LucideIcon,
-} from '@mobile/components/ui/icons';
 import { useMemo } from 'react';
-import { Button, EmptyState, ListSkeleton, Screen } from '@mobile/components/ui';
+import { StyleSheet, View } from 'react-native';
+import { BottomSpace, Button, EmptyState, ListSkeleton, Screen } from '@mobile/components/ui';
 import { errorMessage } from '@mobile/api/client';
 import { useMe } from '@mobile/features/account/api';
 import { ThemeScreen } from '@mobile/features/appearance/ThemeScreen';
@@ -50,51 +43,52 @@ import { RuntimeLogsScreen } from '@mobile/features/settings/system/RuntimeLogsS
 import { SuppressionsScreen } from '@mobile/features/settings/SuppressionsScreen';
 import { SetupScreen } from '@mobile/features/setup/SetupScreen';
 import { tx } from '@mobile/i18n';
+import { TabBar, useTabBarSpace } from '@mobile/navigation/TabBar';
 import type { AppStackParams, AuthStackParams, TabParams } from '@mobile/navigation/types';
 import { useSession } from '@mobile/store/session';
-import { fonts, useTheme } from '@mobile/theme';
+import { useTheme } from '@mobile/theme';
 
 /** Where the user was, so redrawing the app (for example after a language change) keeps them there. */
 let lastState: NavigationState | undefined;
 
 const AuthStack = createNativeStackNavigator<AuthStackParams>();
 const AppStack = createNativeStackNavigator<AppStackParams>();
-const Tab = createBottomTabNavigator<TabParams>();
+const Tab = createNativeBottomTabNavigator<TabParams>();
 
-const TAB_ICON: Record<keyof TabParams, LucideIcon> = {
-  Jobs: Briefcase,
-  Review: Inbox,
-  Outbox: Send,
-  Today: CalendarCheck,
-  Settings: SettingsIcon,
-};
+const tabTitle = (name: keyof TabParams) =>
+  ({
+    Jobs: tx('nav.jobs'),
+    Review: tx('nav.review'),
+    Outbox: tx('nav.outbox'),
+    Today: tx('nav.today'),
+    Settings: tx('nav.settings'),
+  })[name];
 
+/** The phone's own tab container without its bar: that shows only still pictures, so ours floats over the pages. */
 function Tabs() {
-  const { colors } = useTheme();
   return (
-    <Tab.Navigator
-      backBehavior="firstRoute"
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textDim,
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border, minHeight: 64 },
-        tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 12 },
-        tabBarAllowFontScaling: false,
-        tabBarIcon: ({ color, focused }) => {
-          const Icon = TAB_ICON[route.name];
-          return <Icon size={22} color={color} strokeWidth={focused ? 2.4 : 2} />;
-        },
-      })}
-    >
-      <Tab.Screen name="Jobs" component={JobsScreen} options={{ title: tx('nav.jobs') }} />
-      <Tab.Screen name="Review" component={ReviewScreen} options={{ title: tx('nav.review') }} />
-      <Tab.Screen name="Outbox" component={OutboxScreen} options={{ title: tx('nav.outbox') }} />
-      <Tab.Screen name="Today" component={TodayScreen} options={{ title: tx('nav.today') }} />
-      <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: tx('nav.settings') }} />
-    </Tab.Navigator>
+    <BottomSpace.Provider value={useTabBarSpace()}>
+      <Tab.Navigator
+        backBehavior="firstRoute"
+        disablePageAnimations
+        tabBar={noBar}
+        layout={({ state, navigation, children }) => (
+          <View style={styles.fill}>
+            {children}
+            <TabBar state={state} navigation={navigation} title={tabTitle} />
+          </View>
+        )}
+      >
+        <Tab.Screen name="Jobs" component={JobsScreen} options={{ title: tabTitle('Jobs') }} />
+        <Tab.Screen name="Review" component={ReviewScreen} options={{ title: tabTitle('Review') }} />
+        <Tab.Screen name="Outbox" component={OutboxScreen} options={{ title: tabTitle('Outbox') }} />
+        <Tab.Screen name="Today" component={TodayScreen} options={{ title: tabTitle('Today') }} />
+        <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: tabTitle('Settings') }} />
+      </Tab.Navigator>
+    </BottomSpace.Provider>
   );
 }
+const noBar = () => null;
 
 /** Screens above the tabs bring their own header (components/ui Header), so the native one stays hidden. */
 function SignedIn() {
@@ -188,3 +182,5 @@ export function RootNavigator() {
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

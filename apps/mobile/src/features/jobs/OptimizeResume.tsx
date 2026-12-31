@@ -1,21 +1,19 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
-import { Copy, Sparkles } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import type { JobResume } from '@jobbuddy/shared';
-import { Button, ErrorNote, Text, Touchable } from '@mobile/components/ui';
+import { askFirst, Button, ErrorNote, GlassGroup, PressableGlass, Text } from '@mobile/components/ui';
 import { useJobResume, type useOptimizeResume, type useResumePrompt } from '@mobile/features/resumes/api';
 import { ResumeFileButtons } from '@mobile/features/resumes/ResumeFileButtons';
 import { ResumeNotesList } from '@mobile/features/resumes/ResumeNotesList';
 import { UploadJobResume } from '@mobile/features/resumes/UploadJobResume';
 import { tx } from '@mobile/i18n';
-import { radius, spacing, useTheme } from '@mobile/theme';
+import { radius, spacing } from '@mobile/theme';
 
 function MadeResume({ own }: { own: NonNullable<JobResume['own']> }) {
-  const { colors } = useTheme();
   return (
-    <View style={[styles.card, { borderColor: colors.primary, backgroundColor: colors.card }]}>
+    <View style={styles.part}>
       <View accessibilityLiveRegion="polite">
         <Text variant="bodyMedium">{tx('jobResume.ready')}</Text>
         <Text variant="small" color="textDim">
@@ -23,9 +21,9 @@ function MadeResume({ own }: { own: NonNullable<JobResume['own']> }) {
         </Text>
       </View>
       <Text variant="small">{own.fileName}</Text>
-      <View style={styles.actions}>
+      <GlassGroup style={styles.actions}>
         <ResumeFileButtons resume={own} />
-      </View>
+      </GlassGroup>
       {own.notes ? <ResumeNotesList notes={own.notes} /> : null}
     </View>
   );
@@ -33,14 +31,13 @@ function MadeResume({ own }: { own: NonNullable<JobResume['own']> }) {
 
 /** A prompt to paste into another AI, and the way back: uploading the PDF it made. */
 function OtherAiPrompt({ jobId, prompt, reason }: { jobId: string; prompt: string; reason?: string }) {
-  const { colors } = useTheme();
   const [whole, setWhole] = useState(false);
   const copy = () => {
     Clipboard.setString(prompt);
     toast.success(tx('jobResume.copied'));
   };
   return (
-    <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]}>
+    <View style={styles.part}>
       {reason ? (
         <View accessibilityLiveRegion="polite">
           <Text variant="bodyMedium">{tx('jobResume.notMade')}</Text>
@@ -56,18 +53,19 @@ function OtherAiPrompt({ jobId, prompt, reason }: { jobId: string; prompt: strin
         </Text>
       </View>
       {/* folded to its first lines; a tap shows all of it */}
-      <Touchable
-        sink={0.985}
+      <PressableGlass
+        sink={1.01}
         accessibilityRole="button"
         accessibilityState={{ expanded: whole }}
         onPress={() => setWhole(v => !v)}
-        style={[styles.prompt, { borderColor: colors.input, backgroundColor: colors.background }]}
+        corner={radius.md}
+        glassStyle={styles.prompt}
       >
         <Text variant="caption" numberOfLines={whole ? undefined : 8}>
           {prompt}
         </Text>
-      </Touchable>
-      <Button icon={Copy} label={tx('jobResume.copy')} onPress={copy} />
+      </PressableGlass>
+      <Button variant="outline" label={tx('jobResume.copy')} onPress={copy} />
       <UploadJobResume jobId={jobId} />
     </View>
   );
@@ -98,10 +96,11 @@ export function OptimizeResume({
   };
   const start = () => {
     if (!job?.own) return run();
-    Alert.alert(tx('jobResume.replaceTitle'), tx('jobResume.replaceBody', { name: job.own.fileName }), [
-      { text: tx('common.cancel'), style: 'cancel' },
-      { text: tx('jobResume.replace'), onPress: run },
-    ]);
+    askFirst({
+      title: tx('jobResume.replaceTitle'),
+      body: tx('jobResume.replaceBody', { name: job.own.fileName }),
+      answers: [{ label: tx('jobResume.replace'), onPress: run }],
+    });
   };
   const getPrompt = () => {
     optimize.reset();
@@ -115,7 +114,7 @@ export function OptimizeResume({
     <View style={styles.gap}>
       {aiOn ? (
         <Button
-          icon={Sparkles}
+          variant="outline"
           label={tx(optimize.isPending ? 'jobResume.optimizing' : 'jobResume.optimize')}
           busy={optimize.isPending}
           disabled={ask.isPending}
@@ -123,7 +122,7 @@ export function OptimizeResume({
         />
       ) : null}
       <Button
-        variant="outline"
+        variant={aiOn ? 'ghost' : 'outline'}
         label={tx(ask.isPending ? 'jobResume.promptWriting' : 'jobResume.promptButton')}
         busy={ask.isPending}
         disabled={optimize.isPending}
@@ -142,7 +141,7 @@ export function OptimizeResume({
 
 const styles = StyleSheet.create({
   gap: { gap: spacing.xs },
-  card: { gap: spacing.sm, borderWidth: 1, borderRadius: radius.lg, borderCurve: 'continuous', padding: spacing.md },
+  part: { gap: spacing.sm, paddingTop: spacing.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  prompt: { borderWidth: 1, borderRadius: radius.md, borderCurve: 'continuous', padding: spacing.sm },
+  prompt: { padding: spacing.sm },
 });

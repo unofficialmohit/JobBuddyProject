@@ -1,8 +1,7 @@
 import { StyleSheet, View } from 'react-native';
-import { Briefcase } from '@mobile/components/ui/icons';
-import { Button, EmptyState, ErrorNote, ListSkeleton, Screen, Text } from '@mobile/components/ui';
+import { History } from '@mobile/components/ui/icons';
+import { BackBar, Button, EmptyState, ListSkeleton, LoadError, Screen, Text } from '@mobile/components/ui';
 import { ApiError } from '@mobile/api/client';
-import { BackBar } from '@mobile/features/jobs/BackBar';
 import { useConversation } from '@mobile/features/outreach/api';
 import { ConversationThreads } from '@mobile/features/outreach/Conversation';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
@@ -25,15 +24,16 @@ export function ConversationScreen({ route, navigation }: AppScreen<'Conversatio
       onRefresh={pull.onRefresh}
       header={
         <BackBar
+          small
           title={data?.company ?? ''}
           onBack={() => leave(navigation)}
           right={
             job ? (
               <Button
-                icon={Briefcase}
                 label={tx('conversation.openJob')}
                 variant="ghost"
                 size="sm"
+                edge="right"
                 onPress={() => openOrBack(navigation, 'JobDetail', { id: job.id })}
               />
             ) : undefined
@@ -44,23 +44,20 @@ export function ConversationScreen({ route, navigation }: AppScreen<'Conversatio
       {data ? (
         <View>
           {job ? (
-            <Text variant="heading" accessibilityRole="header" style={styles.title}>
+            <Text variant="barTitle" accessibilityRole="header" style={styles.title}>
               {job.title}
             </Text>
           ) : null}
           {data.threads.length ? (
             <ConversationThreads conversation={data} />
           ) : (
-            <EmptyState title={tx('jobTools.historyEmpty')} />
+            <EmptyState icon={History} title={tx('jobTools.historyEmpty')} />
           )}
         </View>
       ) : gone ? (
         <EmptyState title={tx('thread.notFoundTitle')} body={tx('thread.notFoundBody')} />
       ) : error ? (
-        <View style={styles.gap}>
-          <ErrorNote error={error} />
-          <Button label={tx('common.retry')} variant="outline" onPress={() => void refetch()} />
-        </View>
+        <LoadError error={error} onRetry={() => void refetch()} />
       ) : (
         <ListSkeleton rows={4} />
       )}
@@ -69,6 +66,5 @@ export function ConversationScreen({ route, navigation }: AppScreen<'Conversatio
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: spacing.sm },
   title: { paddingTop: spacing.xs, paddingBottom: spacing.sm },
 });

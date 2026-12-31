@@ -5,8 +5,9 @@ import { toast } from '@mobile/lib/toast';
 import { MAX_FOLLOW_UPS, sendingRulesSchema, type SettingsView } from '@jobbuddy/shared';
 import {
   Button,
-  ErrorNote,
   Field,
+  FormFooter,
+  FormSkeleton,
   IconButton,
   Select,
   SwitchRow,
@@ -15,10 +16,9 @@ import {
   ToggleChips,
 } from '@mobile/components/ui';
 import { useSaveSending, useSettings } from '@mobile/features/account/api';
-import { FormFooter, FormSkeleton } from '@mobile/features/settings/forms/FormFooter';
 import { gap } from '@mobile/features/settings/forms/styles';
 import { tx } from '@mobile/i18n';
-import { mergedErrors, zodErrors, type FormProps } from '@mobile/lib/form';
+import { formError, mergedErrors, zodErrors, type FormProps } from '@mobile/lib/form';
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 const COMMON_ZONES = [
@@ -226,8 +226,7 @@ function Inner({ onDone, submitLabel = tx('common.save'), settings }: FormProps 
         error={e.companyCooldownDays}
         hint={tx('sending.cooldownHint')}
       />
-      <ErrorNote error={Object.keys(e).length ? null : save.error} />
-      <FormFooter label={submitLabel} busy={save.isPending} onSubmit={submit} />
+      <FormFooter label={submitLabel} busy={save.isPending} onSubmit={submit} error={formError(save.error, local)} />
     </View>
   );
 }

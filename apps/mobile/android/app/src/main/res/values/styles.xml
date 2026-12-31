@@ -3,6 +3,7 @@
     <!-- Base application theme. -->
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+        <item name="colorAccent">@color/look_teal_accent</item>
     </style>
 
     <!-- Shown while the app starts; AppActivity switches to AppTheme. -->

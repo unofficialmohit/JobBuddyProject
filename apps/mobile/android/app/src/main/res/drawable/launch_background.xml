@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launch screen before Android 12: pine ground with the J at the size Android 12+ uses (240dp box). -->
+<!-- Launch screen before Android 12: the logo on the default colour, in a 240dp box; the splash (src/app/Splash.tsx) continues from it. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-  <item android:drawable="@color/brand_pine" />
+  <item android:drawable="@color/look_teal" />
   <item
       android:width="240dp"
       android:height="240dp"

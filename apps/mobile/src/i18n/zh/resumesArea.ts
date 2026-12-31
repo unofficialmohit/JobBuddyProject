@@ -9,7 +9,6 @@ export const resumesArea = {
     nameHint: '仅自己可见，例如“前端简历”。',
     namePlaceholder: '前端简历',
     add: '添加简历',
-    addShort: '添加',
     adding: '正在添加…',
     added: '简历已添加',
     renamed: '简历已重命名',

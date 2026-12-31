@@ -7,7 +7,7 @@ import { startScraper } from '@mobile/backend/scraper';
 import { apiMode } from '@mobile/backend/mode';
 import { Splash } from '@mobile/app/Splash';
 import { tx } from '@mobile/i18n';
-import { useBrand } from '@mobile/theme';
+import { useSplashBrand } from '@mobile/theme';
 
 type BootState = 'starting' | 'ready' | Error;
 
@@ -16,7 +16,7 @@ type BootState = 'starting' | 'ready' | Error;
  * screens wait for it to answer, with a retry if it fails. The app mounts underneath while the splash leaves.
  */
 export function BackendGate({ children }: { children: ReactNode }) {
-  const { paper } = useBrand();
+  const { paper } = useSplashBrand();
   const [state, setState] = useState<BootState>(apiMode === 'local' ? 'starting' : 'ready');
   const [splash, setSplash] = useState(true);
 

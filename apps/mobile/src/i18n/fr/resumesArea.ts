@@ -10,7 +10,6 @@ export const resumesArea = {
     nameHint: 'Pour vous seul, par ex. « CV front-end ».',
     namePlaceholder: 'CV front-end',
     add: 'Ajouter le CV',
-    addShort: 'Ajouter',
     adding: 'Ajout…',
     added: 'CV ajouté',
     renamed: 'CV renommé',

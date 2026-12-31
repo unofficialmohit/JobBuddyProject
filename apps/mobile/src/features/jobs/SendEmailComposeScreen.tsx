@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Sparkles } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import type { ComposeRequest } from '@jobbuddy/shared';
-import { Button, ErrorNote, Screen, Select, Text, TextField } from '@mobile/components/ui';
+import { BackBar, Button, ErrorNote, FormFooter, Screen, Select, Text, TextField } from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
-import { BackBar } from '@mobile/features/jobs/BackBar';
 import {
   useComposeJobEmail,
   useJob,
@@ -18,7 +16,7 @@ import { useJobResumeList } from '@mobile/features/resumes/api';
 import { tx } from '@mobile/i18n';
 import { leave } from '@mobile/navigation/actions';
 import type { AppScreen } from '@mobile/navigation/types';
-import { radius, spacing, useTheme } from '@mobile/theme';
+import { spacing } from '@mobile/theme';
 
 const NO_RESUME = 'none';
 
@@ -28,7 +26,6 @@ const NO_RESUME = 'none';
  */
 export function SendEmailComposeScreen({ route, navigation }: AppScreen<'SendEmailCompose'>) {
   const { jobId, contactId, to: typed } = route.params;
-  const { colors } = useTheme();
   const { data: job } = useJob(jobId);
   const { data: contacts } = useJobContacts(jobId);
   const resumes = useJobResumeList(jobId);
@@ -121,29 +118,6 @@ export function SendEmailComposeScreen({ route, navigation }: AppScreen<'SendEma
       edges={['top', 'bottom']}
       contentStyle={styles.page}
       header={<BackBar title={tx('jobTools.composeTitle')} onBack={() => navigation.goBack()} />}
-      footer={
-        <View style={styles.footer}>
-          {warnings.length ? (
-            <View style={[styles.warn, { borderColor: colors.fitReview }]}>
-              <Text variant="smallMedium" color="fitReview">
-                {tx('jobTools.warningTitle')}
-              </Text>
-              {warnings.map(w => (
-                <Text key={w} variant="small">
-                  {w}
-                </Text>
-              ))}
-            </View>
-          ) : null}
-          <Button
-            label={send.isPending ? tx('jobTools.sending') : tx('jobTools.sendNowBtn')}
-            onPress={submit}
-            disabled={!ready}
-            busy={send.isPending}
-            block
-          />
-        </View>
-      }
     >
       <View style={styles.gap}>
         {job ? (
@@ -208,8 +182,8 @@ export function SendEmailComposeScreen({ route, navigation }: AppScreen<'SendEma
         <View style={styles.gap}>
           <Button
             label={rephrase.isPending ? tx('jobTools.rephrasing') : tx('jobTools.rephrase')}
-            icon={Sparkles}
-            variant="outline"
+            variant="ghost"
+            edge="left"
             onPress={polish}
             disabled={!subject.trim() || !body.trim() || busy}
             busy={rephrase.isPending}
@@ -217,7 +191,27 @@ export function SendEmailComposeScreen({ route, navigation }: AppScreen<'SendEma
           <ErrorNote error={rephrase.error} />
         </View>
       ) : null}
-      <ErrorNote error={send.error} />
+      <FormFooter
+        label={send.isPending ? tx('jobTools.sending') : tx('jobTools.sendNowBtn')}
+        onSubmit={submit}
+        disabled={!ready}
+        busy={send.isPending}
+        error={send.error}
+        note={
+          warnings.length ? (
+            <View style={styles.warn}>
+              <Text variant="smallMedium" color="fitReview">
+                {tx('jobTools.warningTitle')}
+              </Text>
+              {warnings.map(w => (
+                <Text key={w} variant="small">
+                  {w}
+                </Text>
+              ))}
+            </View>
+          ) : null
+        }
+      />
     </Screen>
   );
 }
@@ -226,6 +220,5 @@ const styles = StyleSheet.create({
   page: { gap: spacing.lg, paddingTop: spacing.sm },
   gap: { gap: spacing.xs },
   message: { minHeight: 200 },
-  footer: { flex: 1, gap: spacing.xs },
-  warn: { borderWidth: 1, borderRadius: radius.md, borderCurve: 'continuous', padding: spacing.sm, gap: 2 },
+  warn: { gap: 2 },
 });

@@ -1,9 +1,21 @@
 import { StyleSheet, View } from 'react-native';
+import { Building2 } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import type { BlockedCompany } from '@jobbuddy/shared';
-import { Button, EmptyState, ErrorNote, List, ListSkeleton, Row, RowGap, Screen, Text } from '@mobile/components/ui';
+import {
+  BackBar,
+  Button,
+  EmptyState,
+  ErrorNote,
+  List,
+  ListNote,
+  ListSkeleton,
+  LoadError,
+  Row,
+  Screen,
+  Text,
+} from '@mobile/components/ui';
 import { useBlockCompany, useBlockedCompanies } from '@mobile/features/jobs/api';
-import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 import { tx } from '@mobile/i18n';
 import { day } from '@mobile/lib/format';
@@ -17,16 +29,15 @@ function CompanyRow({ company }: { company: BlockedCompany }) {
     <Row>
       <View style={styles.item}>
         <View style={styles.flex}>
-          <Text variant="bodyMedium" numberOfLines={2}>
-            {name}
-          </Text>
+          <Text numberOfLines={2}>{name}</Text>
           <Text variant="caption" color="textDim">
             {tx('companies.since', { when: day(company.blockedAt) })}
           </Text>
         </View>
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
+          edge="right"
           label={tx('companies.unblock')}
           accessibilityHint={tx('companies.unblockLabel', { company: name })}
           busy={unblock.isPending}
@@ -61,24 +72,16 @@ export function BlockedCompaniesScreen({ navigation }: AppScreen<'BlockedCompani
         contentContainerStyle={styles.content}
         refreshing={pull.isRefreshing}
         onRefresh={pull.onRefresh}
-        ListHeaderComponent={
-          <Text variant="small" color="textDim" style={styles.intro}>
-            {tx('companies.intro')}
-          </Text>
-        }
+        ListFooterComponent={data?.length ? <ListNote>{tx('companies.intro')}</ListNote> : undefined}
         ListEmptyComponent={
           isPending ? (
             <ListSkeleton />
           ) : error ? (
-            <View style={styles.gap}>
-              <ErrorNote error={error} />
-              <Button variant="outline" label={tx('common.retry')} onPress={() => void refetch()} />
-            </View>
+            <LoadError error={error} onRetry={() => void refetch()} />
           ) : (
-            <EmptyState title={tx('companies.none')} body={tx('companies.noneHelp')} />
+            <EmptyState icon={Building2} title={tx('companies.none')} body={tx('companies.noneHelp')} />
           )
         }
-        ItemSeparatorComponent={RowGap}
         renderItem={({ item }) => <CompanyRow company={item} />}
       />
     </Screen>
@@ -87,8 +90,6 @@ export function BlockedCompaniesScreen({ navigation }: AppScreen<'BlockedCompani
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.md, paddingBottom: spacing.xxl },
-  intro: { marginBottom: spacing.md },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
-  gap: { gap: spacing.sm },
 });

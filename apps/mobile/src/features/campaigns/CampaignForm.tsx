@@ -5,8 +5,8 @@ import { MAX_FOLLOW_UPS, type CampaignView } from '@jobbuddy/shared';
 import {
   Button,
   EmptyState,
-  ErrorNote,
   Field,
+  FormFooter,
   IconButton,
   Select,
   SwitchRow,
@@ -18,6 +18,7 @@ import { useSettings } from '@mobile/features/account/api';
 import { useResumes } from '@mobile/features/resumes/api';
 import { useSaveCampaign, useTemplates } from '@mobile/features/outreach/api';
 import { tx } from '@mobile/i18n';
+import { formError } from '@mobile/lib/form';
 import { spacing } from '@mobile/theme';
 
 type Props = {
@@ -179,13 +180,12 @@ export function CampaignForm({ campaign, onSaved, onOpenTemplates, onOpenSending
         onChange={setUseAi}
         disabled={!aiOn}
       />
-      <ErrorNote error={Object.keys(errors).length ? null : save.error} />
-      <Button
+      <FormFooter
         label={save.isPending ? tx('campaign.saving') : campaign ? tx('campaign.save') : tx('campaign.create')}
-        onPress={submit}
+        onSubmit={submit}
         busy={save.isPending}
         disabled={!name.trim() || !firstTemplate}
-        block
+        error={formError(save.error)}
       />
     </View>
   );

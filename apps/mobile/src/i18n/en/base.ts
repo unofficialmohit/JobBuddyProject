@@ -10,6 +10,7 @@ export const base = {
     email: { one: 'email', many: 'emails' },
   },
   common: {
+    back: 'Back',
     optional: 'Optional',
     save: 'Save',
     cancel: 'Cancel',
@@ -122,7 +123,7 @@ export const base = {
   ai: {
     use: 'Use an AI provider',
     useHint:
-      'Writes the opening lines of each email and scores how well a job fits you (1–5). Without it, JobBuddy uses templates and rule-based matching.',
+      'Writes the opening lines of each email and scores how well a job fits you (1 to 5). Without it, JobBuddy uses templates and rule-based matching.',
     provider: 'Provider',
     model: 'Model',
     suggested: 'Suggested: {{model}}',

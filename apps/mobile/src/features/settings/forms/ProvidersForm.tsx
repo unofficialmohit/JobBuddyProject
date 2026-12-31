@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
+import { ExternalLink } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import { PROVIDER_KEYS, type ProviderName, type SecretState } from '@jobbuddy/shared';
-import { Button, ErrorNote, Section, Text, TextField } from '@mobile/components/ui';
+import { Button, FormFooter, Section, Text, TextField } from '@mobile/components/ui';
 import { useSaveProviders, useSettings } from '@mobile/features/account/api';
 import { KeyImportModal, type KeyValues } from '@mobile/features/settings/forms/KeyImportModal';
-import { FormFooter } from '@mobile/features/settings/forms/FormFooter';
 import { gap } from '@mobile/features/settings/forms/styles';
 import { tx } from '@mobile/i18n';
 import type { FormProps } from '@mobile/lib/form';
-import { radius, spacing, useTheme } from '@mobile/theme';
+import { spacing, useTheme } from '@mobile/theme';
 
 const GROUPS: { key: 'sources' | 'finders'; providers: { name: ProviderName; label: string; url?: string }[] }[] = [
   {
@@ -116,17 +116,22 @@ export function ProvidersForm({
             {tx(`keys.${group.key}Note`)}
           </Text>
           {group.providers.map(({ name, label, url }) => (
-            <View key={name} style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]}>
-              <Text variant="bodyMedium">{label}</Text>
-              {url ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  label={tx('keys.getKey')}
-                  onPress={() => void Linking.openURL(url)}
-                  style={{ alignSelf: 'flex-start' }}
-                />
-              ) : null}
+            <View key={name} style={[styles.provider, { borderTopColor: colors.border }]}>
+              <View style={styles.name}>
+                <Text variant="bodyMedium" style={styles.flex}>
+                  {label}
+                </Text>
+                {url ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    edge="right"
+                    icon={ExternalLink}
+                    label={tx('keys.getKey')}
+                    onPress={() => void Linking.openURL(url)}
+                  />
+                ) : null}
+              </View>
               {PROVIDER_KEYS[name].map(field => {
                 const state = settings?.providers[name]?.[field];
                 const value = draft[name]?.[field];
@@ -146,11 +151,11 @@ export function ProvidersForm({
                     />
                     {state?.source === 'user' ? (
                       <Button
-                        variant="ghost"
+                        variant={removing ? 'ghost' : 'danger'}
                         size="sm"
+                        edge="left"
                         label={removing ? tx('keys.keep') : tx('common.removeKey')}
                         onPress={() => set(name, field, removing ? '' : null)}
-                        style={{ alignSelf: 'flex-start' }}
                       />
                     ) : null}
                   </View>
@@ -160,22 +165,23 @@ export function ProvidersForm({
           ))}
         </Section>
       ))}
-      <ErrorNote error={save.error} />
       <FormFooter
         label={changed || !skippable ? submitLabel : tx('setup.finish')}
         busy={save.isPending}
         onSubmit={submit}
+        error={save.error}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    padding: spacing.md,
-    gap: spacing.sm,
+  provider: {
+    gap: spacing.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
   },
+  name: { flexDirection: 'row', alignItems: 'center', minHeight: 40, gap: spacing.sm },
+  flex: { flex: 1 },
 });

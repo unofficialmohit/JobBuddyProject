@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import { AI_PROVIDERS, type AiProvider, type SettingsView } from '@jobbuddy/shared';
-import { Button, ErrorNote, Select, SwitchRow, Text, TextField } from '@mobile/components/ui';
+import { Button, ErrorNote, FormFooter, FormSkeleton, Select, SwitchRow, Text, TextField } from '@mobile/components/ui';
 import { useListAiModels, useSaveAi, useSettings, useTestAi } from '@mobile/features/account/api';
-import { FormFooter, FormSkeleton } from '@mobile/features/settings/forms/FormFooter';
 import { tx } from '@mobile/i18n';
 import { fieldErrors } from '@mobile/api/client';
-import type { FormProps } from '@mobile/lib/form';
+import { formError, type FormProps } from '@mobile/lib/form';
 import { gap } from '@mobile/features/settings/forms/styles';
 
 function Inner({
@@ -127,7 +126,14 @@ function Inner({
           ) : null}
         </>
       ) : null}
-      <ErrorNote error={Object.keys(errors).length ? null : save.error} />
+      {enabled && model && canList ? (
+        <Button
+          variant="outline"
+          label={tx('ai.test')}
+          busy={test.isPending}
+          onPress={() => test.mutate({ provider, model, ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}) })}
+        />
+      ) : null}
       {test.data ? (
         <Text variant="small" color="stateReplied">
           {tx('ai.connected', { reply: test.data.reply })}
@@ -135,21 +141,19 @@ function Inner({
       ) : (
         <ErrorNote error={test.error} />
       )}
-      <FormFooter label={submitLabel} busy={save.isPending} onSubmit={submit} hideSubmit={!ready}>
+      <FormFooter
+        label={submitLabel}
+        busy={save.isPending}
+        onSubmit={submit}
+        hideSubmit={!ready}
+        error={formError(save.error)}
+      >
         {skippable ? (
           <Button
             variant="ghost"
             label={tx('ai.skip')}
             disabled={save.isPending}
             onPress={() => save.mutate({ enabled: false }, { onSuccess: () => onDone?.() })}
-          />
-        ) : null}
-        {enabled && model && canList ? (
-          <Button
-            variant="outline"
-            label={tx('ai.test')}
-            busy={test.isPending}
-            onPress={() => test.mutate({ provider, model, ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}) })}
           />
         ) : null}
       </FormFooter>

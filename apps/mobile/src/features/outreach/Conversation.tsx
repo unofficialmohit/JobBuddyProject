@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
-import { ArrowDownLeft, ArrowUpRight, Reply } from '@mobile/components/ui/icons';
+import { Linking, StyleSheet, View } from 'react-native';
+import { ArrowDownLeft, ArrowUpRight } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import {
   conversationEntries,
@@ -13,14 +13,14 @@ import {
   type EmailEventType,
   type MailMessage,
 } from '@jobbuddy/shared';
-import { Button, ErrorNote, Fold, FoldArrow, StatusText, Text, Touchable } from '@mobile/components/ui';
+import { askFirst, Button, ErrorNote, Fold, FoldArrow, StatusText, Text, Touchable } from '@mobile/components/ui';
 import { useCancelEmail } from '@mobile/features/outreach/api';
 import { ReplyForm, hasDraft } from '@mobile/features/outreach/ReplyForm';
 import { SendNowBox } from '@mobile/features/outreach/SendNowBox';
 import { stepName } from '@mobile/features/outreach/threads';
 import { tx } from '@mobile/i18n';
 import { dayTime } from '@mobile/lib/format';
-import { radius, spacing, TOUCH, useTheme, type Colors } from '@mobile/theme';
+import { spacing, TOUCH, useTheme, type Colors } from '@mobile/theme';
 import { SCROLL_DELAY } from '@mobile/theme/motion';
 
 function eventNote(detail: Record<string, unknown>): string {
@@ -58,7 +58,7 @@ function Mail({
         onPress={() => setOpen(o => !o)}
         sink={1}
         unstable_pressDelay={SCROLL_DELAY}
-        pressedStyle={{ backgroundColor: colors.muted }}
+        pressedColor={colors.muted}
         style={styles.mailHead}
       >
         <Direction size={18} color={received ? colors.stateReplied : colors.textDim} style={styles.icon} />
@@ -165,18 +165,22 @@ function SentEmail({ email, at, defaultOpen }: { email: EmailDetail; at: string 
   );
 }
 
+/** Which mail is being answered: one at a time, its Send button is the one at the bottom of the screen. */
+type Answer = { to: string | null; start: (messageId: string) => void; stop: (messageId: string) => void };
+
 function MessageMail({
   message,
   jobId,
   defaultOpen,
+  answer,
 }: {
   message: MailMessage;
   jobId: string | null;
   defaultOpen: boolean;
+  answer: Answer;
 }) {
   const { colors } = useTheme();
   const [showQuoted, setShowQuoted] = useState(false);
-  const [answering, setAnswering] = useState(() => hasDraft(message.id));
   const received = message.direction === 'in';
   const { text, quoted } = received ? splitReply(message.body) : { text: message.body, quoted: '' };
   return (
@@ -230,15 +234,14 @@ function MessageMail({
           {tx(received ? 'conversation.attachmentsIn' : 'jobTools.attached', { name: message.attachments.join(', ') })}
         </Text>
       ) : null}
-      {!received || message.auto ? null : answering ? (
-        <ReplyForm message={message} jobId={jobId} onClose={() => setAnswering(false)} />
+      {!received || message.auto ? null : answer.to === message.id ? (
+        <ReplyForm message={message} jobId={jobId} onClose={() => answer.stop(message.id)} />
       ) : (
         <Button
-          icon={Reply}
           variant="outline"
           size="sm"
           label={tx('conversation.reply')}
-          onPress={() => setAnswering(true)}
+          onPress={() => answer.start(message.id)}
           style={styles.start}
         />
       )}
@@ -251,10 +254,12 @@ function ThreadSection({
   thread,
   jobId,
   openLatest,
+  answer,
 }: {
   thread: ConversationThread;
   jobId: string | null;
   openLatest: boolean;
+  answer: Answer;
 }) {
   const { colors } = useTheme();
   const cancel = useCancelEmail();
@@ -269,14 +274,18 @@ function ThreadSection({
   const confirm = () => {
     if (!target) return;
     const whole = target.step === 0;
-    Alert.alert(tx(whole ? 'thread.cancelTitle' : 'thread.stopTitle'), tx('thread.cancelBody'), [
-      { text: tx('thread.keep'), style: 'cancel' },
-      {
-        text: tx(whole ? 'thread.cancelEmail' : 'thread.stopFollowUps'),
-        style: 'destructive',
-        onPress: () => cancel.mutate(target.id, { onSuccess: () => toast.success(tx('thread.cancelled')) }),
-      },
-    ]);
+    askFirst({
+      title: tx(whole ? 'thread.cancelTitle' : 'thread.stopTitle'),
+      body: tx('thread.cancelBody'),
+      keep: tx('thread.keep'),
+      answers: [
+        {
+          label: tx(whole ? 'thread.cancelEmail' : 'thread.stopFollowUps'),
+          danger: true,
+          onPress: () => cancel.mutate(target.id, { onSuccess: () => toast.success(tx('thread.cancelled')) }),
+        },
+      ],
+    });
   };
 
   return (
@@ -288,16 +297,13 @@ function ThreadSection({
           .map(part => ` · ${part}`)
           .join('')}
       </Text>
-      <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]}>
-        {entries.map((e, i) => (
-          <View
-            key={e.id}
-            style={i ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border } : undefined}
-          >
+      <View style={[styles.mails, { borderTopColor: colors.border }]}>
+        {entries.map(e => (
+          <View key={e.id} style={[styles.mail, { borderBottomColor: colors.border }]}>
             {e.kind === 'email' ? (
               <SentEmail email={e.email} at={e.at} defaultOpen={e.id === opened} />
             ) : (
-              <MessageMail message={e.message} jobId={jobId} defaultOpen={e.id === opened} />
+              <MessageMail message={e.message} jobId={jobId} defaultOpen={e.id === opened} answer={answer} />
             )}
           </View>
         ))}
@@ -317,9 +323,9 @@ function ThreadSection({
             )}
             variant="danger"
             size="sm"
+            edge="left"
             busy={cancel.isPending}
             onPress={confirm}
-            style={styles.start}
           />
         </View>
       ) : null}
@@ -330,10 +336,20 @@ function ThreadSection({
 
 /** Every email sent and received about one job, by the person it went to; the newest answer is unfolded. */
 export function ConversationThreads({ conversation }: { conversation: Conversation }) {
+  const [to, setTo] = useState(
+    () => conversation.threads.flatMap(t => t.messages).find(m => hasDraft(m.id))?.id ?? null,
+  );
+  const answer: Answer = { to, start: setTo, stop: id => setTo(now => (now === id ? null : now)) };
   return (
     <View style={styles.threads}>
       {conversation.threads.map((t, i) => (
-        <ThreadSection key={t.id} thread={t} jobId={conversation.job?.id ?? null} openLatest={i === 0} />
+        <ThreadSection
+          key={t.id}
+          thread={t}
+          jobId={conversation.job?.id ?? null}
+          openLatest={i === 0}
+          answer={answer}
+        />
       ))}
     </View>
   );
@@ -344,13 +360,16 @@ const styles = StyleSheet.create({
   start: { alignSelf: 'flex-start' },
   gap: { gap: spacing.xs },
   threads: { gap: spacing.xl },
-  card: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
+  // the page's full width, as rows are
+  mails: { marginHorizontal: -spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
+  mail: { borderBottomWidth: StyleSheet.hairlineWidth },
+  mailHead: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    minHeight: TOUCH,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
-  mailHead: { flexDirection: 'row', gap: spacing.sm, minHeight: TOUCH, padding: spacing.sm },
   icon: { marginTop: 1 },
   mailLine: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.sm },
   mailState: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm },

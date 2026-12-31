@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { Check, ChevronDown } from '@mobile/components/ui/icons';
 import { Field } from '@mobile/components/ui/Field';
+import { PressableGlass } from '@mobile/components/ui/Glass';
 import { Sheet, SheetList } from '@mobile/components/ui/Sheet';
 import { Text } from '@mobile/components/ui/Text';
 import { Touchable } from '@mobile/components/ui/Touchable';
@@ -15,7 +16,10 @@ const FITS = 15;
 
 export type Option<T extends string> = { value: T; label: string };
 
-/** One choice from a list, picked in a bottom sheet (long lists such as time zones scroll). */
+/**
+ * One choice from a list, picked in a bottom sheet (long lists such as time zones scroll). `compact`: for the filters
+ * above a list, where the choice itself says what it is for; its label is the title of the sheet.
+ */
 export function Select<T extends string>({
   label,
   value,
@@ -23,6 +27,7 @@ export function Select<T extends string>({
   onChange,
   hint,
   error,
+  compact = false,
 }: {
   label: string;
   value: T | undefined;
@@ -30,6 +35,7 @@ export function Select<T extends string>({
   onChange: (v: T) => void;
   hint?: string;
   error?: string;
+  compact?: boolean;
 }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -37,19 +43,31 @@ export function Select<T extends string>({
   // short lists open at the top; long ones (time zones) bring the choice into view with a few rows above it
   const first = options.length > FITS ? Math.max(0, options.findIndex(o => o.value === value) - 3) : 0;
   return (
-    <Field label={label} hint={hint} error={error}>
-      <Touchable
+    <Field label={compact ? undefined : label} hint={hint} error={error}>
+      <PressableGlass
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${current?.label ?? tx('common.none')}`}
         onPress={() => setOpen(true)}
-        sink={0.985}
-        style={[styles.box, { borderColor: error ? colors.danger : colors.input, backgroundColor: colors.card }]}
+        corner={radius.md}
+        sink={compact ? undefined : 1.015}
+        hitSlop={compact ? 4 : undefined}
+        style={compact && styles.start}
+        glassStyle={[
+          styles.box,
+          compact ? styles.compact : { borderColor: colors.input },
+          error ? { borderColor: colors.danger } : null,
+        ]}
       >
-        <Text style={styles.flex} numberOfLines={1} color={current ? 'text' : 'textDim'}>
+        <Text
+          variant={compact ? 'smallMedium' : 'body'}
+          style={compact ? styles.shrink : styles.flex}
+          numberOfLines={1}
+          color={current ? 'text' : 'textDim'}
+        >
           {current?.label ?? tx('common.choose')}
         </Text>
-        <ChevronDown size={20} color={colors.textDim} />
-      </Touchable>
+        <ChevronDown size={compact ? 16 : 20} color={colors.textDim} />
+      </PressableGlass>
       <Sheet open={open} onClose={() => setOpen(false)}>
         <Text variant="heading" accessibilityRole="header" style={styles.sheetTitle}>
           {label}
@@ -73,7 +91,7 @@ export function Select<T extends string>({
                 }}
                 sink={1}
                 unstable_pressDelay={SCROLL_DELAY}
-                pressedStyle={{ backgroundColor: colors.muted }}
+                pressedColor={colors.muted}
                 style={styles.option}
               >
                 <Text style={styles.flex} variant={on ? 'bodyMedium' : 'body'}>
@@ -91,16 +109,16 @@ export function Select<T extends string>({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  shrink: { flexShrink: 1 },
   box: {
     minHeight: TOUCH,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: spacing.sm,
     gap: spacing.xs,
   },
+  start: { alignSelf: 'flex-start' },
+  compact: { minHeight: 40, gap: 6 },
   sheetTitle: { paddingHorizontal: spacing.md, paddingTop: spacing.xxs, paddingBottom: spacing.sm },
   option: { height: TOUCH, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md },
 });

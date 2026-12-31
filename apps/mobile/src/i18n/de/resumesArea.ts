@@ -10,7 +10,6 @@ export const resumesArea = {
     nameHint: 'Nur für dich, z. B. „Frontend-Lebenslauf“.',
     namePlaceholder: 'Frontend-Lebenslauf',
     add: 'Lebenslauf hinzufügen',
-    addShort: 'Hinzufügen',
     adding: 'Wird hinzugefügt…',
     added: 'Lebenslauf hinzugefügt',
     renamed: 'Lebenslauf umbenannt',

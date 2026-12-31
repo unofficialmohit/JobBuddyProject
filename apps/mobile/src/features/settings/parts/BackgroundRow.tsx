@@ -26,6 +26,7 @@ export function BackgroundRow() {
   return (
     <NavRow
       icon={BatteryCharging}
+      opens={false} // a question of the phone's, not a screen
       title={tx('settingsScreen.backgroundRow')}
       state={
         exempt === null // not read yet

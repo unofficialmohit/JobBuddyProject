@@ -1,0 +1,20 @@
+<resources>
+  <color name="look_sky_accent">#65D0F4</color>
+  <color name="look_teal_accent">#31C4D7</color>
+  <color name="look_green_accent">#75C59B</color>
+  <color name="look_mint_accent">#7EE9C3</color>
+  <color name="look_lime_accent">#A7E954</color>
+  <color name="look_olive_accent">#AABC55</color>
+  <color name="look_yellow_accent">#F6D73C</color>
+  <color name="look_gold_accent">#E1AB23</color>
+  <color name="look_peach_accent">#F9C197</color>
+  <color name="look_orange_accent">#FF9A63</color>
+  <color name="look_brown_accent">#D5AA90</color>
+  <color name="look_red_accent">#FF9693</color>
+  <color name="look_pink_accent">#FE90C6</color>
+  <color name="look_magenta_accent">#FA7EEE</color>
+  <color name="look_purple_accent">#D99AFF</color>
+  <color name="look_indigo_accent">#ABABFF</color>
+  <color name="look_blue_accent">#73B8FF</color>
+  <color name="look_gray_accent">#ABB4BF</color>
+</resources>

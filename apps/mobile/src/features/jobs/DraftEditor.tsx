@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Sparkles } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import type { EmailView } from '@jobbuddy/shared';
-import { Button, ErrorNote, Text, TextField } from '@mobile/components/ui';
+import { Button, ErrorNote, GlassGroup, Text, TextField } from '@mobile/components/ui';
 import { useEditEmail, useRewriteEmail } from '@mobile/features/outreach/api';
 import { tx } from '@mobile/i18n';
 import { spacing } from '@mobile/theme';
@@ -50,7 +49,7 @@ export function DraftEditor({ email, canRewrite }: { email: EmailView; canRewrit
         multiline
         hint={tx('draft.optOut')}
       />
-      <View style={styles.buttons}>
+      <GlassGroup style={styles.buttons}>
         <Button
           label={edit.isPending ? tx('draft.saving') : tx('draft.save')}
           variant="outline"
@@ -74,14 +73,14 @@ export function DraftEditor({ email, canRewrite }: { email: EmailView; canRewrit
             {edit.isSuccess ? tx('draft.saved') : tx('draft.unsaved')}
           </Text>
         )}
-      </View>
+      </GlassGroup>
       {canRewrite && !isFollowUp ? (
         <View style={styles.rewrite}>
           <Button
             label={rewrite.isPending ? tx('draft.rewriting') : tx('draft.rewrite')}
-            icon={Sparkles}
             variant="ghost"
             size="sm"
+            edge="left"
             disabled={dirty}
             busy={rewrite.isPending}
             accessibilityHint={dirty ? tx('draft.rewriteBlocked') : undefined}

@@ -26,6 +26,11 @@ const ONE_ICON_AT_A_TIME = {
   regex: '^lucide-react-native$',
   message: 'Import icons from @mobile/components/ui/icons, and add new ones there.',
 };
+const OUR_OWN_CONFIRMATION = {
+  regex: '^react-native$',
+  importNames: ['Alert'],
+  message: 'Ask with askFirst from @mobile/components/ui, so every confirmation looks like the app.',
+};
 
 const importRules = (ownAliases, extra = []) => [
   'error',
@@ -82,7 +87,12 @@ export default tseslint.config(
   // Per-workspace import boundaries.
   ...Object.entries(WORKSPACES).map(([dir, own]) => ({
     files: [`${dir}/**/*.{ts,tsx}`],
-    rules: { 'no-restricted-imports': importRules(own, dir === 'apps/mobile' ? [ONE_ICON_AT_A_TIME] : []) },
+    rules: {
+      'no-restricted-imports': importRules(
+        own,
+        dir === 'apps/mobile' ? [ONE_ICON_AT_A_TIME, OUR_OWN_CONFIRMATION] : [],
+      ),
+    },
   })),
 
   // Web app: browser globals, React hooks rules and Next.js rules.

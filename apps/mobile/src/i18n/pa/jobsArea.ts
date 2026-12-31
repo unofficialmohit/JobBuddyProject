@@ -41,7 +41,6 @@ export const jobsArea = {
     clearFilters: 'ਫਿਲਟਰ ਸਾਫ਼ ਕਰੋ',
   },
   jobDetail: {
-    back: 'ਪਿੱਛੇ',
     notFound: 'ਇਹ ਨੌਕਰੀ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੀ',
     posted: '{{when}} ਪੋਸਟ ਹੋਈ',
     draft: 'ਈਮੇਲ ਦਾ ਖਰੜਾ ਬਣਾਓ',

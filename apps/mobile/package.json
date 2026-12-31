@@ -27,12 +27,13 @@
     "backend:bundle": "node scripts/build-backend.mjs --pg"
   },
   "dependencies": {
+    "@bottom-tabs/react-navigation": "^1.5.1",
+    "@callstack/liquid-glass": "^0.8.2",
     "@dr.pogodin/react-native-fs": "^2.41.0",
     "@jobbuddy/shared": "workspace:*",
     "@react-native-clipboard/clipboard": "^1.17.2",
     "@react-native-documents/picker": "^12.1.0",
     "@react-native-documents/viewer": "^4.1.0",
-    "@react-navigation/bottom-tabs": "^7.22.1",
     "@react-navigation/native": "^7.5.3",
     "@react-navigation/native-stack": "^7.21.2",
     "@tanstack/react-query": "^5.108.7",
@@ -44,6 +45,7 @@
     "react": "19.3.0",
     "react-i18next": "^18.0.2",
     "react-native": "0.89.1",
+    "react-native-bottom-tabs": "^1.5.1",
     "react-native-gesture-handler": "^3.5.1",
     "react-native-haptic-feedback": "^3.0.0",
     "react-native-keyboard-controller": "^1.25.0",
@@ -72,6 +74,7 @@
     "@react-native/typescript-config": "0.89.1",
     "@types/react": "^19.2.0",
     "babel-plugin-module-resolver": "^5.0.3",
+    "babel-plugin-react-compiler": "^1.0.0",
     "esbuild": "^0.28.0",
     "react-native-dotenv": "^5.0.0",
     "typescript": "^6.0.3"

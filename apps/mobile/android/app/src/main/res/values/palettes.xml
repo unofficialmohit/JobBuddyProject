@@ -1,0 +1,42 @@
+<resources>
+  <!--
+    The colours of Settings, Theme (src/theme/palettes.ts; green: src/theme/colors.ts, and brand_pine for its icon). Icon
+    and start-up screen stand on the eighth step, or on the fourth of a bright palette, and the app's own splash carries
+    on from that. The buttons of system dialogs are words: the eighth step, and the fourth in the dark theme.
+  -->
+  <color name="look_sky">#65D0F4</color>
+  <color name="look_teal">#026E7A</color>
+  <color name="look_mint">#7EE9C3</color>
+  <color name="look_lime">#A7E954</color>
+  <color name="look_olive">#5C6902</color>
+  <color name="look_yellow">#F6D73C</color>
+  <color name="look_gold">#7F5E03</color>
+  <color name="look_peach">#F9C197</color>
+  <color name="look_orange">#A34804</color>
+  <color name="look_brown">#805942</color>
+  <color name="look_red">#BB2A37</color>
+  <color name="look_pink">#B3277A</color>
+  <color name="look_magenta">#9E2296</color>
+  <color name="look_purple">#8B41B2</color>
+  <color name="look_indigo">#5E51C9</color>
+  <color name="look_blue">#0465AF</color>
+  <color name="look_gray">#5C646D</color>
+  <color name="look_sky_accent">#026E89</color>
+  <color name="look_teal_accent">@color/look_teal</color>
+  <color name="look_green_accent">#095B41</color>
+  <color name="look_mint_accent">#017558</color>
+  <color name="look_lime_accent">#497101</color>
+  <color name="look_olive_accent">@color/look_olive</color>
+  <color name="look_yellow_accent">#746300</color>
+  <color name="look_gold_accent">@color/look_gold</color>
+  <color name="look_peach_accent">#8D5321</color>
+  <color name="look_orange_accent">@color/look_orange</color>
+  <color name="look_brown_accent">@color/look_brown</color>
+  <color name="look_red_accent">@color/look_red</color>
+  <color name="look_pink_accent">@color/look_pink</color>
+  <color name="look_magenta_accent">@color/look_magenta</color>
+  <color name="look_purple_accent">@color/look_purple</color>
+  <color name="look_indigo_accent">@color/look_indigo</color>
+  <color name="look_blue_accent">@color/look_blue</color>
+  <color name="look_gray_accent">@color/look_gray</color>
+</resources>

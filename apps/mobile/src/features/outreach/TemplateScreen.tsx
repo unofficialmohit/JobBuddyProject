@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Alert, StyleSheet, type TextInput, View } from 'react-native';
+import { StyleSheet, type TextInput, View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import {
   TEMPLATE_VARIABLES,
@@ -10,20 +10,23 @@ import {
 } from '@jobbuddy/shared';
 import { fieldErrors } from '@mobile/api/client';
 import {
+  askFirst,
+  BackBar,
   Button,
   EmptyState,
-  ErrorNote,
   Field,
-  ListSkeleton,
+  FormFooter,
+  FormSkeleton,
+  GlassGroup,
+  PressableGlass,
   Screen,
   Segmented,
   Text,
   TextField,
-  Touchable,
 } from '@mobile/components/ui';
 import { useDeleteTemplate, useSaveTemplate, useTemplates } from '@mobile/features/outreach/api';
-import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { tx } from '@mobile/i18n';
+import { formError } from '@mobile/lib/form';
 import type { AppScreen } from '@mobile/navigation/types';
 import { radius, spacing, useTheme } from '@mobile/theme';
 
@@ -87,46 +90,30 @@ function Editor({
     );
 
   const confirmDelete = (id: string) =>
-    Alert.alert(tx('template.deleteTitle', { name: draft.name }), tx('template.deleteBody'), [
-      { text: tx('template.keep'), style: 'cancel' },
-      {
-        text: tx('template.delete'),
-        style: 'destructive',
-        onPress: () =>
-          remove.mutate(id, {
-            onSuccess: () => {
-              toast.success(tx('template.deleted'));
-              onDeleted();
-            },
-          }),
-      },
-    ]);
+    askFirst({
+      title: tx('template.deleteTitle', { name: draft.name }),
+      body: tx('template.deleteBody'),
+      keep: tx('template.keep'),
+      answers: [
+        {
+          label: tx('template.delete'),
+          danger: true,
+          onPress: () =>
+            remove.mutate(id, {
+              onSuccess: () => {
+                toast.success(tx('template.deleted'));
+                onDeleted();
+              },
+            }),
+        },
+      ],
+    });
 
   const labels = { initial: tx('template.kind.initial'), follow_up: tx('template.kind.follow_up') };
-  const footer = (
-    <>
-      {draft.id ? (
-        <Button
-          variant="ghost"
-          label={tx('template.delete')}
-          onPress={() => confirmDelete(draft.id as string)}
-          busy={remove.isPending}
-        />
-      ) : null}
-      <Button
-        label={save.isPending ? tx('template.saving') : draft.id ? tx('template.save') : tx('template.create')}
-        onPress={submit}
-        busy={save.isPending}
-        disabled={!dirty || !!unknown.length || !draft.name.trim() || !draft.body.trim()}
-      />
-    </>
-  );
-
   return (
     <Screen
       preset="form"
       edges={['top', 'bottom']}
-      footer={footer}
       header={<BackBar title={draft.id ? tx('template.editTitle') : tx('template.newTitle')} onBack={onBack} />}
     >
       <View style={styles.form}>
@@ -176,22 +163,22 @@ function Editor({
           maxLength={5000}
         />
         <Field label={tx('template.insert')} hint={hint ?? tx('template.insertHint')}>
-          <View style={styles.chips}>
+          <GlassGroup style={styles.chips}>
             {VARIABLES.map(v => (
-              <Touchable
+              <PressableGlass
                 key={v}
                 accessibilityRole="button"
                 accessibilityLabel={`${tx('template.insert')} ${v}`}
                 onPress={() => insert(v)}
-                pressedStyle={{ backgroundColor: colors.muted }}
-                style={[styles.chip, { borderColor: colors.input, backgroundColor: colors.card }]}
+                corner={radius.md}
+                hitSlop={4}
+                glassStyle={styles.chip}
               >
                 <Text variant="small">{`{{${v}}}`}</Text>
-              </Touchable>
+              </PressableGlass>
             ))}
-          </View>
+          </GlassGroup>
         </Field>
-        <ErrorNote error={Object.keys(errors).length ? null : (save.error ?? remove.error)} />
         <Field label={tx('template.preview')}>
           <View style={[styles.preview, { borderColor: colors.border, backgroundColor: colors.card }]}>
             <Text variant="bodyMedium" color={draft.kind === 'initial' ? 'text' : 'textDim'}>
@@ -203,6 +190,22 @@ function Editor({
           </View>
         </Field>
       </View>
+      <FormFooter
+        label={save.isPending ? tx('template.saving') : draft.id ? tx('template.save') : tx('template.create')}
+        onSubmit={submit}
+        busy={save.isPending}
+        disabled={!dirty || !!unknown.length || !draft.name.trim() || !draft.body.trim()}
+        error={formError(save.error) ?? remove.error}
+      >
+        {draft.id ? (
+          <Button
+            variant="danger"
+            label={tx('template.delete')}
+            onPress={() => confirmDelete(draft.id as string)}
+            busy={remove.isPending}
+          />
+        ) : null}
+      </FormFooter>
     </Screen>
   );
 }
@@ -224,7 +227,7 @@ export function TemplateScreen({ navigation, route }: AppScreen<'Template'>) {
   if (isPending)
     return (
       <Screen edges={['top', 'bottom']} header={<BackBar title="" onBack={navigation.goBack} />}>
-        <ListSkeleton />
+        <FormSkeleton />
       </Screen>
     );
   const t = data?.find(x => x.id === id);
@@ -249,13 +252,12 @@ export function TemplateScreen({ navigation, route }: AppScreen<'Template'>) {
 const styles = StyleSheet.create({
   form: { gap: spacing.lg },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  chip: {
-    minHeight: 40,
-    borderWidth: 1,
+  chip: { minHeight: 40, paddingHorizontal: spacing.sm, justifyContent: 'center' },
+  preview: {
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.md,
     borderCurve: 'continuous',
-    paddingHorizontal: spacing.sm,
-    justifyContent: 'center',
+    padding: spacing.md,
+    gap: spacing.sm,
   },
-  preview: { borderWidth: 1, borderRadius: radius.lg, borderCurve: 'continuous', padding: spacing.md, gap: spacing.sm },
 });

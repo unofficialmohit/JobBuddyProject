@@ -3,6 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { X } from '@mobile/components/ui/icons';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { Field, outline } from '@mobile/components/ui/Field';
+import { Glass, GlassGroup, PressableGlass } from '@mobile/components/ui/Glass';
 import { Text } from '@mobile/components/ui/Text';
 import { Touchable } from '@mobile/components/ui/Touchable';
 import { tx } from '@mobile/i18n';
@@ -36,7 +37,7 @@ export function ChipInput({ label, hint, error, value, onChange, placeholder }: 
   };
   return (
     <Field label={label} hint={hint} error={error}>
-      <View style={[styles.box, { backgroundColor: colors.card }, outline(colors, focused, error)]}>
+      <Glass style={[styles.box, outline(colors, focused, error)]}>
         {value.map(v => (
           <Animated.View
             key={v}
@@ -74,12 +75,12 @@ export function ChipInput({ label, hint, error, value, onChange, placeholder }: 
           returnKeyType="done"
           style={[styles.input, { color: colors.text }]}
         />
-      </View>
+      </Glass>
     </Field>
   );
 }
 
-/** Choose any number of options (work mode, job type, weekdays). */
+/** Choose any number of options (work mode, job type, weekdays): glass, in the app's colour once picked. */
 export function ToggleChips<T extends string | number>({
   options,
   labels,
@@ -98,11 +99,11 @@ export function ToggleChips<T extends string | number>({
   const { colors } = useTheme();
   return (
     <Field label={label} error={error}>
-      <View style={styles.row} accessibilityRole="none">
+      <GlassGroup style={styles.row} accessibilityRole="none">
         {options.map(o => {
           const on = value.includes(o);
           return (
-            <Touchable
+            <PressableGlass
               key={String(o)}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: on }}
@@ -112,23 +113,22 @@ export function ToggleChips<T extends string | number>({
                 haptics.selection();
                 onChange(on ? value.filter(v => v !== o) : [...value, o]);
               }}
-              style={[
-                styles.toggle,
-                { borderColor: on ? colors.primary : colors.input, backgroundColor: on ? colors.primary : colors.card },
-              ]}
+              tint={on ? colors.fill : undefined}
+              corner={radius.md}
+              glassStyle={styles.toggle}
             >
-              <Text variant="smallMedium" color={on ? 'onPrimary' : 'text'} blend>
+              <Text variant="smallMedium" color={on ? 'onFill' : 'text'} blend>
                 {labels[o]}
               </Text>
-            </Touchable>
+            </PressableGlass>
           );
         })}
-      </View>
+      </GlassGroup>
     </Field>
   );
 }
 
-/** Pick exactly one (tabs above a list). The raised part slides to the choice. */
+/** Pick exactly one (tabs above a list). The piece of glass slides to the choice. */
 export function Segmented<T extends string>({
   options,
   labels,
@@ -140,7 +140,7 @@ export function Segmented<T extends string>({
   value: T;
   onChange: (v: T) => void;
 }) {
-  const { colors, dark } = useTheme();
+  const { colors } = useTheme();
   const reduce = useReducedMotion();
   return (
     <View style={[styles.segment, { backgroundColor: colors.muted }]}>
@@ -149,7 +149,6 @@ export function Segmented<T extends string>({
           style={[
             styles.pill,
             {
-              backgroundColor: dark ? colors.input : colors.card,
               width: `${100 / options.length}%`,
               transform: [{ translateX: `${100 * options.indexOf(value)}%` }],
               transitionProperty: 'transform',
@@ -157,7 +156,9 @@ export function Segmented<T extends string>({
               transitionTimingFunction: transition.inOut,
             },
           ]}
-        />
+        >
+          <Glass style={styles.lens} />
+        </Animated.View>
         {options.map(o => (
           <Touchable
             key={o}
@@ -184,9 +185,7 @@ export function Segmented<T extends string>({
 const styles = StyleSheet.create({
   box: {
     minHeight: TOUCH,
-    borderWidth: 1,
     borderRadius: radius.md,
-    borderCurve: 'continuous',
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
@@ -204,24 +203,11 @@ const styles = StyleSheet.create({
   },
   input: { flexGrow: 1, minWidth: 120, minHeight: 36, fontFamily: fonts.regular, fontSize: 16, paddingHorizontal: 6 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  toggle: {
-    minHeight: 40,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    justifyContent: 'center',
-  },
+  toggle: { minHeight: 40, paddingHorizontal: 14, justifyContent: 'center' },
   segment: { borderRadius: radius.md, borderCurve: 'continuous', padding: 3 },
   segmentItems: { flexDirection: 'row' },
-  pill: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: radius.md - 3,
-    borderCurve: 'continuous',
-    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.12)',
-  },
+  pill: { position: 'absolute', top: 0, bottom: 0, left: 0 },
+  lens: { flex: 1, borderRadius: radius.md - 3 },
   segmentItem: {
     flex: 1,
     minHeight: 40,

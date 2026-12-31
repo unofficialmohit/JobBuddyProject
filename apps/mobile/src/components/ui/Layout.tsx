@@ -1,43 +1,74 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Switch, View, type ViewStyle } from 'react-native';
+import { StyleSheet, Switch, View, type StyleProp, type SwitchProps, type ViewStyle } from 'react-native';
+import { GlassGroup } from '@mobile/components/ui/Glass';
 import { ChevronRight } from '@mobile/components/ui/icons';
 import { Text } from '@mobile/components/ui/Text';
-import { Touchable } from '@mobile/components/ui/Touchable';
-import { radius, spacing, TOUCH, useTheme } from '@mobile/theme';
+import { Touchable, type TouchableProps } from '@mobile/components/ui/Touchable';
+import { spacing, TOUCH, useTheme } from '@mobile/theme';
 import { SCROLL_DELAY } from '@mobile/theme/motion';
 
 /**
- * The title row of a screen: a back button on the left, the title, actions on the right, all on one centre line at any
- * text size. It goes into `Screen` as its `header`, so it stays in place; what explains the screen is content.
+ * The title row of a screen: a back button on the left, the title, actions on the right (round glass), all on one centre
+ * line at any text size. It goes into `Screen` as its `header`, so it stays in place; what explains the screen is content.
+ * `tab`: the screen of a tab; `inner`: one opened from another; `small`: one whose page starts with a heading of its own.
  */
-export function Header({ title, left, right }: { title: string; left?: ReactNode; right?: ReactNode }) {
+export function Header({
+  title,
+  left,
+  right,
+  size = left ? 'inner' : 'tab',
+}: {
+  title: string;
+  left?: ReactNode;
+  right?: ReactNode;
+  size?: keyof typeof TITLE;
+}) {
   return (
     <View style={styles.header}>
       {left}
-      <Text variant="title" accessibilityRole="header" numberOfLines={2} style={styles.headerTitle}>
+      <Text
+        variant={TITLE[size]}
+        accessibilityRole="header"
+        numberOfLines={size === 'small' ? 1 : 2}
+        style={styles.headerTitle}
+      >
         {title}
       </Text>
-      {right ? <View style={styles.right}>{right}</View> : null}
+      {right ? <GlassGroup style={styles.right}>{right}</GlassGroup> : null}
     </View>
   );
 }
 
-/** A titled group of content. */
+const TITLE = { tab: 'title', inner: 'barTitle', small: 'subheading' } as const;
+
+/**
+ * A titled part of a page. `rows`: what follows is rows, which bring their own space. `quiet`: rows that speak for
+ * themselves (settings, facts), so their title is only a small grey name.
+ */
 export function Section({
   title,
   right,
+  rows = false,
+  quiet = false,
   children,
   style,
 }: {
   title: string;
   right?: ReactNode;
+  rows?: boolean;
+  quiet?: boolean;
   children: ReactNode;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={[styles.section, style]}>
+    <View style={[styles.section, (rows || quiet) && styles.sectionOfRows, style]}>
       <View style={styles.sectionHead}>
-        <Text variant="heading" accessibilityRole="header">
+        <Text
+          variant={quiet ? 'smallMedium' : 'heading'}
+          color={quiet ? 'textDim' : 'text'}
+          accessibilityRole="header"
+          style={styles.shrink}
+        >
           {title}
         </Text>
         {right}
@@ -48,76 +79,81 @@ export function Section({
 }
 
 /**
- * A tappable row in a list; the whole row is the target. Without onPress it is a plain card, and its content stays
- * reachable for screen readers piece by piece (iOS reads an accessible view as one element, buttons in it included).
+ * One row of a list: plain text on the page with a thin line under it, no box. It reaches into the page's side padding,
+ * so a press lights up the full width. Without onPress its content stays reachable for screen readers piece by piece
+ * (iOS reads an accessible view as one element, buttons in it included).
  */
 export function Row({
+  mark,
+  opens = false,
   onPress,
   children,
-  accessibilityLabel,
-  selected,
-}: {
-  onPress?: () => void;
+  ...rest
+}: Omit<TouchableProps, 'style' | 'children'> & {
+  /** a small icon or dot in front of the text */
+  mark?: ReactNode;
+  /** shows an arrow, for settings: a tap opens another screen */
+  opens?: boolean;
   children: ReactNode;
-  accessibilityLabel?: string;
-  selected?: boolean;
 }) {
   const { colors } = useTheme();
+  const line = (
+    <View style={[styles.rowLine, { borderBottomColor: colors.border }]}>
+      {mark ? <View style={styles.mark}>{mark}</View> : null}
+      <View style={styles.rowText}>{children}</View>
+      {opens ? <ChevronRight size={18} color={colors.textDim} /> : null}
+    </View>
+  );
+  if (!onPress) return <View style={styles.row}>{line}</View>;
   return (
     <Touchable
+      accessibilityRole="button"
+      {...rest}
       onPress={onPress}
-      disabled={!onPress}
-      accessible={Boolean(onPress)}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={accessibilityLabel}
-      sink={0.985} // a wide card moves as far at its edges as a button does
+      sink={1} // as wide as the page: it lights up, the row stays still
       unstable_pressDelay={SCROLL_DELAY}
-      style={[styles.row, { backgroundColor: selected ? colors.accent : colors.card, borderColor: colors.border }]}
+      pressedColor={colors.muted}
+      style={styles.row}
     >
-      {children}
+      {line}
     </Touchable>
   );
 }
 
-/** Rows that belong together, in one rounded card with thin lines between them. */
-export function Group({ children }: { children: ReactNode }) {
+/** Names and their values, one pair to a line. */
+export function Facts({ facts }: { facts: [name: string, value: string][] }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <View style={styles.groupRows}>{children}</View>
+    <View>
+      {facts.map(([name, value]) => (
+        <View
+          key={name}
+          accessible
+          accessibilityLabel={`${name}: ${value}`}
+          style={[styles.fact, { borderBottomColor: colors.border }]}
+        >
+          <Text variant="small" color="textDim" style={styles.factName}>
+            {name}
+          </Text>
+          <Text variant="smallMedium" style={styles.factValue}>
+            {value}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
 
-/** A row of a `Group` that opens something: a small mark on the left, an arrow on the right. */
-export function GroupRow({
-  mark,
-  onPress,
-  accessibilityLabel,
-  children,
-}: {
-  mark: ReactNode;
-  onPress: () => void;
-  accessibilityLabel: string;
-  children: ReactNode;
-}) {
-  const { colors } = useTheme();
+/** The phone's own switch in the app's colours. */
+export function Toggle(props: SwitchProps) {
+  const { colors, dark } = useTheme();
+  const darkThumb = props.value ? colors.text : colors.textDim; // the page's own dark colour would hide it
   return (
-    <Touchable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      sink={1} // part of a card: it lights up, the card stays still
-      unstable_pressDelay={SCROLL_DELAY}
-      pressedStyle={{ backgroundColor: colors.muted }}
-      style={styles.groupRow}
-    >
-      <View style={styles.mark}>{mark}</View>
-      <View style={[styles.groupBody, { borderTopColor: colors.border }]}>
-        <View style={styles.flex}>{children}</View>
-        <ChevronRight size={18} color={colors.textDim} />
-      </View>
-    </Touchable>
+    <Switch
+      trackColor={{ true: colors.primary, false: colors.input }}
+      thumbColor={dark ? darkThumb : colors.card}
+      {...props}
+    />
   );
 }
 
@@ -134,8 +170,6 @@ export function SwitchRow({
   onChange: (v: boolean) => void;
   disabled?: boolean;
 }) {
-  const { colors, dark } = useTheme();
-  const darkThumb = value ? colors.text : colors.textDim; // the card's own dark colour would hide it
   return (
     <Touchable
       sink={1} // the switch itself is what moves
@@ -155,53 +189,45 @@ export function SwitchRow({
           </Text>
         ) : null}
       </View>
-      <Switch
-        value={value}
-        onValueChange={onChange}
-        disabled={disabled}
-        trackColor={{ true: colors.primary, false: colors.input }}
-        thumbColor={dark ? darkThumb : colors.card}
-        importantForAccessibility="no"
-      />
+      <Toggle value={value} onValueChange={onChange} disabled={disabled} importantForAccessibility="no" />
     </Touchable>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
+  shrink: { flexShrink: 1 },
   // as tall as a button, so a title sits at the same height with and without buttons beside it
   header: { flexDirection: 'row', alignItems: 'center', minHeight: TOUCH, marginBottom: spacing.xxs },
   headerTitle: { flex: 1 },
   right: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center', marginLeft: spacing.sm },
   section: { gap: spacing.sm, marginTop: spacing.xl },
+  sectionOfRows: { gap: 0 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  row: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    padding: spacing.md,
-    minHeight: TOUCH,
-  },
-  group: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-  },
-  // every row draws the line above it; the first one is pushed out of the card
-  groupRows: { marginTop: -StyleSheet.hairlineWidth },
-  groupRow: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm, paddingLeft: spacing.md },
-  mark: { width: 32, alignItems: 'center', justifyContent: 'center' },
-  groupBody: {
-    flex: 1,
+  // edge to edge; the line starts where the text does, as in the job list
+  row: { marginHorizontal: -spacing.md, paddingLeft: spacing.md },
+  rowLine: {
     minHeight: TOUCH + spacing.xxs,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
     paddingVertical: spacing.sm,
-    paddingRight: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingRight: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  rowText: { flex: 1, minWidth: 0, gap: 2 },
+  mark: { width: 24, alignItems: 'center' },
+  fact: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    marginRight: -spacing.md,
+    paddingRight: spacing.md,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  factName: { flexShrink: 0, maxWidth: '55%' },
+  factValue: { flex: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: TOUCH },
   dim: { opacity: 0.55 },
 });

@@ -1,12 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { Bookmark, ExternalLink, History, Sparkles } from '@mobile/components/ui/icons';
+import { Bookmark, ExternalLink, History } from '@mobile/components/ui/icons';
 import Animated from 'react-native-reanimated';
 import { PASTED_JOB_URL, skillLabel, type JobDetail, type MatchAction, type MatchReason } from '@jobbuddy/shared';
-import { Button, ErrorNote, FoldSection, IconButton, Later, Section, Skeleton, Text } from '@mobile/components/ui';
+import {
+  BackBar,
+  Button,
+  ErrorNote,
+  FoldSection,
+  GlassGroup,
+  IconButton,
+  Later,
+  LoadError,
+  Screen,
+  Section,
+  Skeleton,
+  Text,
+} from '@mobile/components/ui';
 import { FIT_COLOR } from '@mobile/components/ui/Status';
 import { useProfile, useSettings } from '@mobile/features/account/api';
-import { BackBar } from '@mobile/features/jobs/BackBar';
 import { JobCampaignAction } from '@mobile/features/jobs/JobCampaignAction';
 import { JobContacts } from '@mobile/features/jobs/JobContacts';
 import { BlockCompany, BlockedNote } from '@mobile/features/jobs/BlockCompany';
@@ -14,12 +26,12 @@ import { JobResume } from '@mobile/features/jobs/JobResume';
 import { ResumeMatch } from '@mobile/features/jobs/ResumeMatch';
 import { useAiScore, useJob, useJobAction, useJobDetails } from '@mobile/features/jobs/api';
 import { sourceName } from '@mobile/features/jobs/labels';
+import { WordList } from '@mobile/features/jobs/WordList';
 import { tx } from '@mobile/i18n';
 import { ago, postedOn, salary, tidyText, WORK_MODE_LABEL } from '@mobile/lib/format';
 import { haptics } from '@mobile/lib/haptics';
 import type { AppScreen } from '@mobile/navigation/types';
-import { Screen } from '@mobile/components/ui';
-import { radius, spacing, useTheme } from '@mobile/theme';
+import { spacing, useTheme } from '@mobile/theme';
 import { appear } from '@mobile/theme/motion';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 import { leave, openOrBack } from '@mobile/navigation/actions';
@@ -42,35 +54,6 @@ function Reasons({ reasons }: { reasons: MatchReason[] }) {
           </Text>
         </View>
       ))}
-    </View>
-  );
-}
-
-function SkillList({ label, skills, matched }: { label: string; skills: string[]; matched: boolean }) {
-  const { colors } = useTheme();
-  if (!skills.length) return null;
-  return (
-    <View style={styles.skillGroup}>
-      <Text variant="small" color="textDim">
-        {label}
-      </Text>
-      <View style={styles.chips}>
-        {skills.map(s => (
-          <View
-            key={s}
-            style={[
-              styles.chip,
-              matched
-                ? { backgroundColor: colors.accent }
-                : { borderColor: colors.input, borderWidth: 1, borderStyle: 'dashed' },
-            ]}
-          >
-            <Text variant="caption" color={matched ? 'onAccent' : 'textDim'}>
-              {skillLabel(s)}
-            </Text>
-          </View>
-        ))}
-      </View>
     </View>
   );
 }
@@ -105,7 +88,6 @@ function AiFit({ job }: { job: JobDetail }) {
           label={
             score.isPending ? tx('jobDetail.aiScoring') : ai ? tx('jobDetail.aiScoreAgain') : tx('jobDetail.aiScore')
           }
-          icon={Sparkles}
           variant="outline"
           size="sm"
           busy={score.isPending}
@@ -139,7 +121,7 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
 
   if (!job) {
     return (
-      <Screen header={<BackBar title="" onBack={back} />}>
+      <Screen header={<BackBar small title="" onBack={back} />}>
         {isPending ? (
           <View style={styles.gap} accessibilityLabel={tx('common.loading')} accessible>
             <Skeleton height={28} width="70%" />
@@ -147,7 +129,7 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
             <Skeleton height={180} />
           </View>
         ) : (
-          <ErrorNote error={error ?? new Error(tx('jobDetail.notFound'))} />
+          <LoadError error={error ?? new Error(tx('jobDetail.notFound'))} onRetry={() => void refetch()} />
         )}
       </Screen>
     );
@@ -182,6 +164,7 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
       footer={<JobCampaignAction jobId={job.id} />}
       header={
         <BackBar
+          small
           title={job.company}
           onBack={back}
           right={
@@ -198,7 +181,7 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
       }
     >
       <View style={styles.head}>
-        <Text variant="heading" accessibilityRole="header">
+        <Text variant="barTitle" accessibilityRole="header">
           {job.title}
         </Text>
         {facts.length ? (
@@ -211,7 +194,7 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
             {otherCurrency}
           </Text>
         ) : null}
-        <View style={styles.actions}>
+        <GlassGroup style={styles.actions}>
           <Animated.View key={match.status} entering={act.isIdle ? undefined : appear} style={styles.marks}>
             {match.status === 'new' ? (
               <>
@@ -244,7 +227,7 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
               onPress={() => void Linking.openURL(job.url)}
             />
           )}
-        </View>
+        </GlassGroup>
         <ErrorNote error={act.error} />
         {job.companyBlocked ? <BlockedNote job={job} /> : null}
       </View>
@@ -260,8 +243,8 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
             summaryColor={FIT_COLOR[match.bucket]}
           >
             <Reasons reasons={match.reasons} />
-            <SkillList label={tx('jobDetail.skillsAsked')} skills={match.matchedSkills} matched />
-            <SkillList label={tx('jobDetail.skillsMissing')} skills={match.missingSkills} matched={false} />
+            <WordList title={tx('jobDetail.skillsAsked')} words={match.matchedSkills.map(skillLabel)} />
+            <WordList dim title={tx('jobDetail.skillsMissing')} words={match.missingSkills.map(skillLabel)} />
           </FoldSection>
           <AiFit job={job} />
           <JobResume jobId={job.id} />
@@ -299,14 +282,13 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
               {description}
             </Text>
             {long ? (
-              <View style={styles.more}>
-                <Button
-                  label={showFull ? tx('jobDetail.showLess') : tx('jobDetail.showWhole')}
-                  variant="ghost"
-                  size="sm"
-                  onPress={() => setShowFull(v => !v)}
-                />
-              </View>
+              <Button
+                label={showFull ? tx('jobDetail.showLess') : tx('jobDetail.showWhole')}
+                variant="ghost"
+                size="sm"
+                edge="left"
+                onPress={() => setShowFull(v => !v)}
+              />
             ) : null}
           </Section>
         ) : null}
@@ -331,8 +313,4 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   points: { minWidth: 48, textAlign: 'right' },
-  skillGroup: { gap: 6 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { borderRadius: radius.sm, paddingHorizontal: spacing.xs, paddingVertical: 2 },
-  more: { alignItems: 'flex-start' },
 });

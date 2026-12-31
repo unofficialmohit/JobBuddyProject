@@ -2,7 +2,6 @@
 export const systemArea = {
   system: {
     title: '系统',
-    intro: 'JobBuddy 背后各服务的实时状态。点按其中一项可查看它的日志。',
     node: 'Node 服务器',
     python: 'Python 运行时',
     checking: '正在检查…',

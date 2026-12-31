@@ -2,14 +2,23 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import { contactInputSchema } from '@jobbuddy/shared';
-import { Button, ErrorNote, RadioRow, Screen, Section, Skeleton, Text, TextField } from '@mobile/components/ui';
+import {
+  BackBar,
+  FormFooter,
+  LoadError,
+  RadioRow,
+  Screen,
+  Section,
+  Skeleton,
+  Text,
+  TextField,
+} from '@mobile/components/ui';
 import { CampaignForm } from '@mobile/features/campaigns/CampaignForm';
 import { useAddContact } from '@mobile/features/contacts/api';
-import { BackBar } from '@mobile/features/jobs/BackBar';
 import { useJob, useJobCampaigns, useJobContacts } from '@mobile/features/jobs/api';
 import { useCampaigns, useDraft } from '@mobile/features/outreach/api';
 import { tx } from '@mobile/i18n';
-import { mergedErrors, zodErrors } from '@mobile/lib/form';
+import { formError, mergedErrors, zodErrors } from '@mobile/lib/form';
 import { leave } from '@mobile/navigation/actions';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing } from '@mobile/theme';
@@ -21,7 +30,7 @@ export function AddToCampaignScreen({ route, navigation }: AppScreen<'AddToCampa
   const { jobId } = route.params;
   const { data: job } = useJob(jobId);
   const { data: joined } = useJobCampaigns(jobId);
-  const { data: campaigns, isPending: loadingCampaigns, error: campaignsError } = useCampaigns();
+  const { data: campaigns, isPending: loadingCampaigns, error: campaignsError, refetch } = useCampaigns();
   const { data: contacts, isPending: loadingContacts } = useJobContacts(jobId);
   const addContact = useAddContact();
   const draft = useDraft();
@@ -74,12 +83,13 @@ export function AddToCampaignScreen({ route, navigation }: AppScreen<'AddToCampa
 
   const e = mergedErrors(local, addContact.error);
   const back = () => leave(navigation);
+  const ready = !!chosenCampaign && (manual ? !!email.trim() : !!chosenRecipient);
 
   let body;
   if (loadingCampaigns) {
     body = <Skeleton height={120} />;
   } else if (campaignsError) {
-    body = <ErrorNote error={campaignsError} />;
+    body = <LoadError error={campaignsError} onRetry={() => void refetch()} />;
   } else if (!active.length) {
     body = (
       <Section title={tx('addCampaign.createTitle')}>
@@ -99,8 +109,8 @@ export function AddToCampaignScreen({ route, navigation }: AppScreen<'AddToCampa
   } else {
     body = (
       <>
-        <Section title={tx('addCampaign.pickCampaign')}>
-          <View style={styles.gap} accessibilityRole="radiogroup">
+        <Section rows title={tx('addCampaign.pickCampaign')}>
+          <View accessibilityRole="radiogroup">
             {active.map(c => (
               <RadioRow
                 key={c.id}
@@ -108,18 +118,16 @@ export function AddToCampaignScreen({ route, navigation }: AppScreen<'AddToCampa
                 selected={c.id === chosenCampaign}
                 onPress={() => setCampaignId(c.id)}
               >
-                <Text variant="bodyMedium" numberOfLines={1}>
-                  {c.name}
-                </Text>
+                <Text numberOfLines={1}>{c.name}</Text>
               </RadioRow>
             ))}
           </View>
         </Section>
-        <Section title={tx('addCampaign.pickRecipient')}>
+        <Section rows title={tx('addCampaign.pickRecipient')}>
           {loadingContacts ? (
             <Skeleton height={56} />
           ) : (
-            <View style={styles.gap} accessibilityRole="radiogroup">
+            <View accessibilityRole="radiogroup">
               {contacts?.map(c => (
                 <RadioRow
                   key={c.id}
@@ -127,9 +135,7 @@ export function AddToCampaignScreen({ route, navigation }: AppScreen<'AddToCampa
                   selected={c.id === chosenRecipient}
                   onPress={() => setRecipient(c.id)}
                 >
-                  <Text variant="bodyMedium" numberOfLines={1}>
-                    {c.email}
-                  </Text>
+                  <Text numberOfLines={1}>{c.email}</Text>
                   <Text variant="small" color="textDim" numberOfLines={1}>
                     {[c.name, c.role].filter(Boolean).join(' · ')}
                     {c.name || c.role ? ' · ' : ''}
@@ -138,12 +144,12 @@ export function AddToCampaignScreen({ route, navigation }: AppScreen<'AddToCampa
                 </RadioRow>
               ))}
               <RadioRow label={tx('addCampaign.enterEmail')} selected={manual} onPress={() => setRecipient(MANUAL)}>
-                <Text variant="bodyMedium">{tx('addCampaign.enterEmail')}</Text>
+                <Text>{tx('addCampaign.enterEmail')}</Text>
               </RadioRow>
             </View>
           )}
           {manual && !loadingContacts ? (
-            <View style={styles.gap}>
+            <View style={styles.person}>
               <TextField
                 label={tx('jobDetail.contacts.email')}
                 placeholder={tx('placeholders.email')}
@@ -165,39 +171,31 @@ export function AddToCampaignScreen({ route, navigation }: AppScreen<'AddToCampa
             </View>
           ) : null}
         </Section>
-        {skipped ? (
-          <View style={styles.gap}>
-            <Text variant="smallMedium" color="danger">
-              {tx('addCampaign.skipped')}
-            </Text>
-            <Text variant="small" color="textDim">
-              {skipped}
-            </Text>
-          </View>
-        ) : null}
-        <ErrorNote error={Object.keys(e).length ? null : (addContact.error ?? draft.error)} />
+        <FormFooter
+          label={busy ? tx('addCampaign.adding') : tx('addCampaign.confirm')}
+          onSubmit={submit}
+          disabled={!ready}
+          busy={busy}
+          error={formError(addContact.error, local) ?? draft.error}
+          note={
+            skipped ? (
+              <View style={styles.gap}>
+                <Text variant="smallMedium" color="danger">
+                  {tx('addCampaign.skipped')}
+                </Text>
+                <Text variant="small" color="textDim">
+                  {skipped}
+                </Text>
+              </View>
+            ) : null
+          }
+        />
       </>
     );
   }
 
-  const ready = !!chosenCampaign && (manual ? !!email.trim() : !!chosenRecipient);
   return (
-    <Screen
-      preset="form"
-      header={<BackBar title={tx('addCampaign.title')} onBack={back} />}
-      edges={['top', 'bottom']}
-      footer={
-        active.length ? (
-          <Button
-            label={busy ? tx('addCampaign.adding') : tx('addCampaign.confirm')}
-            onPress={submit}
-            disabled={!ready}
-            busy={busy}
-            block
-          />
-        ) : undefined
-      }
-    >
+    <Screen preset="form" header={<BackBar title={tx('addCampaign.title')} onBack={back} />} edges={['top', 'bottom']}>
       <View style={styles.body}>
         {job ? <Text color="textDim">{`${job.title} · ${job.company}`}</Text> : null}
         {body}
@@ -209,4 +207,5 @@ export function AddToCampaignScreen({ route, navigation }: AppScreen<'AddToCampa
 const styles = StyleSheet.create({
   body: { gap: spacing.sm, paddingTop: spacing.sm },
   gap: { gap: spacing.xs },
+  person: { gap: spacing.md, marginTop: spacing.md },
 });

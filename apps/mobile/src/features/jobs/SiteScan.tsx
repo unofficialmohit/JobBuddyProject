@@ -8,9 +8,9 @@ import { qk } from '@mobile/api/keys';
 import {
   Button,
   EmptyState,
-  ErrorNote,
   IconButton,
   ListSkeleton,
+  LoadError,
   ProgressBar,
   Segmented,
   Sheet,
@@ -48,8 +48,8 @@ export function SiteScanButton({ refreshing }: { refreshing: boolean }) {
     ) : scan?.state === 'paused' ? (
       <Pause size={11} color={colors.stateQueued} fill={colors.stateQueued} />
     ) : scan?.state === 'done' ? (
-      <View style={[styles.tick, { backgroundColor: colors.primary }]}>
-        <Check size={10} strokeWidth={4} color={colors.onPrimary} />
+      <View style={[styles.tick, { backgroundColor: colors.fill }]}>
+        <Check size={10} strokeWidth={4} color={colors.onFill} />
       </View>
     ) : null;
 
@@ -87,6 +87,12 @@ function headline(scan: SiteScanStatus | undefined): string {
   }
 }
 
+/** Over a thousand sites are sorted again after each one that was read, so this has to be quick: letter by letter. */
+const newest = (a: SiteCheck, b: SiteCheck) => {
+  const [x, y] = [a.checkedAt ?? '', b.checkedAt ?? ''];
+  return x === y ? 0 : x < y ? 1 : -1;
+};
+
 function SiteScanSheet({ scan, onClose }: { scan: SiteScanStatus | undefined; onClose: () => void }) {
   const { colors } = useTheme();
   const checks = useSiteChecks();
@@ -101,12 +107,7 @@ function SiteScanSheet({ scan, onClose }: { scan: SiteScanStatus | undefined; on
     const rank = (s: SiteCheck) => (s.status !== 'waiting' ? 1 : s.name === current ? 0 : 2);
     return shown
       .map((site, i) => ({ site, i, rank: rank(site) }))
-      .sort(
-        (a, b) =>
-          a.rank - b.rank ||
-          (a.rank === 1 ? (b.site.checkedAt ?? '').localeCompare(a.site.checkedAt ?? '') : 0) ||
-          a.i - b.i,
-      )
+      .sort((a, b) => a.rank - b.rank || (a.rank === 1 ? newest(a.site, b.site) : 0) || a.i - b.i)
       .map(x => x.site);
   }, [checks.data, filter, current]);
 
@@ -161,7 +162,7 @@ function SiteScanSheet({ scan, onClose }: { scan: SiteScanStatus | undefined; on
           checks.isPending ? (
             <ListSkeleton rows={8} />
           ) : checks.error ? (
-            <ErrorNote error={checks.error} />
+            <LoadError error={checks.error} onRetry={() => void checks.refetch()} />
           ) : (
             <EmptyState title={tx('siteScan.empty')} />
           )

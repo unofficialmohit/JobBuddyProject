@@ -91,9 +91,11 @@ jobs:
         run: |
           app=apps/mobile/ios/build/Build/Products/Release-iphoneos/JobBuddy.app
           [ -d "$app" ] || { echo "::error::$app was not built"; exit 1; }
+          # Xcode removes the debug names from the program only when it archives
+          xcrun strip -STx "$app/JobBuddy" || echo "::warning::The iPhone app was not stripped"
           mkdir Payload
           cp -R "$app" Payload/
-          zip -qry "JobBuddy-${GITHUB_REF_NAME}-unsigned.ipa" Payload
+          zip -9qry "JobBuddy-${GITHUB_REF_NAME}-unsigned.ipa" Payload
 
       - name: Attach to the release
         env:

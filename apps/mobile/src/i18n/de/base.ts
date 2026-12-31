@@ -10,6 +10,7 @@ export const base = {
     email: { one: 'E-Mail', many: 'E-Mails' },
   },
   common: {
+    back: 'Zurück',
     optional: 'Optional',
     save: 'Speichern',
     cancel: 'Abbrechen',

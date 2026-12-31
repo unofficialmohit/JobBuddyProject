@@ -125,7 +125,7 @@ export const outreachArea = {
     queuedOne: '{{n}} approved email queued, follow-ups included.',
     queuedMany: '{{n}} approved emails queued, follow-ups included.',
     nothingQueued: 'Nothing queued to send.',
-    sendingWindow: 'Sending runs {{start}}–{{end}} on your chosen days.',
+    sendingWindow: 'Sending runs from {{start}} to {{end}} on your chosen days.',
     reviewDrafts: 'Review drafts',
     findJobs: 'Find jobs to email',
     replies: 'Replies',

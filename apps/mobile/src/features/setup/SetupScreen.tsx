@@ -3,10 +3,9 @@ import { StyleSheet, View } from 'react-native';
 import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 import type { OnboardingStatus } from '@jobbuddy/shared';
-import { Button, ListSkeleton, Screen, Text } from '@mobile/components/ui';
+import { Button, FormBackContext, FormSkeleton, Screen, Text } from '@mobile/components/ui';
 import { logout, useMe } from '@mobile/features/account/api';
 import { AiForm } from '@mobile/features/settings/forms/AiForm';
-import { FormBackContext } from '@mobile/features/settings/forms/FormFooter';
 import { ProfileForm } from '@mobile/features/settings/forms/ProfileForm';
 import { ProvidersForm } from '@mobile/features/settings/forms/ProvidersForm';
 import { ResumeForm } from '@mobile/features/settings/forms/ResumeForm';
@@ -34,7 +33,7 @@ export function SetupScreen() {
   if (!data)
     return (
       <Screen>
-        <ListSkeleton />
+        <FormSkeleton />
       </Screen>
     );
 
@@ -57,6 +56,7 @@ export function SetupScreen() {
   return (
     <Screen
       preset="form"
+      edges={['top', 'bottom']}
       scrollRef={page}
       header={
         <>
@@ -65,11 +65,11 @@ export function SetupScreen() {
               <Text variant="caption" color="textDim">
                 {tx('setup.stepOf', { n: index + 1, total: STEPS.length })}
               </Text>
-              <Text variant="title" accessibilityRole="header">
+              <Text variant="barTitle" accessibilityRole="header">
                 {tx(`setup.steps.${step}.title`)}
               </Text>
             </View>
-            <Button variant="ghost" size="sm" label={tx('auth.logout')} onPress={() => void logout()} />
+            <Button variant="ghost" size="sm" edge="right" label={tx('auth.logout')} onPress={() => void logout()} />
           </View>
           <View
             style={styles.bar}
