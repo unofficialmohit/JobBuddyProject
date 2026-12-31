@@ -1,9 +1,8 @@
-import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { JobsScreen } from '@web/features/jobs/jobs-screen';
-import { tx } from '@web/i18n';
+import { pageTitle } from '@web/i18n/request';
 
-export const generateMetadata = (): Metadata => ({ title: tx('meta.jobs') });
+export const generateMetadata = pageTitle('jobs');
 
 export default function Page() {
   return (

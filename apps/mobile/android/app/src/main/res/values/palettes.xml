@@ -1,6 +1,6 @@
 <resources>
   <!--
-    The colours of Settings, Theme (src/theme/palettes.ts; green: src/theme/colors.ts, and brand_pine for its icon). Icon
+    The colours of Settings, Theme (packages/shared/src/look/palettes.ts; green: colors.ts, and brand_pine for its icon). Icon
     and start-up screen stand on the eighth step, or on the fourth of a bright palette, and the app's own splash carries
     on from that. The buttons of system dialogs are words: the eighth step, and the fourth in the dark theme.
   -->

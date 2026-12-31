@@ -21,6 +21,7 @@ import type {
   EmailView,
   JobCampaign,
   MailMessage,
+  RephraseInput,
   ReplyInput,
   ResumeMatch,
   SuppressionView,
@@ -144,6 +145,13 @@ export const useComposeEmail = (jobId: string) =>
   useMutation({
     mutationFn: async (request: ComposeRequest) =>
       (await api<{ email: ComposedEmail }>(`/jobs/${jobId}/compose`, { method: 'POST', body: request })).email,
+  });
+
+/** Has the user's AI write a drafted email in other words. */
+export const useRephraseEmail = (jobId: string) =>
+  useMutation({
+    mutationFn: async (input: RephraseInput) =>
+      (await api<{ email: RephraseInput }>(`/jobs/${jobId}/rephrase`, { method: 'POST', body: input })).email,
   });
 
 /** Send one email for a job right now, outside any campaign. */

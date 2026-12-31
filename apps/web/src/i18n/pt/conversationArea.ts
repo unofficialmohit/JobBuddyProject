@@ -65,7 +65,7 @@ export const conversationArea = {
     blockTitle: 'Bloquear {{company}}?',
     blockBody:
       'As vagas dela, inclusive as novas, deixam de aparecer nas suas listas. Você pode desbloquear aqui ou nos Ajustes.',
-    cancelWaiting: 'Cancelar também {{count}} na fila de envio',
+    blockCancel: 'Bloquear e cancelar {{count}}',
     blockedToast: '{{company}} foi bloqueada',
     blockedCancelled: '{{company}} foi bloqueada, envio cancelado: {{count}}',
     blockedNote: 'Você bloqueou {{company}}. As vagas dela não aparecem nas suas listas.',

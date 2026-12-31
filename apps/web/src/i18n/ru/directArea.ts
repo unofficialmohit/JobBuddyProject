@@ -30,6 +30,9 @@ export const directArea = {
       },
     },
     compose: {
+      rephrase: 'Перефразировать с ИИ',
+      rephrasing: 'Перефразирую…',
+      rephrased: 'Готово. Проверьте перед отправкой.',
       alreadyEmailed: 'Уже писали',
       button: 'Отправить письмо',
       title: 'Отправить письмо по этой вакансии',

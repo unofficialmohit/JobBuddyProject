@@ -1,9 +1,8 @@
-import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { CampaignsScreen } from '@web/features/outreach/campaigns-screen';
-import { tx } from '@web/i18n';
+import { pageTitle } from '@web/i18n/request';
 
-export const generateMetadata = (): Metadata => ({ title: tx('meta.campaigns') });
+export const generateMetadata = pageTitle('campaigns');
 
 export default function Page() {
   return (

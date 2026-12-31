@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import type { JobSourceStatus } from '@jobbuddy/shared';
 import { cn } from 'cn';
-import { ErrorNote } from '@web/components/common/empty-state';
+import { LoadError } from '@web/components/common/empty-state';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { Switch } from '@web/components/ui/switch';
 import { useJobSources, useSetDisabledSources } from '@web/features/jobs/api';
@@ -42,11 +42,12 @@ const DOT: Record<Health, string> = {
 
 /** Turn job sources on or off, and see which ones are failing so they can be fixed. */
 export function JobSources() {
-  const { data, isPending, error } = useJobSources();
+  const query = useJobSources();
+  const { data, isPending } = query;
   const save = useSetDisabledSources();
 
   if (isPending) return <Skeleton className="h-96" />;
-  if (!data) return <ErrorNote error={error} />;
+  if (!data) return <LoadError query={query} />;
 
   const failing = data.filter(s => sourceHealth(s).health === 'failed').length;
   const toggle = (source: JobSourceStatus['source'], on: boolean) => {

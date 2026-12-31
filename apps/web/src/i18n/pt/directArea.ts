@@ -30,6 +30,9 @@ export const directArea = {
       },
     },
     compose: {
+      rephrase: 'Reescrever com IA',
+      rephrasing: 'Reescrevendo…',
+      rephrased: 'Reescrito. Revise antes de enviar.',
       alreadyEmailed: 'Já contatado',
       button: 'Enviar e-mail',
       title: 'Enviar um e-mail para esta vaga',

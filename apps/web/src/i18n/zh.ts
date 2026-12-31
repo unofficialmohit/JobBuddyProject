@@ -1,5 +1,8 @@
 import { accountArea } from '@web/i18n/zh/accountArea';
 import { base } from '@web/i18n/zh/base';
+import { askArea } from '@web/i18n/zh/ask';
+import { lookArea } from '@web/i18n/zh/look';
+import { siteScanArea } from '@web/i18n/zh/siteScan';
 import { contactsArea } from '@web/i18n/zh/contactsArea';
 import { conversationArea } from '@web/i18n/zh/conversationArea';
 import { directArea } from '@web/i18n/zh/directArea';
@@ -16,6 +19,9 @@ import type { Strings } from '@web/i18n/types';
 /** Simplified Chinese strings. */
 export const zh = {
   ...base,
+  ...askArea,
+  ...lookArea,
+  ...siteScanArea,
   ...jobsArea,
   ...contactsArea,
   ...outreachArea,

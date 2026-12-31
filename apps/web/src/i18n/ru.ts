@@ -1,5 +1,8 @@
 import { accountArea } from '@web/i18n/ru/accountArea';
 import { base } from '@web/i18n/ru/base';
+import { askArea } from '@web/i18n/ru/ask';
+import { lookArea } from '@web/i18n/ru/look';
+import { siteScanArea } from '@web/i18n/ru/siteScan';
 import { contactsArea } from '@web/i18n/ru/contactsArea';
 import { conversationArea } from '@web/i18n/ru/conversationArea';
 import { directArea } from '@web/i18n/ru/directArea';
@@ -16,6 +19,9 @@ import type { Strings } from '@web/i18n/types';
 /** Russian strings. */
 export const ru = {
   ...base,
+  ...askArea,
+  ...lookArea,
+  ...siteScanArea,
   ...jobsArea,
   ...contactsArea,
   ...outreachArea,

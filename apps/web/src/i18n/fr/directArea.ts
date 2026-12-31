@@ -30,6 +30,9 @@ export const directArea = {
       },
     },
     compose: {
+      rephrase: "Reformuler avec l'IA",
+      rephrasing: 'Reformulation…',
+      rephrased: "Reformulé. Relisez avant d'envoyer.",
       alreadyEmailed: 'Déjà contacté',
       button: 'Envoyer un e-mail',
       title: 'Envoyer un e-mail pour cette offre',

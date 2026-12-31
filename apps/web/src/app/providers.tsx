@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
 import { createContext, use, useState } from 'react';
+import { ConfirmModal } from '@web/components/ui/confirm-modal';
 import { Toaster } from '@web/components/ui/sonner';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { applyLanguage, LANGUAGE_COOKIE } from '@web/i18n';
@@ -50,7 +51,8 @@ export function Providers({ language: initial, children }: { language: Language;
             <div key={language} className="contents">
               {children}
             </div>
-            <Toaster position="bottom-right" />
+            <ConfirmModal />
+            <Toaster />
           </TooltipProvider>
         </LanguageContext>
       </QueryClientProvider>

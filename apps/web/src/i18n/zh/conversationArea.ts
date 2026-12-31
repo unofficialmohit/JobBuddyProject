@@ -62,7 +62,7 @@ export const conversationArea = {
     block: '屏蔽公司',
     blockTitle: '屏蔽 {{company}}？',
     blockBody: '它的职位（包括新职位）将不再出现在你的列表中。你可以在这里或设置中取消屏蔽。',
-    cancelWaiting: '同时取消等待发送的 {{count}}',
+    blockCancel: '屏蔽并取消 {{count}}',
     blockedToast: '已屏蔽 {{company}}',
     blockedCancelled: '已屏蔽 {{company}}，并取消了 {{count}}',
     blockedNote: '你已屏蔽 {{company}}。它的职位不会出现在你的列表中。',

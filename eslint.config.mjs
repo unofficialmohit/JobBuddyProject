@@ -2,7 +2,8 @@
 // Import rules:
 //   - no relative imports (`./x`, `../x`): use the package's own alias
 //   - inside a package: only its own alias (`@core/*` in core, …)
-//   - across packages: only the public entry `@jobbuddy/<pkg>`, never `@jobbuddy/<pkg>/src/…`
+//   - across packages: only a public entry (`@jobbuddy/<pkg>`; shared also has `/look` and `/motion`), never
+//     `@jobbuddy/<pkg>/src/…`
 import js from '@eslint/js';
 import nextPlugin from '@next/eslint-plugin-next';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -38,8 +39,9 @@ const importRules = (ownAliases, extra = []) => [
     patterns: [
       { regex: '^\\.{1,2}(/|$)', message: 'Use the package alias (e.g. @core/…) instead of a relative import.' },
       {
-        regex: '^@jobbuddy/[^/]+/',
-        message: 'Import other packages only through their public entry: @jobbuddy/<pkg>.',
+        regex: '^@jobbuddy/(?!shared/(look|motion)$)[^/]+/',
+        message:
+          'Import other packages only through a public entry: @jobbuddy/<pkg>, @jobbuddy/shared/look or @jobbuddy/shared/motion.',
       },
       ...extra,
       ...ALL_ALIASES.filter(a => !ownAliases.includes(a)).map(alias => ({

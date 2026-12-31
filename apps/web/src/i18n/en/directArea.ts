@@ -30,6 +30,9 @@ export const directArea = {
       },
     },
     compose: {
+      rephrase: 'Rephrase with AI',
+      rephrasing: 'Rephrasing…',
+      rephrased: 'Rephrased. Check it before sending.',
       alreadyEmailed: 'Already emailed',
       button: 'Send email',
       title: 'Send an email for this job',

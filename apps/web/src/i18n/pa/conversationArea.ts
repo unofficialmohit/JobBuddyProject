@@ -62,7 +62,7 @@ export const conversationArea = {
     block: 'ਕੰਪਨੀ ਬਲੌਕ ਕਰੋ',
     blockTitle: '{{company}} ਨੂੰ ਬਲੌਕ ਕਰਨਾ ਹੈ?',
     blockBody: 'ਇਸਦੀਆਂ ਨੌਕਰੀਆਂ, ਨਵੀਆਂ ਵੀ, ਤੁਹਾਡੀਆਂ ਸੂਚੀਆਂ ਵਿੱਚ ਨਹੀਂ ਦਿਸਣਗੀਆਂ। ਤੁਸੀਂ ਇਸਨੂੰ ਇੱਥੇ ਜਾਂ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਅਨਬਲੌਕ ਕਰ ਸਕਦੇ ਹੋ।',
-    cancelWaiting: 'ਭੇਜੇ ਜਾਣ ਦੀ ਉਡੀਕ ਵਿੱਚ {{count}} ਵੀ ਰੱਦ ਕਰੋ',
+    blockCancel: 'ਬਲੌਕ ਕਰੋ ਅਤੇ {{count}} ਰੱਦ ਕਰੋ',
     blockedToast: '{{company}} ਬਲੌਕ ਹੋ ਗਈ',
     blockedCancelled: '{{company}} ਬਲੌਕ ਹੋ ਗਈ, {{count}} ਰੱਦ',
     blockedNote: 'ਤੁਸੀਂ {{company}} ਨੂੰ ਬਲੌਕ ਕੀਤਾ ਹੈ। ਇਸਦੀਆਂ ਨੌਕਰੀਆਂ ਤੁਹਾਡੀਆਂ ਸੂਚੀਆਂ ਵਿੱਚ ਨਹੀਂ ਦਿਸਦੀਆਂ।',

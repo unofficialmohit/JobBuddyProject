@@ -1,5 +1,5 @@
 import { useColorScheme } from 'react-native';
-import type { Colors } from '@mobile/theme/colors';
+import type { Colors } from '@jobbuddy/shared/look';
 import { DEFAULT_COLOR, isAdaptive, lookOf, useLook } from '@mobile/theme/look';
 
 export type { Colors };

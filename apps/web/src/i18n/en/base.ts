@@ -26,6 +26,8 @@ export const base = {
     back: 'Back',
   },
   common: {
+    undo: 'Undo',
+    retry: 'Try again',
     optional: 'optional',
     close: 'Close',
     remove: 'Remove {{name}}',

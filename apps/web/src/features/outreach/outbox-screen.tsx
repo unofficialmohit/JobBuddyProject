@@ -17,7 +17,7 @@ import {
   type SendingRules,
   type Thread,
 } from '@jobbuddy/shared';
-import { EmptyState, ErrorNote } from '@web/components/common/empty-state';
+import { EmptyState, LoadError } from '@web/components/common/empty-state';
 import { StatusText } from '@web/components/common/status';
 import { ThreadLine } from '@web/components/common/thread-line';
 import { Workspace } from '@web/components/common/workspace';
@@ -125,7 +125,7 @@ export function OutboxScreen() {
             type="button"
             aria-pressed={v === view}
             onClick={() => go({ view: v === 'all' ? null : v })}
-            className="tabular rounded-md border px-3 py-1 text-sm text-muted-foreground aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            className="tabular rounded-md border px-3 py-1 text-sm text-muted-foreground aria-pressed:border-primary aria-pressed:bg-fill aria-pressed:text-fill-foreground"
           >
             {viewLabel(v)} <span className="opacity-80">{num(rows[v].length)}</span>
           </button>
@@ -135,7 +135,7 @@ export function OutboxScreen() {
       {emails.isPending ? (
         <Skeleton className="h-72 w-full" />
       ) : emails.error ? (
-        <ErrorNote error={emails.error} />
+        <LoadError query={emails} />
       ) : !all.length ? (
         <EmptyState
           title={tx('outreach.outbox.none')}

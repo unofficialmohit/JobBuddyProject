@@ -1,0 +1,30 @@
+/** The background check of every company website: its button and the list behind it. */
+export const siteScanArea = {
+  siteScan: {
+    title: '公司网站',
+    labelRunning: '公司网站，已检查 {{done}}/{{total}}',
+    labelDone: '公司网站，已全部检查',
+    reading: '正在检查 {{name}} · 已完成 {{done}}/{{total}}',
+    starting: '刷新完成后开始 · 已完成 {{done}}/{{total}}',
+    paused: '已暂停，进度 {{done}}/{{total}}。JobBuddy 联网后会自动继续。',
+    finished: '全部 {{total}} 个网站已检查',
+    never: '尚未检查。刷新后，JobBuddy 会在后台逐个读取。',
+    counts: '已读取 {{ok}} · 失败 {{failed}} · {{added}}',
+    last: '上次完整检查：{{when}}',
+    filter: {
+      all: '全部',
+      ok: '已读取',
+      failed: '失败',
+      waiting: '等待中',
+    },
+    found: '匹配的职位：{{count}}',
+    noJobs: '没有匹配的职位',
+    readingNow: '正在检查…',
+    waiting: '等待中',
+    waitingSince: '等待中 · 上次检查 {{when}}',
+    now: '立即全部检查',
+    again: '重新全部检查',
+    resume: '立即继续',
+    empty: '这里没有网站',
+  },
+};

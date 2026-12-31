@@ -4,20 +4,11 @@ import { FileText, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import type { ResumeView } from '@jobbuddy/shared';
-import { EmptyState, ErrorNote } from '@web/components/common/empty-state';
+import { EmptyState, ErrorNote, LoadError } from '@web/components/common/empty-state';
 import { Field } from '@web/components/common/field';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@web/components/ui/alert-dialog';
 import { Button } from '@web/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
+import { askFirst } from '@web/components/ui/confirm-modal';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { Input } from '@web/components/ui/input';
 import { Skeleton } from '@web/components/ui/skeleton';
 import {
@@ -31,11 +22,24 @@ import { readResumeFile, resumeFileProblem } from '@web/features/resumes/file';
 import { day } from '@web/lib/format';
 import { tx } from '@web/i18n';
 
-function ResumeRow({ resume, onDelete }: { resume: ResumeView; onDelete: () => void }) {
+function ResumeRow({ resume }: { resume: ResumeView }) {
+  const remove = useDeleteResume();
   const rename = useRenameResume();
   const makeDefault = useSetDefaultResume();
   const [name, setName] = useState<string | null>(null); // non-null while renaming
 
+  const ask = () =>
+    askFirst({
+      title: tx('resumes.deleteTitle', { name: resume.name }),
+      body: tx('resumes.deleteBody'),
+      answers: [
+        {
+          label: tx('resumes.delete'),
+          danger: true,
+          onPress: () => remove.mutate(resume.id, { onSuccess: () => toast.success(tx('resumes.deleted')) }),
+        },
+      ],
+    });
   const saveName = () => {
     if (name === null) return;
     const next = name.trim();
@@ -122,11 +126,11 @@ function ResumeRow({ resume, onDelete }: { resume: ResumeView; onDelete: () => v
             {tx('resumes.makeDefault')}
           </Button>
         )}
-        <Button variant="ghost" size="sm" className="text-destructive" onClick={onDelete}>
+        <Button variant="ghost" size="sm" className="text-destructive" disabled={remove.isPending} onClick={ask}>
           {tx('resumes.delete')}
         </Button>
       </div>
-      <ErrorNote error={rename.error ?? makeDefault.error} />
+      <ErrorNote error={rename.error ?? makeDefault.error ?? remove.error} />
     </li>
   );
 }
@@ -202,21 +206,20 @@ function AddResume({ onAdded }: { onAdded: () => void }) {
           onChange={e => setLink(e.target.value)}
         />
       </Field>
-      <ErrorNote error={error ? new Error(error) : null} />
-      <div className="flex justify-end">
+      <DialogFooter>
+        <ErrorNote error={error ? new Error(error) : null} />
         <Button type="submit" disabled={busy || !file}>
           {busy ? tx('resumes.adding') : tx('resumes.add')}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }
 
 /** The resumes tab in settings: every resume, which one is the default, and adding another in a dialog. */
 export function ResumesManager() {
-  const { data: resumes, isPending, error } = useResumes();
-  const remove = useDeleteResume();
-  const [deleting, setDeleting] = useState<ResumeView | null>(null);
+  const query = useResumes();
+  const { data: resumes, isPending, error } = query;
   const [adding, setAdding] = useState(false);
 
   return (
@@ -236,50 +239,23 @@ export function ResumesManager() {
       ) : resumes?.length ? (
         <ul className="flex flex-col gap-3">
           {resumes.map(r => (
-            <ResumeRow key={r.id} resume={r} onDelete={() => setDeleting(r)} />
+            <ResumeRow key={r.id} resume={r} />
           ))}
         </ul>
-      ) : error ? null : (
+      ) : error ? (
+        <LoadError query={query} />
+      ) : (
         <EmptyState title={tx('resumes.empty')} />
       )}
-      <ErrorNote error={error} />
 
       <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg" aria-describedby={undefined}>
+        <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{tx('resumes.addTitle')}</DialogTitle>
           </DialogHeader>
           <AddResume onAdded={() => setAdding(false)} />
         </DialogContent>
       </Dialog>
-
-      <AlertDialog open={!!deleting} onOpenChange={open => !open && setDeleting(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{tx('resumes.deleteTitle', { name: deleting?.name ?? '' })}</AlertDialogTitle>
-            <AlertDialogDescription>{tx('resumes.deleteBody')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <ErrorNote error={remove.error} />
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tx('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={remove.isPending}
-              onClick={e => {
-                e.preventDefault();
-                if (!deleting) return;
-                remove.mutate(deleting.id, {
-                  onSuccess: () => {
-                    toast.success(tx('resumes.deleted'));
-                    setDeleting(null);
-                  },
-                });
-              }}
-            >
-              {tx('resumes.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

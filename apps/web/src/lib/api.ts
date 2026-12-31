@@ -96,6 +96,9 @@ export async function authCall<T>(action: 'login' | 'signup' | 'logout', body?: 
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
+/** What went wrong, in words to show. */
+export const errorMessage = (err: unknown) => (err instanceof Error ? err.message : tx('errors.generic'));
+
 /** Field errors from a VALIDATION response, keyed by field path ("salaryMax", "links.github"). */
 export function fieldErrors(err: unknown): Record<string, string> {
   if (!(err instanceof ApiError) || err.code !== 'VALIDATION' || !Array.isArray(err.details)) return {};

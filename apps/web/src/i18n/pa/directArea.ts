@@ -29,6 +29,9 @@ export const directArea = {
       },
     },
     compose: {
+      rephrase: 'AI ਨਾਲ ਮੁੜ ਲਿਖੋ',
+      rephrasing: 'ਮੁੜ ਲਿਖਿਆ ਜਾ ਰਿਹਾ ਹੈ…',
+      rephrased: 'ਮੁੜ ਲਿਖਿਆ ਗਿਆ। ਭੇਜਣ ਤੋਂ ਪਹਿਲਾਂ ਜਾਂਚੋ।',
       alreadyEmailed: 'ਪਹਿਲਾਂ ਹੀ ਈਮੇਲ ਕੀਤੀ',
       button: 'ਈਮੇਲ ਭੇਜੋ',
       title: 'ਇਸ ਨੌਕਰੀ ਲਈ ਈਮੇਲ ਭੇਜੋ',

@@ -1,22 +1,24 @@
 'use client';
 
-import { Bookmark, RefreshCw, Search } from 'lucide-react';
+import { Bookmark, BookmarkMinus, EyeOff, RefreshCw, Search, Undo2, type LucideIcon } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { cn } from 'cn';
 import {
   MATCH_BUCKETS,
   WORK_MODES,
   type JobView,
+  type MatchAction,
   type MatchBucket,
   type MatchStatus,
   type WorkMode,
 } from '@jobbuddy/shared';
-import { EmptyState, ErrorNote } from '@web/components/common/empty-state';
+import { EmptyState, LoadError } from '@web/components/common/empty-state';
 import { NativeSelect } from '@web/components/common/native-select';
+import { Segmented } from '@web/components/common/segmented';
 import { FitScore, bucketLabel } from '@web/components/common/status';
 import { Workspace } from '@web/components/common/workspace';
 import { Button } from '@web/components/ui/button';
@@ -29,6 +31,8 @@ import { sourceName } from '@web/features/jobs/labels';
 import { ApiError } from '@web/lib/api';
 import { ImportJobDialog } from '@web/features/jobs/import-dialog';
 import { JobDetailView } from '@web/features/jobs/job-detail';
+import { SiteScanButton } from '@web/features/jobs/site-scan';
+import { useMarkJob } from '@web/features/jobs/use-mark-job';
 import { DraftDialog } from '@web/features/outreach/draft-dialog';
 import { ago, num, plural, workModeLabel } from '@web/lib/format';
 import { useMedia } from '@web/lib/use-media';
@@ -73,13 +77,16 @@ function JobRow({
   picked,
   onOpen,
   onPick,
+  onMark,
 }: {
   job: JobView;
   selected: boolean;
   picked: boolean;
   onOpen: (e: React.MouseEvent) => void;
   onPick: () => void;
+  onMark: (job: JobView, action: MatchAction) => void;
 }) {
+  const { status } = job.match;
   const facts = [
     job.location,
     job.workMode ? workModeLabel(job.workMode) : null,
@@ -87,12 +94,16 @@ function JobRow({
   ]
     .filter(Boolean)
     .join(' · ');
+  const quick = (action: MatchAction, label: string, Icon: LucideIcon) => (
+    <Button variant="ghost" size="icon-sm" aria-label={label} title={label} onClick={() => onMark(job, action)}>
+      <Icon />
+    </Button>
+  );
   return (
     <li
       className={cn(
-        'group flex items-start gap-3 border-b px-3 py-3 last:border-0',
-        selected ? 'bg-accent' : 'hover:bg-muted/60',
-        job.match.status === 'dismissed' && 'opacity-70',
+        'group/row relative flex items-start gap-3 border-b px-3 py-3 last:border-0',
+        selected ? 'bg-accent/60' : 'hover:bg-muted/60',
       )}
     >
       <Checkbox
@@ -109,7 +120,7 @@ function JobRow({
       >
         <p className="flex items-center gap-1.5 font-medium">
           <span className="truncate">{job.title}</span>
-          {job.match.status === 'shortlisted' ? (
+          {status === 'shortlisted' ? (
             <Bookmark
               className="size-3.5 flex-none fill-current text-primary"
               aria-label={tx('jobs.list.shortlisted')}
@@ -122,6 +133,15 @@ function JobRow({
         </p>
       </Link>
       <FitScore score={job.match.score} bucket={job.match.bucket} className="pt-0.5" />
+      {/* for a mouse or the keyboard; a finger finds them on the job's page */}
+      <div className="pointer-events-none absolute top-1/2 right-11 glass-menu flex -translate-y-1/2 rounded-lg p-0.5 opacity-0 transition-opacity group-has-focus-visible/row:pointer-events-auto group-has-focus-visible/row:opacity-100 pointer-fine:group-hover/row:pointer-events-auto pointer-fine:group-hover/row:opacity-100">
+        {status === 'new'
+          ? quick('shortlist', tx('jobs.detail.shortlist'), Bookmark)
+          : status === 'shortlisted'
+            ? quick('undo', tx('jobs.detail.unshortlist'), BookmarkMinus)
+            : quick('undo', tx('jobs.detail.restore'), Undo2)}
+        {status === 'dismissed' ? null : quick('dismiss', tx('jobs.detail.dismiss'), EyeOff)}
+      </div>
     </li>
   );
 }
@@ -136,6 +156,10 @@ export function JobsScreen() {
   const { data: settings } = useSettings();
   const refresh = useRefreshJobs();
   const { progress, watch } = useRefreshProgress();
+  const progressRef = useRef(progress);
+  useEffect(() => {
+    progressRef.current = progress;
+  });
   const refreshing = refresh.isPending || !!progress;
   const picked = useJobSelection(s => s.jobs);
   const toggle = useJobSelection(s => s.toggle);
@@ -143,8 +167,14 @@ export function JobsScreen() {
   const [search, setSearch] = useState(filters.q);
   const [draftOpen, setDraftOpen] = useState(false);
 
-  const list = useMemo(() => jobs.data?.pages.flatMap(p => p.jobs) ?? [], [jobs.data]);
-  const total = jobs.data?.pages[0]?.total ?? 0;
+  const mark = useMarkJob();
+  const loaded = useMemo(() => jobs.data?.pages.flatMap(p => p.jobs) ?? [], [jobs.data]);
+  // a job that was just dismissed (or restored) here no longer belongs in this view
+  const list = useMemo(() => {
+    const statuses = (STATUS_VIEWS[view] ?? STATUS_VIEWS.open!).status;
+    return loaded.filter(j => statuses.includes(j.match.status));
+  }, [loaded, view]);
+  const total = Math.max(0, (jobs.data?.pages[0]?.total ?? 0) - (loaded.length - list.length));
   const pickedList = Object.values(picked);
 
   // typing searches 2 s after the last keystroke; Enter searches at once
@@ -154,6 +184,13 @@ export function JobsScreen() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `set` changes with every URL change
   }, [search]);
+
+  // every loaded job was moved elsewhere, and there are more
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = jobs;
+  const drained = !list.length && hasNextPage && !isFetchingNextPage && !jobs.error;
+  useEffect(() => {
+    if (drained) void fetchNextPage();
+  }, [drained, fetchNextPage]);
 
   // wide screens show the first job beside the list
   const wide = useMedia('(min-width: 1024px)');
@@ -173,6 +210,8 @@ export function JobsScreen() {
       // one is already running (scheduled): the live line follows it, no error needed
       onError: err => {
         if (!(err instanceof ApiError && err.code === 'BUSY')) toast.error(err.message);
+        // busy but not running here: another device (same account) is refreshing, or one was just cut short
+        else if (!progressRef.current) toast(tx('jobs.list.busyElsewhere'));
       },
     });
   };
@@ -188,18 +227,19 @@ export function JobsScreen() {
               e.preventDefault();
               set({ q: search, job: null });
             }}
-            className="relative"
+            className="relative max-sm:w-full"
           >
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
               aria-label={tx('jobs.list.search')}
               placeholder={tx('jobs.list.searchHint')}
-              className="h-9 w-64 pl-8"
+              className="h-9 w-full pl-8 sm:w-64"
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
           </form>
+          <SiteScanButton refreshing={refreshing} />
           <ImportJobDialog />
           <Button onClick={runRefresh} disabled={refreshing}>
             <RefreshCw className={cn(refresh.isPending && 'animate-spin')} />
@@ -252,19 +292,16 @@ export function JobsScreen() {
       }
     >
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div role="group" aria-label={tx('jobs.list.match')} className="flex rounded-lg border bg-card p-0.5">
-          {[...MATCH_BUCKETS, 'all' as const].map(b => (
-            <button
-              key={b}
-              type="button"
-              aria-pressed={bucketParam === b}
-              onClick={() => set({ bucket: b === 'qualified' ? null : b, job: null })}
-              className="rounded-md px-3 py-1 text-sm text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-            >
-              {b === 'all' ? tx('jobs.list.all') : bucketLabel(b)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={tx('jobs.list.match')}
+          className="max-sm:w-full"
+          value={bucketParam as MatchBucket | 'all'}
+          onChange={b => set({ bucket: b === 'qualified' ? null : b, job: null })}
+          options={[...MATCH_BUCKETS, 'all' as const].map(b => ({
+            value: b,
+            label: b === 'all' ? tx('jobs.list.all') : bucketLabel(b),
+          }))}
+        />
         <NativeSelect
           aria-label={tx('jobs.list.status')}
           className="w-48"
@@ -301,14 +338,14 @@ export function JobsScreen() {
         </NativeSelect>
       </div>
 
-      {jobs.isPending ? (
+      {jobs.isPending || (!list.length && jobs.isFetchingNextPage) ? (
         <div className="flex flex-col gap-2" aria-busy>
           {Array.from({ length: 6 }, (_, i) => (
             <Skeleton key={i} className="h-14 w-full" />
           ))}
         </div>
       ) : jobs.error ? (
-        <ErrorNote error={jobs.error} />
+        <LoadError query={jobs} />
       ) : !list.length ? (
         total === 0 && !filters.q && bucketParam === 'qualified' && view === 'open' && !mode ? (
           <EmptyState
@@ -343,7 +380,7 @@ export function JobsScreen() {
           />
         )
       ) : (
-        <div className="grid items-start gap-8 lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)]">
           <div>
             <ul className="overflow-hidden rounded-lg border bg-card" aria-label={tx('jobs.list.jobsLabel')}>
               {list.map(job => (
@@ -353,6 +390,7 @@ export function JobsScreen() {
                   selected={job.id === shown}
                   picked={!!picked[job.id]}
                   onOpen={open(job.id)}
+                  onMark={mark}
                   onPick={() => toggle({ id: job.id, title: job.title, company: job.company })}
                 />
               ))}
@@ -379,7 +417,7 @@ export function JobsScreen() {
       )}
 
       {pickedList.length ? (
-        <div className="sticky bottom-4 z-20 mt-4 flex flex-wrap items-center gap-3 rounded-lg border bg-popover px-4 py-3 shadow-[0_8px_24px_-12px_rgb(0_0_0/0.35)]">
+        <div className="sticky bottom-[calc(var(--page-bottom)+1rem)] z-20 mt-4 flex flex-wrap items-center gap-3 rounded-lg glass-menu px-4 py-3">
           <p className="flex-1 text-sm">
             <span className="font-medium">{tx('jobs.list.picked', { count: plural(pickedList.length, 'job') })}</span>
             <span className="text-muted-foreground"> · {tx('jobs.list.draftsWait')}</span>

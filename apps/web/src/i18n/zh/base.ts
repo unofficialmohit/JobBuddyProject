@@ -26,6 +26,8 @@ export const base = {
     back: '返回',
   },
   common: {
+    undo: '撤销',
+    retry: '重试',
     optional: '可选',
     close: '关闭',
     remove: '移除 {{name}}',

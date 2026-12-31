@@ -1,0 +1,30 @@
+/** The background check of every company website: its button and the list behind it. */
+export const siteScanArea = {
+  siteScan: {
+    title: 'ਕੰਪਨੀ ਵੈੱਬਸਾਈਟਾਂ',
+    labelRunning: 'ਕੰਪਨੀ ਵੈੱਬਸਾਈਟਾਂ, {{total}} ਵਿੱਚੋਂ {{done}} ਜਾਂਚੀਆਂ ਗਈਆਂ',
+    labelDone: 'ਕੰਪਨੀ ਵੈੱਬਸਾਈਟਾਂ, ਸਾਰੀਆਂ ਜਾਂਚੀਆਂ ਗਈਆਂ',
+    reading: '{{name}} ਦੀ ਜਾਂਚ ਹੋ ਰਹੀ ਹੈ · {{total}} ਵਿੱਚੋਂ {{done}} ਪੂਰੀਆਂ',
+    starting: 'ਰੀਫ੍ਰੈਸ਼ ਤੋਂ ਬਾਅਦ ਸ਼ੁਰੂ ਹੋਵੇਗੀ · {{total}} ਵਿੱਚੋਂ {{done}} ਪੂਰੀਆਂ',
+    paused: '{{total}} ਵਿੱਚੋਂ {{done}} ਉੱਤੇ ਰੁਕੀ ਹੈ। JobBuddy ਦੇ ਔਨਲਾਈਨ ਹੁੰਦੇ ਹੀ ਆਪਣੇ ਆਪ ਜਾਰੀ ਹੋਵੇਗੀ।',
+    finished: 'ਸਾਰੀਆਂ {{total}} ਵੈੱਬਸਾਈਟਾਂ ਜਾਂਚੀਆਂ ਗਈਆਂ',
+    never: 'ਹਾਲੇ ਜਾਂਚ ਨਹੀਂ ਹੋਈ। ਰੀਫ੍ਰੈਸ਼ ਤੋਂ ਬਾਅਦ JobBuddy ਇਨ੍ਹਾਂ ਨੂੰ ਬੈਕਗ੍ਰਾਊਂਡ ਵਿੱਚ ਇੱਕ-ਇੱਕ ਕਰਕੇ ਪੜ੍ਹਦਾ ਹੈ।',
+    counts: '{{ok}} ਪੜ੍ਹੀਆਂ · {{failed}} ਅਸਫਲ · {{added}}',
+    last: 'ਪਿਛਲੀ ਪੂਰੀ ਜਾਂਚ: {{when}}',
+    filter: {
+      all: 'ਸਾਰੀਆਂ',
+      ok: 'ਪੜ੍ਹੀਆਂ',
+      failed: 'ਅਸਫਲ',
+      waiting: 'ਬਾਕੀ',
+    },
+    found: 'ਮੇਲ ਖਾਂਦੀਆਂ ਨੌਕਰੀਆਂ: {{count}}',
+    noJobs: 'ਕੋਈ ਮੇਲ ਖਾਂਦੀ ਨੌਕਰੀ ਨਹੀਂ',
+    readingNow: 'ਹੁਣ ਜਾਂਚ ਹੋ ਰਹੀ ਹੈ…',
+    waiting: 'ਬਾਕੀ ਹੈ',
+    waitingSince: 'ਬਾਕੀ ਹੈ · ਪਿਛਲੀ ਜਾਂਚ {{when}}',
+    now: 'ਹੁਣੇ ਸਾਰੀਆਂ ਜਾਂਚੋ',
+    again: 'ਸਾਰੀਆਂ ਦੁਬਾਰਾ ਜਾਂਚੋ',
+    resume: 'ਹੁਣੇ ਜਾਰੀ ਰੱਖੋ',
+    empty: 'ਇੱਥੇ ਕੋਈ ਵੈੱਬਸਾਈਟ ਨਹੀਂ',
+  },
+};

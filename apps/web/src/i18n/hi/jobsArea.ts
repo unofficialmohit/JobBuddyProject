@@ -55,6 +55,7 @@ export const jobsArea = {
       submit: 'नौकरी जोड़ें',
     },
     list: {
+      busyElsewhere: 'आपके खाते के लिए पहले से रीफ़्रेश चल रहा है। एक मिनट बाद फिर कोशिश करें।',
       pick: 'ड्राफ़्ट के लिए {{company}} में {{title}} चुनें',
       shortlisted: 'शॉर्टलिस्ट',
       refreshed: '{{added}}, {{scored}} स्कोर किए गए',
@@ -92,6 +93,7 @@ export const jobsArea = {
       draftEmails: 'ईमेल ड्राफ़्ट करें',
     },
     detail: {
+      notChecked: 'अभी जाँचा नहीं गया',
       scoreCaption: 'स्कोर कैसे बना',
       aiFit: 'AI फ़िट',
       scoring: 'स्कोर हो रहा है…',

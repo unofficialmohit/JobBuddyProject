@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { groupThreads } from '@jobbuddy/shared';
-import { EmptyState, ErrorNote } from '@web/components/common/empty-state';
+import { EmptyState, LoadError } from '@web/components/common/empty-state';
 import { FitScore } from '@web/components/common/status';
 import { Block, Workspace } from '@web/components/common/workspace';
 import { Button } from '@web/components/ui/button';
@@ -137,7 +137,7 @@ function NewMatches() {
       {jobs.isPending ? (
         <Skeleton className="h-40" />
       ) : jobs.error ? (
-        <ErrorNote error={jobs.error} />
+        <LoadError query={jobs} />
       ) : !list.length ? (
         <p className="text-sm text-muted-foreground">{tx('today.noNewJobs')}</p>
       ) : (
@@ -210,17 +210,17 @@ function CampaignFunnel() {
 }
 
 export function TodayScreen() {
-  const { error } = useSummary();
+  const summary = useSummary();
   return (
     <Workspace title={tx('today.title')} tools={<TodayLine />}>
-      {error ? (
+      {summary.error ? (
         <EmptyState title={tx('today.loadError')}>
-          <ErrorNote error={error} />
+          <LoadError query={summary} />
         </EmptyState>
       ) : (
         <div className="flex flex-col gap-10">
           <Waiting />
-          <div className="grid items-start gap-10 lg:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-10 lg:grid-cols-2">
             <Replies />
             <NewMatches />
           </div>

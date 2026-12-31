@@ -30,6 +30,9 @@ export const directArea = {
       },
     },
     compose: {
+      rephrase: 'Reformular con IA',
+      rephrasing: 'Reformulando…',
+      rephrased: 'Reformulado. Revísalo antes de enviar.',
       alreadyEmailed: 'Ya contactado',
       button: 'Enviar correo',
       title: 'Enviar un correo para este empleo',

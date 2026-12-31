@@ -1,5 +1,6 @@
 'use client';
 
+import { Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -17,8 +18,15 @@ import {
 } from '@web/components/ui/dialog';
 import { Input } from '@web/components/ui/input';
 import { Textarea } from '@web/components/ui/textarea';
+import { useSettings } from '@web/features/account/api';
 import { useJobContacts } from '@web/features/jobs/api';
-import { useComposeEmail, useJobEmailed, useSendDirect, useTemplates } from '@web/features/outreach/api';
+import {
+  useComposeEmail,
+  useJobEmailed,
+  useRephraseEmail,
+  useSendDirect,
+  useTemplates,
+} from '@web/features/outreach/api';
 import { SetupHint } from '@web/features/outreach/setup-hint';
 import { useJobResumeList } from '@web/features/resumes/api';
 import { tx } from '@web/i18n';
@@ -46,7 +54,9 @@ export function DirectEmailDialog({
   const resumes = useJobResumeList(jobId);
   const { data: templates } = useTemplates();
   const compose = useComposeEmail(jobId);
+  const rephrase = useRephraseEmail(jobId);
   const send = useSendDirect(jobId);
+  const { data: settings } = useSettings();
   const [contactPick, setContactPick] = useState('');
   const [typed, setTyped] = useState('');
   const [resumePick, setResumePick] = useState('');
@@ -99,6 +109,7 @@ export function DirectEmailDialog({
     if (!next) {
       latest.current++;
       resetCompose();
+      rephrase.reset();
       send.reset();
       setContactPick('');
       setTyped('');
@@ -110,6 +121,21 @@ export function DirectEmailDialog({
       setAiFallback(false);
     }
     onOpenChange(next);
+  };
+
+  const polish = () => {
+    const id = latest.current;
+    rephrase.mutate(
+      { subject: subject.trim(), body: body.trim() },
+      {
+        onSuccess: email => {
+          if (id !== latest.current) return; // another template or person was picked meanwhile
+          setSubject(email.subject);
+          setBody(email.body);
+          toast.success(tx('direct.compose.rephrased'));
+        },
+      },
+    );
   };
 
   const submit = () =>
@@ -124,11 +150,12 @@ export function DirectEmailDialog({
     );
 
   const writing = compose.isPending;
-  const canSend = ready && !writing && !!subject.trim() && !!body.trim() && !send.isPending;
+  const written = ready && !writing && !rephrase.isPending && !!subject.trim() && !!body.trim();
+  const canSend = written && !send.isPending;
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{tx('direct.compose.title')}</DialogTitle>
           <DialogDescription>{tx('direct.compose.description')}</DialogDescription>
@@ -192,6 +219,14 @@ export function DirectEmailDialog({
             <Field label={tx('direct.compose.body')} htmlFor="direct-body">
               <Textarea id="direct-body" rows={10} value={body} onChange={e => setBody(e.target.value)} />
             </Field>
+            {settings?.ai.enabled ? (
+              <div className="flex flex-col items-start gap-1.5">
+                <Button variant="outline" size="sm" disabled={!written || send.isPending} onClick={polish}>
+                  <Sparkles /> {rephrase.isPending ? tx('direct.compose.rephrasing') : tx('direct.compose.rephrase')}
+                </Button>
+                <ErrorNote error={rephrase.error} />
+              </div>
+            ) : null}
             {aiFallback ? <p className="text-xs text-muted-foreground">{tx('direct.compose.aiFallback')}</p> : null}
           </div>
         )}
@@ -209,9 +244,9 @@ export function DirectEmailDialog({
             </ul>
           </div>
         ) : null}
-        <SetupHint error={send.error} />
 
         <DialogFooter>
+          <SetupHint error={send.error} />
           <Button variant="outline" onClick={() => close(false)}>
             {tx('common.cancel')}
           </Button>

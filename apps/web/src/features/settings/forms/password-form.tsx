@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { changePasswordSchema, type ChangePasswordInput } from '@jobbuddy/shared';
-import { ErrorNote } from '@web/components/common/empty-state';
 import { Field } from '@web/components/common/field';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
@@ -125,11 +124,11 @@ export function PasswordForm() {
         error={errors.confirm?.message}
         register={form.register('confirm')}
       />
-      <ErrorNote error={fieldFailed ? null : change.error} />
       <FormActions
         busy={change.isPending}
         label={tx('changePassword.submit')}
         busyLabel={tx('changePassword.saving')}
+        error={fieldFailed ? null : change.error}
       />
     </form>
   );

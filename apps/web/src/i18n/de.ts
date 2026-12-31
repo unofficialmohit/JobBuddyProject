@@ -1,5 +1,8 @@
 import { accountArea } from '@web/i18n/de/accountArea';
 import { base } from '@web/i18n/de/base';
+import { askArea } from '@web/i18n/de/ask';
+import { lookArea } from '@web/i18n/de/look';
+import { siteScanArea } from '@web/i18n/de/siteScan';
 import { contactsArea } from '@web/i18n/de/contactsArea';
 import { conversationArea } from '@web/i18n/de/conversationArea';
 import { directArea } from '@web/i18n/de/directArea';
@@ -16,6 +19,9 @@ import type { Strings } from '@web/i18n/types';
 /** German strings. */
 export const de = {
   ...base,
+  ...askArea,
+  ...lookArea,
+  ...siteScanArea,
   ...jobsArea,
   ...contactsArea,
   ...outreachArea,

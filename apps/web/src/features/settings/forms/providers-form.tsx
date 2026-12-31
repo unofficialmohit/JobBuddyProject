@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { PROVIDER_KEYS, type ProviderName, type SecretState } from '@jobbuddy/shared';
-import { ErrorNote } from '@web/components/common/empty-state';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { useSaveProviders, useSettings } from '@web/features/account/api';
@@ -169,11 +168,11 @@ export function ProvidersForm({
         </fieldset>
       ))}
 
-      <ErrorNote error={save.error} />
       <FormActions
         busy={save.isPending}
         label={changed ? submitLabel : skippable ? tx('settings.keys.finish') : submitLabel}
         disabled={!changed && !onDone}
+        error={save.error}
       >
         {skippable && changed ? (
           <Button type="button" variant="ghost" onClick={onDone}>

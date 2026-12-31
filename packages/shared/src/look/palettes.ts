@@ -1,7 +1,7 @@
 /**
  * The colours to choose from besides green, in the order of the Theme screen. Each has the same steps as a phone's
  * palette (`STEPS` in tones.ts), light to dark and about as light as each other, so every one of them is readable. One
- * step is also the colour of the app's icon (`paletteLook` in look.ts): android/app/src/main/res/values/palettes.xml.
+ * step is also the colour of the app's icon (`paletteLook` in index.ts): apps/mobile/android/.../values/palettes.xml.
  */
 export const palettes = {
   teal: '#f1fdff #d6f7fc #a1ecf7 #31c4d7 #00aec0 #0297a7 #018392 #026e7a #01515a #00393f #012126',

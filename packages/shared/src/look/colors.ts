@@ -1,6 +1,6 @@
 /**
- * JobBuddy colours: "pine and paper", converted from the web app's tokens (apps/web/src/app/globals.css)
- * so web and app look like one product. State colours are only for meaning (email status, match bucket).
+ * JobBuddy colours: "pine and paper", the green look, and what every other colour starts from (tones.ts). State colours
+ * are only for meaning (email status, match bucket).
  */
 export const lightColors = {
   background: '#f8f7f2',
@@ -20,6 +20,7 @@ export const lightColors = {
   border: '#dedcd5',
   input: '#d6d4cc',
   ring: '#288463',
+  /** the side column of the web */
   rail: '#123226',
   onRail: '#eaf1e9',
   railDim: '#a8beb1',

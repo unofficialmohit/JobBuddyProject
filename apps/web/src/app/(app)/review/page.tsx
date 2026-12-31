@@ -1,9 +1,8 @@
-import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { ReviewScreen } from '@web/features/outreach/review-screen';
-import { tx } from '@web/i18n';
+import { pageTitle } from '@web/i18n/request';
 
-export const generateMetadata = (): Metadata => ({ title: tx('meta.review') });
+export const generateMetadata = pageTitle('review');
 
 export default function Page() {
   return (

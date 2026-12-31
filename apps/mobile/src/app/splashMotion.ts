@@ -1,4 +1,4 @@
-import { easeOut, knock, type Pose, settle } from '@mobile/theme/poses';
+import { easeOut, knock, type Pose, settle } from '@jobbuddy/shared/motion';
 
 /**
  * What the splash does (ms, dp). The case opens, what a job search is made of flies out and becomes part of the

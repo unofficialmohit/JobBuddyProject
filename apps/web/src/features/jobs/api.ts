@@ -1,7 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import type {
   JobSource,
   JobSourcesInput,
@@ -19,6 +26,9 @@ import type {
   MatchBucket,
   MatchStatus,
   RefreshResult,
+  SiteCheck,
+  SiteScanEvent,
+  SiteScanStatus,
   WorkMode,
 } from '@jobbuddy/shared';
 import { api } from '@web/lib/api';
@@ -66,20 +76,58 @@ export function useRefreshJobs() {
   });
 }
 
-/** Shortlist / dismiss / undo; the job's row updates in every loaded list without a refetch. */
+/** Changes one job in every loaded list and on its page. */
+function patchJob(client: QueryClient, id: string, patch: (job: JobView) => Partial<JobView>) {
+  // the last refresh and the job sources are cached under the same prefix, but have no pages
+  client.setQueriesData<{ pages?: JobListResponse[] }>({ queryKey: qk.jobs() }, data =>
+    data?.pages
+      ? {
+          ...data,
+          pages: data.pages.map(p => ({ ...p, jobs: p.jobs.map(j => (j.id === id ? { ...j, ...patch(j) } : j)) })),
+        }
+      : data,
+  );
+  client.setQueryData<JobDetail>(qk.job(id), old => (old ? { ...old, ...patch(old) } : old));
+}
+
+type JobActionInput = { id: string; action: MatchAction; to?: MatchStatus };
+const JOB_ACTION_KEY = ['job-action'] as const;
+const AFTER: Record<MatchAction, MatchStatus> = { shortlist: 'shortlisted', dismiss: 'dismissed', undo: 'new' };
+
+/**
+ * Shortlist / dismiss / undo. The job changes at once in every loaded list, without a refetch, and changes back if
+ * the server says no. `to` is the status an undo brings back, when that is known.
+ */
 export function useJobAction() {
   const client = useQueryClient();
+  const setStatus = (id: string, status: MatchStatus) =>
+    patchJob(client, id, job => ({ match: { ...job.match, status } }));
+  const statusOf = (id: string) =>
+    client
+      .getQueriesData<{ pages?: JobListResponse[] }>({ queryKey: qk.jobs() })
+      .flatMap(([, data]) => data?.pages?.flatMap(p => p.jobs) ?? [])
+      .find(j => j.id === id)?.match.status ?? client.getQueryData<JobDetail>(qk.job(id))?.match.status;
+  /** Another action on the same job waits behind this one: what it already shows must stay. */
+  const superseded = (id: string) =>
+    client.isMutating({
+      mutationKey: JOB_ACTION_KEY,
+      predicate: m => (m.state.variables as JobActionInput | undefined)?.id === id,
+    }) > 1;
   return useMutation({
-    mutationFn: async ({ id, action }: { id: string; action: MatchAction }) =>
+    mutationKey: JOB_ACTION_KEY,
+    scope: { id: 'job-action' }, // one after the other: an undo must not overtake what it undoes
+    mutationFn: async ({ id, action }: JobActionInput) =>
       (await api<{ job: JobView }>(`/jobs/${id}/match`, { method: 'PATCH', body: { action } })).job,
+    onMutate: ({ id, action, to }) => {
+      const before = statusOf(id);
+      setStatus(id, to ?? AFTER[action]);
+      return { before };
+    },
+    onError: (_e, { id }, ctx) => {
+      if (ctx?.before && !superseded(id)) setStatus(id, ctx.before);
+    },
     onSuccess: job => {
-      // the last refresh and the job sources are cached under the same prefix, but have no pages
-      client.setQueriesData<{ pages?: JobListResponse[] }>({ queryKey: qk.jobs() }, data =>
-        data?.pages
-          ? { ...data, pages: data.pages.map(p => ({ ...p, jobs: p.jobs.map(j => (j.id === job.id ? job : j)) })) }
-          : data,
-      );
-      client.setQueryData<JobDetail>(qk.job(job.id), old => (old ? { ...old, ...job } : old));
+      if (!superseded(job.id)) patchJob(client, job.id, () => job);
     },
   });
 }
@@ -231,6 +279,91 @@ export function useBlockCompany() {
       // not waited for: the job on screen may leave the list, and the open dialog has to close first
       for (const queryKey of changed) void client.invalidateQueries({ queryKey });
     },
+  });
+}
+
+/** Where the background scan of every company website stands. */
+const siteScanQuery = queryOptions({
+  queryKey: qk.siteScan,
+  queryFn: async () => (await api<{ scan: SiteScanStatus }>('/jobs/site-scan')).scan,
+});
+
+export const isScanning = (scan: SiteScanStatus | undefined) => scan?.state === 'running' || scan?.state === 'paused';
+
+/** Every company website with how its latest read went. */
+export const useSiteChecks = () =>
+  useQuery({
+    queryKey: qk.siteChecks,
+    queryFn: async () => (await api<{ sites: SiteCheck[] }>('/jobs/site-scan/sites')).sites,
+  });
+
+/** How long the server holds the stream open for a scan to start: one cut short goes on ~30 s after its start. */
+const SCAN_WAIT_MS = 40_000;
+const SCAN_REOPEN_MS = 3000;
+
+/**
+ * The scan's status, kept live by a stream while it is unfinished or a refresh (which starts it) runs. Each site's
+ * result goes straight into the loaded list. When the scan ends, the job list reloads.
+ */
+export function useSiteScan(refreshing: boolean) {
+  const client = useQueryClient();
+  const { data: scan } = useQuery(siteScanQuery);
+  const follow = isScanning(scan) || refreshing;
+
+  useEffect(() => {
+    if (!follow) return;
+    let stopped = false;
+    let close: () => void = () => {};
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const open = () => {
+      close = openEventStream(`/jobs/site-scan/stream?wait=${SCAN_WAIT_MS}`, {
+        onData: data => {
+          const { status, site } = (data as { scan: SiteScanEvent }).scan;
+          const before = client.getQueryData<SiteScanStatus>(qk.siteScan);
+          client.setQueryData(qk.siteScan, status);
+          // a new scan: every site is waiting again
+          if (before?.startedAt !== status.startedAt) void client.invalidateQueries({ queryKey: qk.siteChecks });
+          else if (site)
+            client.setQueryData<SiteCheck[]>(qk.siteChecks, list => list?.map(s => (s.id === site.id ? site : s)));
+        },
+        onDone: () => void next(),
+      });
+    };
+    /** The stream closed: the scan ended, or the connection did (then follow it again). */
+    const next = async () => {
+      const now = await client.fetchQuery({ ...siteScanQuery, staleTime: 0 }).catch(() => null);
+      if (stopped) return;
+      if (now?.state !== 'done') timer = setTimeout(open, SCAN_REOPEN_MS);
+      else for (const queryKey of [qk.siteChecks, qk.jobs()]) void client.invalidateQueries({ queryKey });
+    };
+    open();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      close();
+    };
+  }, [client, follow]);
+
+  return scan;
+}
+
+/** Scans every website now, or goes on with an unfinished scan. */
+export function useStartSiteScan() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api('/jobs/site-scan', { method: 'POST' }),
+    onSuccess: () =>
+      client.setQueryData<SiteScanStatus>(
+        qk.siteScan,
+        s =>
+          s && {
+            ...s,
+            state: 'running',
+            current: null,
+            ...(s.state === 'paused' ? {} : { done: 0, failed: 0, added: 0 }),
+          },
+      ),
   });
 }
 

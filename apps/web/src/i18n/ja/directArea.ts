@@ -30,6 +30,9 @@ export const directArea = {
       },
     },
     compose: {
+      rephrase: 'AIで言い換え',
+      rephrasing: '言い換え中…',
+      rephrased: '言い換えました。送信前に確認してください。',
       alreadyEmailed: '送信済み',
       button: 'メールを送信',
       title: 'この求人のメールを送る',

@@ -1,8 +1,7 @@
-import type { Metadata } from 'next';
 import { TemplatesScreen } from '@web/features/outreach/templates-screen';
-import { tx } from '@web/i18n';
+import { pageTitle } from '@web/i18n/request';
 
-export const generateMetadata = (): Metadata => ({ title: tx('meta.templates') });
+export const generateMetadata = pageTitle('templates');
 
 export default function Page() {
   return <TemplatesScreen />;

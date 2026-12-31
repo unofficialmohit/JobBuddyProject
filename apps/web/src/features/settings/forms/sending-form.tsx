@@ -11,7 +11,6 @@ import {
   type SendingRulesInput,
   type SettingsView,
 } from '@jobbuddy/shared';
-import { ErrorNote } from '@web/components/common/empty-state';
 import { Field } from '@web/components/common/field';
 import { NativeSelect } from '@web/components/common/native-select';
 import { Button } from '@web/components/ui/button';
@@ -175,7 +174,7 @@ function SendingFormInner({
                           on ? field.value.filter(v => v !== i) : [...field.value, i].sort((a, b) => a - b),
                         )
                       }
-                      className="h-8 w-12 rounded-md border text-sm aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                      className="h-8 w-12 rounded-md border text-sm aria-pressed:border-primary aria-pressed:bg-fill aria-pressed:text-fill-foreground"
                     >
                       {tx(`settings.sending.weekday.${d}`)}
                     </button>
@@ -283,8 +282,11 @@ function SendingFormInner({
         )}
       />
 
-      <ErrorNote error={Object.keys(fieldErrors(save.error)).length ? null : save.error} />
-      <FormActions busy={save.isPending} label={submitLabel} />
+      <FormActions
+        busy={save.isPending}
+        label={submitLabel}
+        error={Object.keys(fieldErrors(save.error)).length ? null : save.error}
+      />
     </form>
   );
 }

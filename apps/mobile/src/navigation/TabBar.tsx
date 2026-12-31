@@ -8,9 +8,9 @@ import {
 } from '@react-navigation/native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LENGTH } from '@jobbuddy/shared/motion';
 import { Glass, Touchable, useRealGlass } from '@mobile/components/ui';
 import { TabIcon } from '@mobile/navigation/TabIcon';
-import { LENGTH } from '@mobile/navigation/tabMotion';
 import type { TabParams } from '@mobile/navigation/types';
 import { fonts, spacing, useTheme } from '@mobile/theme';
 import { highlight, softShadow } from '@mobile/theme/glass';

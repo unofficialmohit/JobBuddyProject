@@ -14,6 +14,7 @@ import { ResumesManager } from '@web/features/resumes/resumes-manager';
 import { SendingForm } from '@web/features/settings/forms/sending-form';
 import { SmtpForm } from '@web/features/settings/forms/smtp-form';
 import { AppearanceButtons } from '@web/features/appearance/appearance-buttons';
+import { ThemeSection } from '@web/features/appearance/theme-section';
 import { BlockedCompanies } from '@web/features/settings/blocked-companies';
 import { EmailFinders } from '@web/features/settings/email-finders';
 import { JobListSettings } from '@web/features/settings/job-list';
@@ -25,6 +26,7 @@ import { tx } from '@web/i18n';
 const SECTIONS = [
   { key: 'profile', labelKey: 'settings.sections.profile' },
   { key: 'password', labelKey: 'changePassword.tab' },
+  { key: 'theme', labelKey: 'settings.appearance.theme' },
   { key: 'resume', labelKey: 'settings.sections.resume' },
   { key: 'email', labelKey: 'settings.sections.email' },
   { key: 'sending', labelKey: 'settings.sections.sending' },
@@ -69,6 +71,9 @@ export function SettingsScreen() {
             </TabsContent>
             <TabsContent value="password">
               <PasswordForm />
+            </TabsContent>
+            <TabsContent value="theme">
+              <ThemeSection />
             </TabsContent>
             <TabsContent value="resume">
               <ResumesManager />

@@ -130,7 +130,7 @@ export const manageArea = {
       off: 'AI turned off',
       use: 'Use an AI provider',
       useHelp:
-        'Writes the opening lines of each email and scores how well a job fits you (1–5). Without it, JobBuddy uses templates and rule-based matching.',
+        'Writes the opening lines of each email and scores how well a job fits you (1 to 5). Without it, JobBuddy uses templates and rule-based matching.',
       provider: 'Provider',
       model: 'Model',
       suggested: 'Suggested: {{model}}',

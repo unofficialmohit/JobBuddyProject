@@ -50,7 +50,7 @@ export function ChipsInput({
     <div className="flex flex-col gap-2">
       <div
         className={cn(
-          'flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-card px-2 py-1.5 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/40',
+          'flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border glass-control px-2 py-1.5 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/40',
           invalid && 'border-destructive',
         )}
       >

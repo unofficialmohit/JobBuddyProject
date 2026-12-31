@@ -2,23 +2,13 @@
 
 import { FileText } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
 import { toast } from 'sonner';
 import type { JobResume, ResumeNotes } from '@jobbuddy/shared';
 import { ErrorNote } from '@web/components/common/empty-state';
 import { NativeSelect } from '@web/components/common/native-select';
-import { Block } from '@web/components/common/workspace';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@web/components/ui/alert-dialog';
+import { FoldSection } from '@web/components/common/fold';
 import { Button } from '@web/components/ui/button';
+import { askFirst } from '@web/components/ui/confirm-modal';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { useJobResume, useJobResumeList, usePickJobResume, useRemoveJobResume } from '@web/features/resumes/api';
 import { UploadJobResume } from '@web/features/resumes/upload-job-resume';
@@ -77,8 +67,19 @@ export function ResumeNotesList({ notes }: { notes: ResumeNotes }) {
 
 function OwnResume({ jobId, own }: { jobId: string; own: NonNullable<JobResume['own']> }) {
   const remove = useRemoveJobResume(jobId);
-  const [confirming, setConfirming] = useState(false);
   const { notes } = own;
+  const ask = () =>
+    askFirst({
+      title: tx('jobResume.removeTitle'),
+      body: tx('jobResume.removeBody'),
+      answers: [
+        {
+          label: tx('resumes.delete'),
+          danger: true,
+          onPress: () => remove.mutate(undefined, { onSuccess: () => toast.success(tx('resumes.deleted')) }),
+        },
+      ],
+    });
   return (
     <div className="flex flex-col gap-3 rounded-lg border bg-card px-4 py-3">
       <div className="flex items-center gap-3">
@@ -93,10 +94,11 @@ function OwnResume({ jobId, own }: { jobId: string; own: NonNullable<JobResume['
       </div>
       <div className="flex flex-wrap gap-2 sm:pl-8">
         <ResumeFileLinks id={own.id} fileName={own.fileName} />
-        <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirming(true)}>
+        <Button variant="ghost" size="sm" className="text-destructive" disabled={remove.isPending} onClick={ask}>
           {tx('resumes.delete')}
         </Button>
       </div>
+      <ErrorNote error={remove.error} className="sm:pl-8" />
       {notes && notes.changes.length + notes.check.length + notes.missing.length ? (
         <details className="text-sm sm:pl-8">
           <summary className="w-fit cursor-pointer font-medium underline">{tx('jobResume.notes')}</summary>
@@ -105,39 +107,18 @@ function OwnResume({ jobId, own }: { jobId: string; own: NonNullable<JobResume['
           </div>
         </details>
       ) : null}
-
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{tx('jobResume.removeTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{tx('jobResume.removeBody')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <ErrorNote error={remove.error} />
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tx('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={remove.isPending}
-              onClick={e => {
-                e.preventDefault();
-                remove.mutate(undefined, { onSuccess: () => toast.success(tx('resumes.deleted')) });
-              }}
-            >
-              {tx('resumes.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
 
 /** Which resume goes with this job's emails: one of the user's, or one made for this job alone. */
-export function JobResumeBlock({ jobId }: { jobId: string }) {
+export function JobResumeSection({ jobId }: { jobId: string }) {
   const { data: job, error } = useJobResume(jobId);
   const { options, usual, ready } = useJobResumeList(jobId);
   const pick = usePickJobResume(jobId);
+  const chosen = options.find(o => o.id === job?.chosenId);
   return (
-    <Block title={tx('jobResume.title')}>
+    <FoldSection title={tx('jobResume.title')} summary={ready ? (chosen?.label ?? usual?.name) : null}>
       <p className="max-w-[65ch] text-sm text-muted-foreground">{tx('jobResume.help')}</p>
       {!ready ? (
         <Skeleton className="h-9 w-72 max-w-full" />
@@ -171,6 +152,6 @@ export function JobResumeBlock({ jobId }: { jobId: string }) {
       )}
       <ErrorNote error={error ?? pick.error} />
       {job?.own ? <OwnResume jobId={jobId} own={job.own} /> : null}
-    </Block>
+    </FoldSection>
   );
 }

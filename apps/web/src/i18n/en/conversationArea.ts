@@ -64,7 +64,7 @@ export const conversationArea = {
     block: 'Block company',
     blockTitle: 'Block {{company}}?',
     blockBody: 'Its jobs, new ones too, no longer show in your lists. You can unblock it here or in Settings.',
-    cancelWaiting: 'Also cancel {{count}} still waiting to be sent',
+    blockCancel: 'Block and cancel {{count}}',
     blockedToast: '{{company}} is blocked',
     blockedCancelled: '{{company}} is blocked, {{count}} cancelled',
     blockedNote: 'You blocked {{company}}. Its jobs do not show in your lists.',

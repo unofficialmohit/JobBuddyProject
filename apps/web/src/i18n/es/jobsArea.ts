@@ -55,6 +55,7 @@ export const jobsArea = {
       submit: 'Añadir empleo',
     },
     list: {
+      busyElsewhere: 'Ya hay una actualización en curso para tu cuenta. Inténtalo en un minuto.',
       pick: 'Elegir {{title}} en {{company}} para redactar',
       shortlisted: 'Guardado',
       refreshed: '{{added}}, {{scored}} puntuados',
@@ -93,6 +94,7 @@ export const jobsArea = {
       draftEmails: 'Redactar correos',
     },
     detail: {
+      notChecked: 'Aún sin comprobar',
       scoreCaption: 'Cómo se calcula la puntuación',
       aiFit: 'Compatibilidad según IA',
       scoring: 'Puntuando…',

@@ -55,6 +55,7 @@ export const jobsArea = {
       submit: 'Ajouter l’offre',
     },
     list: {
+      busyElsewhere: 'Une actualisation est déjà en cours pour votre compte. Réessayez dans une minute.',
       pick: 'Choisir {{title}} chez {{company}} pour la rédaction',
       shortlisted: 'Favorite',
       refreshed: '{{added}}, {{scored}} notées',
@@ -93,6 +94,7 @@ export const jobsArea = {
       draftEmails: 'Rédiger des e-mails',
     },
     detail: {
+      notChecked: 'Pas encore vérifié',
       scoreCaption: 'Détail de la note',
       aiFit: 'Adéquation selon l’IA',
       scoring: 'Notation…',

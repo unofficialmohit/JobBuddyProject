@@ -55,6 +55,7 @@ export const jobsArea = {
       submit: '求人を追加',
     },
     list: {
+      busyElsewhere: 'このアカウントの更新はすでに実行中です。1分後にもう一度お試しください。',
       pick: '下書き用に{{company}}の{{title}}を選択',
       shortlisted: '候補',
       refreshed: '{{added}}、採点済み{{scored}}件',
@@ -92,6 +93,7 @@ export const jobsArea = {
       draftEmails: 'メールを下書き',
     },
     detail: {
+      notChecked: '未確認',
       scoreCaption: 'スコアの内訳',
       aiFit: 'AI適合度',
       scoring: '採点中…',

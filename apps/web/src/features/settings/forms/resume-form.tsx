@@ -4,7 +4,6 @@ import { FileText } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { ResumeData } from '@jobbuddy/shared';
-import { ErrorNote } from '@web/components/common/empty-state';
 import { Field } from '@web/components/common/field';
 import { Input } from '@web/components/ui/input';
 import { useParseResume, useResume, useUploadResume } from '@web/features/account/api';
@@ -124,7 +123,6 @@ export function ResumeForm({
           {stageLabel(stage)}
         </p>
       ) : null}
-      <ErrorNote error={error ? new Error(error) : null} />
 
       <FormActions
         busy={busy}
@@ -132,6 +130,7 @@ export function ResumeForm({
         disabled={!file && !(resume && onDone)}
         label={file || !resume ? submitLabel : tx('settings.continue')}
         busyLabel={stageLabel(stage)}
+        error={error ? new Error(error) : null}
       />
     </form>
   );

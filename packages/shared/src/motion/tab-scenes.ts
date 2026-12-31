@@ -1,4 +1,4 @@
-import { easeOut, knock, type Pose, settle } from '@mobile/theme/poses';
+import { easeOut, knock, type Pose, settle } from '@shared/motion/poses';
 
 /**
  * How the tab icons move when they are chosen: each acts out what it stands for, once, and ends as it began. The time is

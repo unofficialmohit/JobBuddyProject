@@ -1,9 +1,8 @@
-import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { OutboxScreen } from '@web/features/outreach/outbox-screen';
-import { tx } from '@web/i18n';
+import { pageTitle } from '@web/i18n/request';
 
-export const generateMetadata = (): Metadata => ({ title: tx('meta.outbox') });
+export const generateMetadata = pageTitle('outbox');
 
 export default function Page() {
   return (

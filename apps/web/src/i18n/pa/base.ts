@@ -26,6 +26,8 @@ export const base = {
     back: 'ਪਿੱਛੇ',
   },
   common: {
+    undo: 'ਵਾਪਸ ਕਰੋ',
+    retry: 'ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ',
     optional: 'ਵਿਕਲਪਿਕ',
     close: 'ਬੰਦ ਕਰੋ',
     remove: '{{name}} ਹਟਾਓ',

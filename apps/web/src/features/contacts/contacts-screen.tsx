@@ -4,11 +4,12 @@ import { Search, Trash2, Upload } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Trans } from 'react-i18next';
 import { toast } from 'sonner';
-import { contactInputSchema, type ContactImportResult } from '@jobbuddy/shared';
-import { EmptyState, ErrorNote } from '@web/components/common/empty-state';
+import { contactInputSchema, type ContactImportResult, type ContactView } from '@jobbuddy/shared';
+import { EmptyState, ErrorNote, LoadError } from '@web/components/common/empty-state';
 import { Field } from '@web/components/common/field';
 import { Workspace } from '@web/components/common/workspace';
 import { Button } from '@web/components/ui/button';
+import { askFirst } from '@web/components/ui/confirm-modal';
 import {
   Dialog,
   DialogContent,
@@ -100,8 +101,8 @@ function AddContact() {
             {field('role', tx('contacts.add.role'), { optional: true })}
             {field('domain', tx('contacts.add.website'), { optional: true, hint: tx('contacts.add.websiteHint') })}
           </div>
-          <ErrorNote error={Object.keys(errors).length ? null : add.error} />
           <DialogFooter>
+            <ErrorNote error={Object.keys(errors).length ? null : add.error} />
             <Button type="submit" disabled={add.isPending}>
               {add.isPending ? tx('contacts.add.adding') : tx('contacts.add.open')}
             </Button>
@@ -176,8 +177,8 @@ function ImportContacts() {
             />
           </div>
         )}
-        <ErrorNote error={importCsv.error} />
         <DialogFooter>
+          <ErrorNote error={importCsv.error} />
           {result ? (
             <Button onClick={() => setOpen(false)}>{tx('contacts.import.done')}</Button>
           ) : (
@@ -203,19 +204,46 @@ export function ContactsScreen() {
     return () => clearTimeout(t);
   }, [search]);
 
+  const deleteButton = (c: ContactView) => {
+    const name = c.name ?? c.email;
+    const ask = () =>
+      askFirst({
+        title: tx('ask.deleteContact.title', { name }),
+        body: tx('ask.deleteContact.body'),
+        answers: [
+          {
+            label: tx('common.delete'),
+            danger: true,
+            onPress: () => remove.mutate(c.id, { onSuccess: () => toast.success(tx('contacts.deleted', { name })) }),
+          },
+        ],
+      });
+    return (
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={tx('contacts.delete', { name })}
+        disabled={remove.isPending}
+        onClick={ask}
+      >
+        <Trash2 />
+      </Button>
+    );
+  };
+
   return (
     <Workspace
       title={tx('contacts.title')}
       description={tx('contacts.description')}
       tools={
         <>
-          <div className="relative">
+          <div className="relative max-sm:w-full">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
               aria-label={tx('contacts.search')}
               placeholder={tx('contacts.searchHint')}
-              className="h-9 w-64 pl-8"
+              className="h-9 w-full pl-8 sm:w-64"
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
@@ -236,70 +264,75 @@ export function ContactsScreen() {
       {contacts.isPending ? (
         <Skeleton className="h-64" />
       ) : contacts.error ? (
-        <ErrorNote error={contacts.error} />
+        <LoadError query={contacts} />
       ) : !list.length ? (
         <EmptyState title={q ? tx('contacts.noMatch', { q }) : tx('contacts.none')}>
           {q ? null : tx('contacts.noneHelp')}
         </EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card">
-          <table className="w-full min-w-[52rem] text-sm">
-            <caption className="sr-only">{tx('contacts.title')}</caption>
-            <thead className="text-left text-muted-foreground">
-              <tr className="border-b">
-                <th scope="col" className="sticky left-0 bg-card px-4 py-2.5 font-medium">
-                  {tx('contacts.colName')}
-                </th>
-                <th scope="col" className="px-4 py-2.5 font-medium">
-                  {tx('contacts.colEmail')}
-                </th>
-                <th scope="col" className="px-4 py-2.5 font-medium">
-                  {tx('contacts.colCompany')}
-                </th>
-                <th scope="col" className="px-4 py-2.5 font-medium">
-                  {tx('contacts.colSure')}
-                </th>
-                <th scope="col">
-                  <span className="sr-only">{tx('contacts.colActions')}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map(c => (
-                <tr key={c.id} className="border-b last:border-0 hover:bg-muted/50">
-                  <th scope="row" className="sticky left-0 bg-card px-4 py-3 text-left font-medium">
-                    {c.name ?? <span className="text-muted-foreground">{tx('contacts.noName')}</span>}
-                    {c.role ? <span className="block font-normal text-muted-foreground">{c.role}</span> : null}
+        <>
+          {/* phones: one stacked row per person */}
+          <ul className="divide-y rounded-lg border bg-card md:hidden">
+            {list.map(c => (
+              <li key={c.id} className="flex items-start gap-3 py-3 pr-2 pl-4 text-sm">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{c.name ?? c.email}</p>
+                  <p className="truncate text-muted-foreground">{[c.role, c.company].filter(Boolean).join(' · ')}</p>
+                  {c.name ? <p className="truncate text-muted-foreground">{c.email}</p> : null}
+                  <p className="text-muted-foreground">
+                    {confidenceLabel(c.confidence)} · {contactSourceLabel(c.source)}
+                    {c.verified ? `, ${tx('contacts.verified')}` : ''}
+                  </p>
+                </div>
+                {deleteButton(c)}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
+            <table className="w-full min-w-[52rem] text-sm">
+              <caption className="sr-only">{tx('contacts.title')}</caption>
+              <thead className="text-left text-muted-foreground">
+                <tr className="border-b">
+                  <th scope="col" className="sticky left-0 bg-card px-4 py-2.5 font-medium">
+                    {tx('contacts.colName')}
                   </th>
-                  <td className="px-4 py-3 break-all">{c.email}</td>
-                  <td className="px-4 py-3">{c.company}</td>
-                  <td className="px-4 py-3">
-                    {confidenceLabel(c.confidence)}
-                    <span className="block text-muted-foreground">
-                      {contactSourceLabel(c.source)}
-                      {c.verified ? `, ${tx('contacts.verified')}` : ''}
-                    </span>
-                  </td>
-                  <td className="px-2 py-3 text-right">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={tx('contacts.delete', { name: c.name ?? c.email })}
-                      disabled={remove.isPending}
-                      onClick={() =>
-                        remove.mutate(c.id, {
-                          onSuccess: () => toast.success(tx('contacts.deleted', { name: c.name ?? c.email })),
-                        })
-                      }
-                    >
-                      <Trash2 />
-                    </Button>
-                  </td>
+                  <th scope="col" className="px-4 py-2.5 font-medium">
+                    {tx('contacts.colEmail')}
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">
+                    {tx('contacts.colCompany')}
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">
+                    {tx('contacts.colSure')}
+                  </th>
+                  <th scope="col">
+                    <span className="sr-only">{tx('contacts.colActions')}</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {list.map(c => (
+                  <tr key={c.id} className="border-b last:border-0 hover:bg-muted/50">
+                    <th scope="row" className="sticky left-0 bg-card px-4 py-3 text-left font-medium">
+                      {c.name ?? <span className="text-muted-foreground">{tx('contacts.noName')}</span>}
+                      {c.role ? <span className="block font-normal text-muted-foreground">{c.role}</span> : null}
+                    </th>
+                    <td className="px-4 py-3 break-all">{c.email}</td>
+                    <td className="px-4 py-3">{c.company}</td>
+                    <td className="px-4 py-3">
+                      {confidenceLabel(c.confidence)}
+                      <span className="block text-muted-foreground">
+                        {contactSourceLabel(c.source)}
+                        {c.verified ? `, ${tx('contacts.verified')}` : ''}
+                      </span>
+                    </td>
+                    <td className="px-2 py-3 text-right">{deleteButton(c)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       {contacts.hasNextPage ? (
         <Button

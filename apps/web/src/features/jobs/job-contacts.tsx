@@ -3,11 +3,13 @@
 import { Search, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { type Confidence, type ContactSource, type ContactView, splitCompanyInboxes } from '@jobbuddy/shared';
-import { ErrorNote } from '@web/components/common/empty-state';
-import { Block } from '@web/components/common/workspace';
+import { ErrorNote, LoadError } from '@web/components/common/empty-state';
+import { FoldSection } from '@web/components/common/fold';
 import { Button } from '@web/components/ui/button';
+import { Skeleton } from '@web/components/ui/skeleton';
 import { AddJobContact } from '@web/features/jobs/add-job-contact';
 import { useDiscoverContacts, useJobContacts, useLookupProgress } from '@web/features/jobs/api';
+import { num } from '@web/lib/format';
 import { tx } from '@web/i18n';
 
 const FINDER_NAME = {
@@ -43,9 +45,7 @@ const stepStatus = (status: 'found' | 'none' | 'skipped' | 'cached' | 'error') =
 function CompanyInboxes({ inboxes }: { inboxes: ContactView[] }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        {tx('jobs.contacts.companyInboxes')}
-      </h4>
+      <h4 className="text-sm font-medium">{tx('jobs.contacts.companyInboxes')}</h4>
       <ul className="divide-y rounded-lg border bg-card">
         {inboxes.map(c => (
           <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5">
@@ -63,35 +63,23 @@ function CompanyInboxes({ inboxes }: { inboxes: ContactView[] }) {
 /** The company's hiring contacts, best first, with a button to look for more. */
 export function JobContacts({ jobId, company }: { jobId: string; company: string }) {
   const [adding, setAdding] = useState(false);
-  const { data: contacts, isPending } = useJobContacts(jobId);
+  const query = useJobContacts(jobId);
+  const { data: contacts, isPending, error } = query;
   const discover = useDiscoverContacts();
   const { step: checking, watch } = useLookupProgress(jobId);
   const { others, inboxes } = splitCompanyInboxes(contacts ?? []);
   const steps = discover.data?.steps.filter(s => s.status !== 'skipped') ?? [];
 
   return (
-    <Block
+    <FoldSection
       title={tx('jobs.contacts.title')}
-      action={
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            watch();
-            discover.mutate({ jobId });
-          }}
-          disabled={discover.isPending}
-        >
-          <Search />{' '}
-          {discover.isPending
-            ? tx('jobs.contacts.looking')
-            : contacts?.length
-              ? tx('jobs.contacts.lookAgain')
-              : tx('jobs.contacts.find')}
-        </Button>
-      }
+      summary={discover.isPending ? tx('jobs.contacts.looking') : contacts ? num(contacts.length) : null}
     >
-      {isPending ? null : contacts?.length ? (
+      {isPending ? (
+        <Skeleton className="h-14 w-full" />
+      ) : error ? (
+        <LoadError query={query} />
+      ) : contacts?.length ? (
         <>
           {others.length ? (
             <ul className="divide-y rounded-lg border bg-card">
@@ -128,15 +116,30 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
         </p>
       ) : null}
       <ErrorNote error={discover.error} />
-      {adding ? (
-        <AddJobContact company={company} onDone={() => setAdding(false)} />
-      ) : (
-        <div>
-          <Button variant={contacts?.length ? 'ghost' : 'outline'} size="sm" onClick={() => setAdding(true)}>
+      {adding ? <AddJobContact company={company} onDone={() => setAdding(false)} /> : null}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            watch();
+            discover.mutate({ jobId });
+          }}
+          disabled={discover.isPending}
+        >
+          <Search />
+          {discover.isPending
+            ? tx('jobs.contacts.looking')
+            : contacts?.length
+              ? tx('jobs.contacts.lookAgain')
+              : tx('jobs.contacts.find')}
+        </Button>
+        {adding ? null : (
+          <Button variant="ghost" size="sm" onClick={() => setAdding(true)}>
             <UserPlus /> {tx('jobs.contacts.addManual')}
           </Button>
-        </div>
-      )}
-    </Block>
+        )}
+      </div>
+    </FoldSection>
   );
 }

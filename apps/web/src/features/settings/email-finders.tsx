@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import type { EmailFinder, EmailFinderStatus } from '@jobbuddy/shared';
 import { cn } from 'cn';
-import { ErrorNote } from '@web/components/common/empty-state';
+import { LoadError } from '@web/components/common/empty-state';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { Switch } from '@web/components/ui/switch';
 import { useEmailFinders, useSetDisabledFinders } from '@web/features/contacts/api';
@@ -18,11 +18,12 @@ const finderName = (f: EmailFinder) => (OWN.includes(f) ? tx(`finders.name.${f}`
 
 /** Turn email finders on or off, and see which ones are missing a key, an AI provider or the worker. */
 export function EmailFinders() {
-  const { data, isPending, error } = useEmailFinders();
+  const query = useEmailFinders();
+  const { data, isPending } = query;
   const save = useSetDisabledFinders();
 
   if (isPending) return <Skeleton className="h-96" />;
-  if (!data) return <ErrorNote error={error} />;
+  if (!data) return <LoadError query={query} />;
 
   const toggle = (finder: EmailFinderStatus['finder'], on: boolean) => {
     const disabled = data.filter(f => (f.finder === finder ? !on : !f.enabled)).map(f => f.finder);

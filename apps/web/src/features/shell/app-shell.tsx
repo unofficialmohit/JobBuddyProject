@@ -1,46 +1,37 @@
 'use client';
 
-import {
-  Briefcase,
-  FileText,
-  Gauge,
-  Inbox,
-  LogOut,
-  Menu,
-  Megaphone,
-  Send,
-  Settings,
-  Users,
-  type LucideIcon,
-} from 'lucide-react';
+import { LogOut, Menu } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { cn } from 'cn';
 import { Button } from '@web/components/ui/button';
+import { askFirst } from '@web/components/ui/confirm-modal';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@web/components/ui/sheet';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { logout, useMe } from '@web/features/account/api';
 import { useSummary } from '@web/features/outreach/api';
+import { NavIcon, type NavIconName } from '@web/features/shell/nav-icon';
+import { TabBar } from '@web/features/shell/tab-bar';
 import { tx } from '@web/i18n';
 import { Brand as BrandWordmark } from '@web/components/common/brand';
 
-type NavItem = { href: Route; labelKey: string; icon: LucideIcon; count?: 'drafts' };
+type NavItem = { href: Route; icon: NavIconName; count?: 'drafts' };
 
 const NAV: NavItem[][] = [
   [
-    { href: '/dashboard', labelKey: 'nav.today', icon: Gauge },
-    { href: '/jobs', labelKey: 'nav.jobs', icon: Briefcase },
-    { href: '/contacts', labelKey: 'nav.contacts', icon: Users },
+    { href: '/dashboard', icon: 'today' },
+    { href: '/jobs', icon: 'jobs' },
+    { href: '/contacts', icon: 'contacts' },
   ],
   [
-    { href: '/review', labelKey: 'nav.review', icon: Inbox, count: 'drafts' },
-    { href: '/outbox', labelKey: 'nav.outbox', icon: Send },
-    { href: '/campaigns', labelKey: 'nav.campaigns', icon: Megaphone },
-    { href: '/templates', labelKey: 'nav.templates', icon: FileText },
+    { href: '/review', icon: 'review', count: 'drafts' },
+    { href: '/outbox', icon: 'outbox' },
+    { href: '/campaigns', icon: 'campaigns' },
+    { href: '/templates', icon: 'templates' },
   ],
-  [{ href: '/settings', labelKey: 'nav.settings', icon: Settings }],
+  [{ href: '/settings', icon: 'settings' }],
 ];
 
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
@@ -61,11 +52,11 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                   aria-current={active ? 'page' : undefined}
                   className={cn(
                     'flex items-center gap-3 rounded-md px-3 py-2 text-[0.95rem] text-rail-muted transition-colors hover:bg-rail-active/70 hover:text-rail-foreground',
-                    active && 'bg-rail-active font-medium text-rail-foreground',
+                    active && 'bg-rail-active font-medium text-rail-foreground [--icon-ground:var(--rail-active)]',
                   )}
                 >
-                  <item.icon className="size-4" aria-hidden />
-                  <span className="flex-1">{tx(item.labelKey)}</span>
+                  <NavIcon name={item.icon} active={active} className="size-5" />
+                  <span className="flex-1">{tx(`nav.${item.icon}`)}</span>
                   {count ? (
                     <span
                       className="tabular text-sm text-rail-foreground"
@@ -84,10 +75,18 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+const askLogOut = () =>
+  askFirst({
+    title: tx('ask.logOut.title'),
+    body: tx('ask.logOut.body'),
+    keep: tx('ask.logOut.keep'),
+    answers: [{ label: tx('nav.logOut'), danger: true, onPress: () => void logout() }],
+  });
+
 function Account() {
   const { data } = useMe();
   return (
-    <div className="flex items-center gap-2 border-t border-sidebar-border pt-3">
+    <div className="flex items-center gap-2 border-t border-rail-foreground/12 pt-3">
       <p className="min-w-0 flex-1 truncate text-sm text-rail-muted" title={data?.user.email}>
         {data?.user.email ?? ''}
       </p>
@@ -96,7 +95,7 @@ function Account() {
         size="icon-sm"
         className="text-rail-muted hover:bg-rail-active hover:text-rail-foreground"
         aria-label={tx('nav.logOut')}
-        onClick={() => void logout()}
+        onClick={askLogOut}
       >
         <LogOut />
       </Button>
@@ -155,7 +154,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Sheet>
       </div>
 
-      <main id="main" className="min-w-0">
+      <main id="main" className="min-w-0 pb-(--page-bottom)">
         {isPending || setupIncomplete ? (
           <div className="mx-auto flex max-w-[90rem] flex-col gap-4 px-4 py-8 sm:px-8" aria-busy>
             <Skeleton className="h-8 w-48" />
@@ -165,6 +164,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           children
         )}
       </main>
+      <TabBar />
     </div>
   );
 }

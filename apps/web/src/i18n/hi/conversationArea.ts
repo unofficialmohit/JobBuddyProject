@@ -63,7 +63,7 @@ export const conversationArea = {
     block: 'कंपनी ब्लॉक करें',
     blockTitle: '{{company}} को ब्लॉक करें?',
     blockBody: 'इसकी नौकरियाँ, नई भी, आपकी सूचियों में नहीं दिखेंगी। आप इसे यहाँ या सेटिंग्स में अनब्लॉक कर सकते हैं।',
-    cancelWaiting: 'भेजे जाने की प्रतीक्षा में {{count}} भी रद्द करें',
+    blockCancel: 'ब्लॉक करें और {{count}} रद्द करें',
     blockedToast: '{{company}} ब्लॉक हो गई',
     blockedCancelled: '{{company}} ब्लॉक हो गई, {{count}} रद्द',
     blockedNote: 'आपने {{company}} को ब्लॉक किया है। इसकी नौकरियाँ आपकी सूचियों में नहीं दिखतीं।',

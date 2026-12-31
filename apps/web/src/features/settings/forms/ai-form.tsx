@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { AI_PROVIDERS, AI_SUGGESTED_MODELS, type AiProvider, type SettingsView } from '@jobbuddy/shared';
-import { ErrorNote } from '@web/components/common/empty-state';
 import { Field } from '@web/components/common/field';
 import { NativeSelect } from '@web/components/common/native-select';
 import { Button } from '@web/components/ui/button';
@@ -147,14 +146,18 @@ function AiFormInner({
         </div>
       ) : null}
 
-      <ErrorNote error={Object.keys(errors).length ? null : save.error} />
-      {test.data ? (
-        <p className="text-sm text-state-replied">{tx('settings.ai.connected', { reply: test.data.reply })}</p>
-      ) : (
-        <ErrorNote error={test.error} />
-      )}
-
-      <FormActions busy={save.isPending} label={submitLabel}>
+      <FormActions
+        busy={save.isPending}
+        label={submitLabel}
+        error={(Object.keys(errors).length ? null : save.error) ?? test.error}
+        note={
+          test.data ? (
+            <p role="status" className="text-sm text-state-replied">
+              {tx('settings.ai.connected', { reply: test.data.reply })}
+            </p>
+          ) : null
+        }
+      >
         {skippable ? (
           <Button type="button" variant="ghost" onClick={skip} disabled={save.isPending}>
             {tx('settings.ai.skip')}

@@ -9,6 +9,7 @@ export * from '@shared/job-resume';
 export * from '@shared/jobs';
 export * from '@shared/key-import';
 export * from '@shared/outreach';
+export * from '@shared/posting-text';
 export * from '@shared/profile';
 export * from '@shared/schedule';
 export * from '@shared/settings';

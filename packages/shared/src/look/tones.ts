@@ -1,6 +1,6 @@
-import { darkColors, lightColors, type Colors } from '@mobile/theme/colors';
+import { darkColors, lightColors, type Colors } from '@shared/look/colors';
 
-/** The steps of a palette, light to dark: ours (palettes.ts) and the phone's, as the native side sends it (LookModule.kt). */
+/** The steps of a palette, light to dark: ours (palettes.ts), and a phone's own as its native side sends it. */
 const STEPS = [10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900] as const;
 type Step = (typeof STEPS)[number];
 type Tones = Record<Step, string>;
@@ -37,6 +37,14 @@ function tinted(grey: string, accent: string): string {
   return toHex(like.map(v => low + ((v - least) / (most - least)) * (high - low)));
 }
 
+/** The web's side column: dark in both themes, so its words and its chosen page are light steps on it. */
+const rail = (tones: Tones, ground: string) => ({
+  rail: ground,
+  onRail: tones[50],
+  railDim: mix(ground, tones[100], 0.72),
+  railActive: mix(ground, tones[600], 0.42),
+});
+
 /**
  * JobBuddy's colours made from one palette. Light and dark each take their own step of it, and a step that would be hard
  * to read on any of the grounds it is used on is passed over for the next stronger one. Colours that mean something
@@ -55,6 +63,7 @@ export function fromPalette(palette: string[], bright = false): { light: Colors;
     accent: mix(lightColors.card, tones[100], 0.55),
     onAccent: tones[900],
     onFill: bright ? tones[900] : tones[10],
+    ...rail(tones, tones[800]),
   };
   light.primary = readable(
     [600, 700, 800, 900],
@@ -69,6 +78,7 @@ export function fromPalette(palette: string[], bright = false): { light: Colors;
     ...retint(darkColors, ['background', 'card', 'secondary', 'muted', 'textDim']),
     onAccent: tones[50],
     onFill: tones[900],
+    ...rail(tones, mix(tones[900], '#000000', 0.45)),
   };
   dark.accent = mix(dark.card, tones[700], 0.45);
   dark.primary = readable(

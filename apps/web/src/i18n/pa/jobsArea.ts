@@ -55,6 +55,7 @@ export const jobsArea = {
       submit: 'ਨੌਕਰੀ ਜੋੜੋ',
     },
     list: {
+      busyElsewhere: 'ਤੁਹਾਡੇ ਖਾਤੇ ਲਈ ਪਹਿਲਾਂ ਹੀ ਰਿਫ੍ਰੈਸ਼ ਚੱਲ ਰਿਹਾ ਹੈ। ਇੱਕ ਮਿੰਟ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
       pick: 'ਖਰੜੇ ਲਈ {{company}} ਵਿੱਚ {{title}} ਚੁਣੋ',
       shortlisted: 'ਸ਼ਾਰਟਲਿਸਟ',
       refreshed: '{{added}}, {{scored}} ਸਕੋਰ ਕੀਤੀਆਂ',
@@ -92,6 +93,7 @@ export const jobsArea = {
       draftEmails: 'ਈਮੇਲ ਖਰੜੇ ਬਣਾਓ',
     },
     detail: {
+      notChecked: 'ਅਜੇ ਜਾਂਚਿਆ ਨਹੀਂ ਗਿਆ',
       scoreCaption: 'ਸਕੋਰ ਕਿਵੇਂ ਬਣਿਆ',
       aiFit: 'AI ਫਿੱਟ',
       scoring: 'ਸਕੋਰ ਹੋ ਰਿਹਾ ਹੈ…',

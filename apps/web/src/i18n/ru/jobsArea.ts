@@ -55,6 +55,7 @@ export const jobsArea = {
       submit: 'Добавить вакансию',
     },
     list: {
+      busyElsewhere: 'Для вашего аккаунта уже идёт обновление. Попробуйте через минуту.',
       pick: 'Выбрать «{{title}}», {{company}}, для письма',
       shortlisted: 'Избранное',
       refreshed: '{{added}}, оценено: {{scored}}',
@@ -93,6 +94,7 @@ export const jobsArea = {
       draftEmails: 'Составить письма',
     },
     detail: {
+      notChecked: 'Ещё не проверено',
       scoreCaption: 'Из чего складывается оценка',
       aiFit: 'Оценка ИИ',
       scoring: 'Оценка…',

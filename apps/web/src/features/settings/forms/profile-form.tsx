@@ -14,7 +14,6 @@ import {
   type ResumeData,
 } from '@jobbuddy/shared';
 import { ChipsInput } from '@web/components/common/chips-input';
-import { ErrorNote } from '@web/components/common/empty-state';
 import { Field } from '@web/components/common/field';
 import { NativeSelect } from '@web/components/common/native-select';
 import { Checkbox } from '@web/components/ui/checkbox';
@@ -394,8 +393,11 @@ export function ProfileForm({
         </Field>
       </fieldset>
 
-      <ErrorNote error={Object.keys(fieldErrors(save.error)).length ? null : save.error} />
-      <FormActions busy={save.isPending} label={submitLabel} />
+      <FormActions
+        busy={save.isPending}
+        label={submitLabel}
+        error={Object.keys(fieldErrors(save.error)).length ? null : save.error}
+      />
     </form>
   );
 }

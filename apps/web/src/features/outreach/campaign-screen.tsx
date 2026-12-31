@@ -1,24 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { toast } from 'sonner';
 import { EMAIL_STATUSES, groupThreads, threadStatus } from '@jobbuddy/shared';
-import { ErrorNote } from '@web/components/common/empty-state';
+import { ErrorNote, LoadError } from '@web/components/common/empty-state';
 import { StatusText } from '@web/components/common/status';
 import { Block, Workspace } from '@web/components/common/workspace';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@web/components/ui/alert-dialog';
 import { Button } from '@web/components/ui/button';
+import { askFirst } from '@web/components/ui/confirm-modal';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { useApprove, useCampaigns, useEmails, useSaveCampaign, useSummary } from '@web/features/outreach/api';
 import { CampaignForm } from '@web/features/outreach/campaign-form';
@@ -29,46 +19,31 @@ import { tx } from '@web/i18n';
 
 function SendCampaign({ campaignId, count }: { campaignId: string; count: number }) {
   const approve = useApprove();
-  const [open, setOpen] = useState(false);
+  const ask = () =>
+    askFirst({
+      title: tx('outreach.sendCampaign.title', { count: plural(count, 'draft') }),
+      body: tx('outreach.sendCampaign.body'),
+      answers: [
+        {
+          label: tx('outreach.sendCampaign.button'),
+          onPress: () =>
+            approve.mutate(
+              { campaignId },
+              {
+                onSuccess: r =>
+                  toast.success(tx('outreach.sendCampaign.toast', { count: plural(r.approved, 'email') })),
+              },
+            ),
+        },
+      ],
+    });
   return (
-    <AlertDialog
-      open={open}
-      onOpenChange={next => {
-        if (!next) approve.reset();
-        setOpen(next);
-      }}
-    >
-      <AlertDialogTrigger asChild>
-        <Button disabled={!count}>{tx('outreach.sendCampaign.button')}</Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{tx('outreach.sendCampaign.title', { count: plural(count, 'draft') })}</AlertDialogTitle>
-          <AlertDialogDescription>{tx('outreach.sendCampaign.body')}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <SetupHint error={approve.error} />
-        <AlertDialogFooter>
-          <AlertDialogCancel>{tx('common.cancel')}</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={approve.isPending}
-            onClick={e => {
-              e.preventDefault();
-              approve.mutate(
-                { campaignId },
-                {
-                  onSuccess: r => {
-                    toast.success(tx('outreach.sendCampaign.toast', { count: plural(r.approved, 'email') }));
-                    setOpen(false);
-                  },
-                },
-              );
-            }}
-          >
-            {approve.isPending ? tx('outreach.sendCampaign.sending') : tx('outreach.sendCampaign.button')}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <>
+      <Button disabled={!count || approve.isPending} onClick={ask}>
+        {approve.isPending ? tx('outreach.sendCampaign.sending') : tx('outreach.sendCampaign.button')}
+      </Button>
+      <SetupHint error={approve.error} className="order-last basis-full" />
+    </>
   );
 }
 
@@ -82,6 +57,8 @@ function CampaignJobs({ campaignId }: { campaignId: string }) {
     <Block title={tx('outreach.sendCampaign.jobsTitle')}>
       {emails.isPending ? (
         <Skeleton className="h-24 w-full" />
+      ) : emails.error ? (
+        <LoadError query={emails} />
       ) : threads.length ? (
         <ul className="divide-y rounded-lg border bg-card">
           {threads.map(t => (
@@ -106,7 +83,6 @@ function CampaignJobs({ campaignId }: { campaignId: string }) {
       ) : (
         <p className="text-sm text-muted-foreground">{tx('outreach.sendCampaign.jobsNone')}</p>
       )}
-      <ErrorNote error={emails.error} />
     </Block>
   );
 }
@@ -173,7 +149,7 @@ export function CampaignScreen({ id }: { id: string }) {
         </>
       }
     >
-      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-10">
           <CampaignJobs campaignId={id} />
           <Block title={tx('outreach.campaign.settings')} className="max-w-2xl">

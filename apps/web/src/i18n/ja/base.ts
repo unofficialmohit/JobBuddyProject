@@ -26,6 +26,8 @@ export const base = {
     back: '戻る',
   },
   common: {
+    undo: '元に戻す',
+    retry: '再試行',
     optional: '任意',
     close: '閉じる',
     remove: '{{name}}を削除',

@@ -1,0 +1,30 @@
+/** The background check of every company website: its button and the list behind it. */
+export const siteScanArea = {
+  siteScan: {
+    title: 'कंपनी वेबसाइटें',
+    labelRunning: 'कंपनी वेबसाइटें, {{total}} में से {{done}} जाँची गईं',
+    labelDone: 'कंपनी वेबसाइटें, सभी जाँची गईं',
+    reading: '{{name}} की जाँच हो रही है · {{total}} में से {{done}} पूरी',
+    starting: 'रीफ़्रेश के बाद शुरू होगी · {{total}} में से {{done}} पूरी',
+    paused: '{{total}} में से {{done}} पर रुकी है। JobBuddy के ऑनलाइन होते ही अपने आप जारी होगी।',
+    finished: 'सभी {{total}} वेबसाइटें जाँची गईं',
+    never: 'अभी जाँच नहीं हुई। रीफ़्रेश के बाद JobBuddy इन्हें बैकग्राउंड में एक-एक करके पढ़ता है।',
+    counts: '{{ok}} पढ़ी गईं · {{failed}} विफल · {{added}}',
+    last: 'पिछली पूरी जाँच: {{when}}',
+    filter: {
+      all: 'सभी',
+      ok: 'पढ़ी गईं',
+      failed: 'विफल',
+      waiting: 'बाकी',
+    },
+    found: 'मेल खाती नौकरियाँ: {{count}}',
+    noJobs: 'कोई मेल खाती नौकरी नहीं',
+    readingNow: 'अभी जाँच हो रही है…',
+    waiting: 'बाकी है',
+    waitingSince: 'बाकी है · पिछली जाँच {{when}}',
+    now: 'अभी सभी जाँचें',
+    again: 'सभी फिर से जाँचें',
+    resume: 'अभी जारी रखें',
+    empty: 'यहाँ कोई वेबसाइट नहीं',
+  },
+};

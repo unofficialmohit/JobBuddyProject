@@ -67,7 +67,7 @@ export const conversationArea = {
     blockTitle: 'Bloquer {{company}} ?',
     blockBody:
       'Ses offres, y compris les nouvelles, n’apparaissent plus dans vos listes. Vous pouvez la débloquer ici ou dans les Réglages.',
-    cancelWaiting: 'Annuler aussi {{count}} en attente d’envoi',
+    blockCancel: 'Bloquer et annuler {{count}}',
     blockedToast: '{{company}} est bloquée',
     blockedCancelled: '{{company}} est bloquée, envoi annulé : {{count}}',
     blockedNote: 'Vous avez bloqué {{company}}. Ses offres n’apparaissent pas dans vos listes.',

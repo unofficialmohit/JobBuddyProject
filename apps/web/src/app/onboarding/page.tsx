@@ -1,8 +1,7 @@
-import type { Metadata } from 'next';
 import { Onboarding } from '@web/features/onboarding/onboarding';
-import { tx } from '@web/i18n';
+import { pageTitle } from '@web/i18n/request';
 
-export const generateMetadata = (): Metadata => ({ title: tx('meta.setUp') });
+export const generateMetadata = pageTitle('setUp');
 
 export default function Page() {
   return <Onboarding />;

@@ -6,7 +6,7 @@ import { cn } from 'cn';
 import type { ResumeMatch } from '@jobbuddy/shared';
 import { ErrorNote } from '@web/components/common/empty-state';
 import { NativeSelect } from '@web/components/common/native-select';
-import { Block } from '@web/components/common/workspace';
+import { FoldSection } from '@web/components/common/fold';
 import { Button } from '@web/components/ui/button';
 import { useSettings } from '@web/features/account/api';
 import { OptimizeResume } from '@web/features/jobs/optimize-resume';
@@ -71,13 +71,7 @@ function MatchResult({ match }: { match: ResumeMatch }) {
       {match.missingKeywords.length ? (
         <div className="flex flex-col gap-1.5">
           <h4 className="text-sm font-medium">{tx('direct.match.keywords')}</h4>
-          <ul className="flex flex-wrap gap-1.5">
-            {match.missingKeywords.map(k => (
-              <li key={k} className="rounded-md border border-dashed px-2 py-0.5 text-sm text-muted-foreground">
-                {k}
-              </li>
-            ))}
-          </ul>
+          <p className="text-sm text-muted-foreground">{match.missingKeywords.join(', ')}</p>
         </div>
       ) : null}
     </div>
@@ -85,7 +79,7 @@ function MatchResult({ match }: { match: ResumeMatch }) {
 }
 
 /** Pick a resume, have the AI read it against this posting, see what it is missing, and have it written anew. */
-export function ResumeMatchBlock({ jobId }: { jobId: string }) {
+export function ResumeMatchSection({ jobId }: { jobId: string }) {
   const { data: settings } = useSettings();
   const { options, preferredId } = useJobResumeList(jobId);
   const { data: savedMatches } = useResumeMatches(jobId);
@@ -105,8 +99,20 @@ export function ResumeMatchBlock({ jobId }: { jobId: string }) {
   // this visit's answer, else the one saved on the server (a failed check keeps it)
   const shown = result.data ?? savedMatches?.find(m => m.resumeId === resumeId);
 
+  const summary = result.isFetching
+    ? tx('direct.match.checking')
+    : optimize.isPending
+      ? tx('jobResume.optimizing')
+      : ask.isPending
+        ? tx('jobResume.promptWriting')
+        : shown
+          ? `${Math.round(shown.score)} ${tx('direct.match.outOf')}`
+          : aiOn && resumeId
+            ? tx('jobs.detail.notChecked')
+            : null;
+
   return (
-    <Block title={tx('direct.match.title')}>
+    <FoldSection title={tx('direct.match.title')} summary={summary}>
       {settings && !aiOn ? (
         <p className="text-sm text-muted-foreground">
           {tx('direct.match.aiOff')}{' '}
@@ -159,6 +165,6 @@ export function ResumeMatchBlock({ jobId }: { jobId: string }) {
           ) : null}
         </>
       )}
-    </Block>
+    </FoldSection>
   );
 }

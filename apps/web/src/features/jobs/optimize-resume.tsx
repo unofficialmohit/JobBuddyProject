@@ -1,21 +1,12 @@
 'use client';
 
 import { Copy, Sparkles } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { toast } from 'sonner';
 import type { JobResume } from '@jobbuddy/shared';
 import { ErrorNote } from '@web/components/common/empty-state';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@web/components/ui/alert-dialog';
 import { Button } from '@web/components/ui/button';
+import { askFirst } from '@web/components/ui/confirm-modal';
 import { Textarea } from '@web/components/ui/textarea';
 import { ResumeFileLinks, ResumeNotesList } from '@web/features/jobs/job-resume';
 import { useJobResume, type useOptimizeResume, type useResumePrompt } from '@web/features/resumes/api';
@@ -95,13 +86,20 @@ export function OptimizeResume({
   ask: ReturnType<typeof useResumePrompt>;
 }) {
   const { data: job } = useJobResume(jobId);
-  const [confirming, setConfirming] = useState(false);
   const busy = optimize.isPending || ask.isPending;
 
   const run = () => {
-    setConfirming(false);
     ask.reset();
     optimize.mutate(resumeId);
+  };
+  // the one it wrote or got before for this job is replaced
+  const start = () => {
+    if (!job?.own) return run();
+    askFirst({
+      title: tx('jobResume.replaceTitle'),
+      body: tx('jobResume.replaceBody', { name: job.own.fileName }),
+      answers: [{ label: tx('jobResume.replace'), onPress: run }],
+    });
   };
   const getPrompt = () => {
     optimize.reset();
@@ -115,7 +113,7 @@ export function OptimizeResume({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         {aiOn ? (
-          <Button onClick={() => (job?.own ? setConfirming(true) : run())} disabled={busy}>
+          <Button onClick={start} disabled={busy}>
             <Sparkles /> {optimize.isPending ? tx('jobResume.optimizing') : tx('jobResume.optimize')}
           </Button>
         ) : null}
@@ -130,21 +128,6 @@ export function OptimizeResume({
       {made ? <MadeResume own={made} /> : null}
       {result && !result.made ? <OtherAiPrompt jobId={jobId} prompt={result.prompt} reason={result.reason} /> : null}
       {ask.data ? <OtherAiPrompt jobId={jobId} prompt={ask.data} /> : null}
-
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{tx('jobResume.replaceTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {tx('jobResume.replaceBody', { name: job?.own?.fileName ?? '' })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tx('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction onClick={run}>{tx('jobResume.replace')}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

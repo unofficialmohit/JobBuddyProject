@@ -1,5 +1,8 @@
 import { accountArea } from '@web/i18n/pa/accountArea';
 import { base } from '@web/i18n/pa/base';
+import { askArea } from '@web/i18n/pa/ask';
+import { lookArea } from '@web/i18n/pa/look';
+import { siteScanArea } from '@web/i18n/pa/siteScan';
 import { contactsArea } from '@web/i18n/pa/contactsArea';
 import { conversationArea } from '@web/i18n/pa/conversationArea';
 import { directArea } from '@web/i18n/pa/directArea';
@@ -16,6 +19,9 @@ import type { Strings } from '@web/i18n/types';
 /** Punjabi (Gurmukhi) strings. */
 export const pa = {
   ...base,
+  ...askArea,
+  ...lookArea,
+  ...siteScanArea,
   ...jobsArea,
   ...contactsArea,
   ...outreachArea,

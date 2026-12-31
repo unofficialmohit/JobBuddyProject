@@ -98,6 +98,8 @@ Every download is the app with its own built-in server: it works with the laptop
 ### Web app
 - A setup wizard: AI provider (optional), resume, job preferences, email account with a login check, sending rules, extra job sources
 - Every screen of the phone app: jobs, review, outbox, campaigns, templates, contacts, resumes, all settings and the do-not-email list
+- The phone app's look: 18 theme colors and an optional black background in Settings → Theme, and on small screens the same tab bar with animated icons
+- Shortlist or dismiss a job from the list, with Undo, and check the company websites with a button on the Jobs screen
 - Works on phones, in light and dark themes; language and theme are asked on the first visit and can be changed from the icons on the login page and in Settings
 
 ### AI is optional everywhere
@@ -135,7 +137,7 @@ jobbuddy/
 | Web | Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn/ui, TanStack Query, react-hook-form |
 | Quality | ESLint, Prettier, Vitest, dependency-cruiser, knip |
 
-**Layers:** `shared ← db ← core ← api`, and `shared ← web`. Each package imports only from the layers below it, and this is enforced by `yarn depcruise`. The web app never imports the database or core; it calls the API. All business logic lives in `packages/core`, so the same code runs on a laptop, on a server, or inside the phone.
+**Layers:** `shared ← db ← core ← api`, and `shared ← web`. Each package imports only from the layers below it, and this is enforced by `yarn depcruise`. The web app never imports the database or core; it calls the API. `packages/shared` also holds what both apps show: the theme colors (`@jobbuddy/shared/look`) and the tab icons with their movements (`@jobbuddy/shared/motion`). All business logic lives in `packages/core`, so the same code runs on a laptop, on a server, or inside the phone.
 
 ## Getting started
 
@@ -313,7 +315,7 @@ Request bodies are validated with the zod schemas in `packages/shared`. Errors s
 To run the API tests against a real Postgres database, set `TEST_DATABASE_URL`. Test users get a random prefix and are deleted afterwards.
 
 **Code conventions**
-- Import with aliases, never `../`: inside a package use its own alias (`@core/…`, `@db/…`, `@shared/…`, `@api/…`, `@web/…`); across packages use the public entry (`@jobbuddy/core`).
+- Import with aliases, never `../`: inside a package use its own alias (`@core/…`, `@db/…`, `@shared/…`, `@api/…`, `@web/…`); across packages use a public entry (`@jobbuddy/core`, `@jobbuddy/shared/look`).
 - Request and response types come from `packages/shared`; don't hand-copy types.
 - A pre-commit hook lints and formats staged files.
 

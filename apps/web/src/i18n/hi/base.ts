@@ -26,6 +26,8 @@ export const base = {
     back: 'वापस',
   },
   common: {
+    undo: 'पूर्ववत करें',
+    retry: 'फिर कोशिश करें',
     optional: 'वैकल्पिक',
     close: 'बंद करें',
     remove: '{{name}} हटाएँ',

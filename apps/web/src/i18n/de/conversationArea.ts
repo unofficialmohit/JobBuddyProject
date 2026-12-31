@@ -68,7 +68,7 @@ export const conversationArea = {
     blockTitle: '{{company}} blockieren?',
     blockBody:
       'Ihre Jobs, auch neue, erscheinen nicht mehr in deinen Listen. Du kannst die Blockierung hier oder in den Einstellungen aufheben.',
-    cancelWaiting: 'Auch {{count}} in der Warteschlange abbrechen',
+    blockCancel: 'Blockieren und {{count}} abbrechen',
     blockedToast: '{{company}} ist blockiert',
     blockedCancelled: '{{company}} ist blockiert, {{count}} abgebrochen',
     blockedNote: 'Du hast {{company}} blockiert. Die Jobs dieser Firma erscheinen nicht in deinen Listen.',

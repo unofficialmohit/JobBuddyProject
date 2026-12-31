@@ -3,25 +3,16 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { toast } from 'sonner';
 import { cn } from 'cn';
 import { groupThreads, type Thread } from '@jobbuddy/shared';
-import { EmptyState, ErrorNote } from '@web/components/common/empty-state';
+import { EmptyState, LoadError } from '@web/components/common/empty-state';
+import { FormFooter } from '@web/components/common/form-footer';
 import { NativeSelect } from '@web/components/common/native-select';
 import { Workspace } from '@web/components/common/workspace';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@web/components/ui/alert-dialog';
 import { Button } from '@web/components/ui/button';
+import { askFirst } from '@web/components/ui/confirm-modal';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@web/components/ui/tabs';
 import { useSettings } from '@web/features/account/api';
@@ -36,6 +27,19 @@ function ThreadPanel({ thread, onDone, canRewrite }: { thread: Thread; onDone: (
   const approve = useApprove();
   const cancel = useCancelEmail();
   const { first } = thread;
+  const ask = () =>
+    askFirst({
+      title: tx('ask.dontSend.title'),
+      body: tx('ask.dontSend.body'),
+      keep: tx('outreach.review.keepReviewing'),
+      answers: [
+        {
+          label: tx('outreach.review.dontSend'),
+          danger: true,
+          onPress: () => cancel.mutate(first.id, { onSuccess: onDone }),
+        },
+      ],
+    });
   const who = first.contact?.name ? `${first.contact.name} <${first.to}>` : first.to;
 
   return (
@@ -68,12 +72,8 @@ function ThreadPanel({ thread, onDone, canRewrite }: { thread: Thread; onDone: (
         ))}
       </Tabs>
 
-      <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-        <Button
-          variant="ghost"
-          onClick={() => cancel.mutate(first.id, { onSuccess: onDone })}
-          disabled={cancel.isPending || approve.isPending}
-        >
+      <FormFooter note={<SetupHint error={approve.error ?? cancel.error} />}>
+        <Button variant="ghost" onClick={ask} disabled={cancel.isPending || approve.isPending}>
           {tx('outreach.review.dontSend')}
         </Button>
         <Button
@@ -96,52 +96,39 @@ function ThreadPanel({ thread, onDone, canRewrite }: { thread: Thread; onDone: (
         >
           {approve.isPending ? tx('outreach.review.approving') : tx('outreach.review.approveSend')}
         </Button>
-      </div>
-      <SetupHint error={approve.error ?? cancel.error} />
+      </FormFooter>
     </article>
   );
 }
 
 function ApproveAll({ campaignId, count }: { campaignId: string; count: number }) {
   const approve = useApprove();
-  const [open, setOpen] = useState(false);
+  const ask = () =>
+    askFirst({
+      title: tx('outreach.review.approveAllTitle', { count: plural(count, 'draft') }),
+      body: tx('outreach.review.approveAllBody'),
+      keep: tx('outreach.review.keepReviewing'),
+      answers: [
+        {
+          label: tx('outreach.review.approveAll'),
+          onPress: () =>
+            approve.mutate(
+              { campaignId },
+              {
+                onSuccess: r =>
+                  toast.success(tx('outreach.review.emailsApproved', { count: plural(r.approved, 'email') })),
+              },
+            ),
+        },
+      ],
+    });
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger asChild>
-        <Button variant="outline" disabled={!count}>
-          {tx('outreach.review.approveAll')} {count ? count : ''}
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            {tx('outreach.review.approveAllTitle', { count: plural(count, 'draft') })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>{tx('outreach.review.approveAllBody')}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <SetupHint error={approve.error} />
-        <AlertDialogFooter>
-          <AlertDialogCancel>{tx('outreach.review.keepReviewing')}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={e => {
-              e.preventDefault();
-              approve.mutate(
-                { campaignId },
-                {
-                  onSuccess: r => {
-                    toast.success(tx('outreach.review.emailsApproved', { count: plural(r.approved, 'email') }));
-                    setOpen(false);
-                  },
-                },
-              );
-            }}
-            disabled={approve.isPending}
-          >
-            {approve.isPending ? tx('outreach.review.approving') : tx('outreach.review.approveAll')}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <>
+      <Button variant="outline" disabled={!count || approve.isPending} onClick={ask}>
+        {approve.isPending ? tx('outreach.review.approving') : tx('outreach.review.approveAll')} {count ? count : ''}
+      </Button>
+      <SetupHint error={approve.error} className="order-last basis-full" />
+    </>
   );
 }
 
@@ -201,7 +188,7 @@ export function ReviewScreen() {
       {drafts.isPending ? (
         <Skeleton className="h-80 w-full" />
       ) : drafts.error ? (
-        <ErrorNote error={drafts.error} />
+        <LoadError query={drafts} />
       ) : !current ? (
         <EmptyState
           title={tx('outreach.review.none')}
@@ -214,7 +201,7 @@ export function ReviewScreen() {
           {tx('outreach.review.noneHelp')}
         </EmptyState>
       ) : (
-        <div className="grid items-start gap-8 lg:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]">
           <ul className="overflow-hidden rounded-lg border bg-card" aria-label={tx('outreach.review.drafts')}>
             {threads.map(t => (
               <li key={t.id} className="border-b last:border-0">
@@ -224,7 +211,7 @@ export function ReviewScreen() {
                   aria-current={t.id === current.id ? 'true' : undefined}
                   className={cn(
                     'flex w-full flex-col items-start gap-0.5 px-4 py-3 text-left',
-                    t.id === current.id ? 'bg-accent' : 'hover:bg-muted/60',
+                    t.id === current.id ? 'bg-accent/60' : 'hover:bg-muted/60',
                   )}
                 >
                   <span className="flex w-full items-baseline justify-between gap-3">

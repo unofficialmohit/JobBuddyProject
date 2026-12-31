@@ -1,8 +1,7 @@
-import type { Metadata } from 'next';
 import { TodayScreen } from '@web/features/dashboard/today-screen';
-import { tx } from '@web/i18n';
+import { pageTitle } from '@web/i18n/request';
 
-export const generateMetadata = (): Metadata => ({ title: tx('meta.today') });
+export const generateMetadata = pageTitle('today');
 
 export default function Page() {
   return <TodayScreen />;

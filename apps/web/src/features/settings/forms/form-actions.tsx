@@ -1,3 +1,4 @@
+import { FormFooter } from '@web/components/common/form-footer';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { Button } from '@web/components/ui/button';
 import { tx } from '@web/i18n';
@@ -8,21 +9,25 @@ export function FormActions({
   disabled,
   label = tx('common.save'),
   busyLabel = tx('common.saving'),
+  error,
+  note,
   children,
 }: {
   busy?: boolean;
   disabled?: boolean;
   label?: string;
   busyLabel?: string;
+  error?: unknown;
+  note?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+    <FormFooter error={error} note={note}>
       {children}
       <Button type="submit" disabled={busy || disabled}>
         {busy ? busyLabel : label}
       </Button>
-    </div>
+    </FormFooter>
   );
 }
 

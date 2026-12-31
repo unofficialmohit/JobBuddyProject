@@ -29,6 +29,9 @@ export const directArea = {
       },
     },
     compose: {
+      rephrase: 'AI से दोबारा लिखें',
+      rephrasing: 'दोबारा लिखा जा रहा है…',
+      rephrased: 'दोबारा लिखा गया। भेजने से पहले जाँच लें।',
       alreadyEmailed: 'पहले ही ईमेल किया',
       button: 'ईमेल भेजें',
       title: 'इस जॉब के लिए ईमेल भेजें',

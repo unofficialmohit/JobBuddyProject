@@ -29,6 +29,9 @@ export const directArea = {
       },
     },
     compose: {
+      rephrase: '用 AI 改写',
+      rephrasing: '正在改写…',
+      rephrased: '已改写，发送前请检查。',
       alreadyEmailed: '已发送过',
       button: '发送邮件',
       title: '为这个职位发送邮件',

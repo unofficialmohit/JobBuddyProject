@@ -26,6 +26,8 @@ export const base = {
     back: 'Atrás',
   },
   common: {
+    undo: 'Deshacer',
+    retry: 'Reintentar',
     optional: 'opcional',
     close: 'Cerrar',
     remove: 'Quitar {{name}}',
@@ -47,7 +49,7 @@ export const base = {
     jobs: 'Empleos',
     contacts: 'Contactos',
     review: 'Revisión',
-    outbox: 'Bandeja de salida',
+    outbox: 'Salida',
     campaigns: 'Campañas',
     templates: 'Plantillas',
     settings: 'Ajustes',

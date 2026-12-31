@@ -2,7 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Bookmark, ExternalLink, History } from '@mobile/components/ui/icons';
 import Animated from 'react-native-reanimated';
-import { PASTED_JOB_URL, skillLabel, type JobDetail, type MatchAction, type MatchReason } from '@jobbuddy/shared';
+import {
+  PASTED_JOB_URL,
+  skillLabel,
+  tidyText,
+  type JobDetail,
+  type MatchAction,
+  type MatchReason,
+} from '@jobbuddy/shared';
 import {
   BackBar,
   Button,
@@ -28,7 +35,7 @@ import { useAiScore, useJob, useJobAction, useJobDetails } from '@mobile/feature
 import { sourceName } from '@mobile/features/jobs/labels';
 import { WordList } from '@mobile/features/jobs/WordList';
 import { tx } from '@mobile/i18n';
-import { ago, postedOn, salary, tidyText, WORK_MODE_LABEL } from '@mobile/lib/format';
+import { ago, postedOn, salary, WORK_MODE_LABEL } from '@mobile/lib/format';
 import { haptics } from '@mobile/lib/haptics';
 import type { AppScreen } from '@mobile/navigation/types';
 import { spacing, useTheme } from '@mobile/theme';

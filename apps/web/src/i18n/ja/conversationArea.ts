@@ -64,7 +64,7 @@ export const conversationArea = {
     block: '会社をブロック',
     blockTitle: '{{company}} をブロックしますか？',
     blockBody: 'この会社の求人は、新しいものも含めて一覧に表示されなくなります。ここか設定でブロックを解除できます。',
-    cancelWaiting: '送信待ちの {{count}} も取り消す',
+    blockCancel: 'ブロックして {{count}} を取り消す',
     blockedToast: '{{company}} をブロックしました',
     blockedCancelled: '{{company}} をブロックし、{{count}} を取り消しました',
     blockedNote: '{{company}} をブロックしています。この会社の求人は一覧に表示されません。',

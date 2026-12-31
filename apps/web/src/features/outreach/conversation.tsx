@@ -2,6 +2,7 @@
 
 import { ArrowDownLeft, ArrowUpRight, ChevronDown, Reply } from 'lucide-react';
 import { useId, useState } from 'react';
+import { toast } from 'sonner';
 import { cn } from 'cn';
 import {
   conversationEntries,
@@ -14,10 +15,11 @@ import {
   type EmailEventType,
   type MailMessage,
 } from '@jobbuddy/shared';
-import { ErrorNote } from '@web/components/common/empty-state';
+import { ErrorNote, LoadError } from '@web/components/common/empty-state';
 import { StatusText } from '@web/components/common/status';
 import { Block } from '@web/components/common/workspace';
 import { Button } from '@web/components/ui/button';
+import { askFirst } from '@web/components/ui/confirm-modal';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { useCancelEmail, useConversation } from '@web/features/outreach/api';
 import { ReplyForm, hasDraft } from '@web/features/outreach/reply-form';
@@ -222,6 +224,22 @@ function ThreadSection({
   const opened = openLatest ? latestEntryId(entries) : null;
   const waiting = thread.emails.filter(e => e.status === 'queued');
   const who = first.contact?.name ?? first.to;
+  const next = waiting[0];
+  const stop = next?.step === 0 ? tx('outreach.sheet.cancelEmail') : tx('outreach.sheet.stopFollowUps');
+  const ask = () =>
+    next &&
+    askFirst({
+      title: tx(next.step === 0 ? 'ask.cancelEmail.title' : 'ask.cancelEmail.stopTitle'),
+      body: tx('ask.cancelEmail.body'),
+      keep: tx('ask.cancelEmail.keep'),
+      answers: [
+        {
+          label: stop,
+          danger: true,
+          onPress: () => cancel.mutate(next.id, { onSuccess: () => toast.success(tx('ask.cancelEmail.done')) }),
+        },
+      ],
+    });
   return (
     <section className="flex flex-col gap-2 text-sm">
       <h3 className="min-w-0 break-words">
@@ -241,22 +259,13 @@ function ThreadSection({
           ),
         )}
       </ul>
-      {waiting.length ? (
+      {next ? (
         <div className="flex flex-col gap-2 pt-1">
           <p className="text-muted-foreground">
             {waiting.length === thread.emails.length ? tx('outreach.sheet.notSent') : tx('outreach.sheet.stopWaiting')}
           </p>
-          <Button
-            variant="destructive"
-            className="self-start"
-            disabled={cancel.isPending}
-            onClick={() => cancel.mutate(waiting[0]!.id)}
-          >
-            {cancel.isPending
-              ? tx('outreach.sheet.cancelling')
-              : waiting[0]!.step === 0
-                ? tx('outreach.sheet.cancelEmail')
-                : tx('outreach.sheet.stopFollowUps')}
+          <Button variant="destructive" className="self-start" disabled={cancel.isPending} onClick={ask}>
+            {cancel.isPending ? tx('outreach.sheet.cancelling') : stop}
           </Button>
         </div>
       ) : null}
@@ -284,7 +293,8 @@ export function ConversationThreads({
 
 /** The conversation as a part of the job's page. */
 export function JobConversation({ jobId }: { jobId: string }) {
-  const { data, isPending, error } = useConversation({ jobId });
+  const query = useConversation({ jobId });
+  const { data, isPending, error } = query;
   return (
     <Block title={tx('direct.history.title')}>
       {isPending ? (
@@ -294,7 +304,7 @@ export function JobConversation({ jobId }: { jobId: string }) {
       ) : data ? (
         <p className="text-sm text-muted-foreground">{tx('direct.history.empty')}</p>
       ) : null}
-      <ErrorNote error={error} />
+      {error ? <LoadError query={query} /> : null}
     </Block>
   );
 }

@@ -30,6 +30,9 @@ export const directArea = {
       },
     },
     compose: {
+      rephrase: 'Mit KI umformulieren',
+      rephrasing: 'Wird umformuliert…',
+      rephrased: 'Umformuliert. Vor dem Senden prüfen.',
       alreadyEmailed: 'Bereits angeschrieben',
       button: 'E-Mail senden',
       title: 'E-Mail zu diesem Job senden',

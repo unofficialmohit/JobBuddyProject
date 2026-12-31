@@ -10,7 +10,7 @@ import {
   setSession,
   unauthorized,
 } from '@web/server/session';
-import { tx } from '@web/i18n';
+import { requestTexts } from '@web/i18n/request';
 
 /**
  * Login, signup, refresh and logout. Tokens from the API go into httpOnly cookies here and never reach
@@ -53,7 +53,10 @@ export async function POST(req: NextRequest, ctx: RouteContext<'/api/auth/[actio
       return res;
     }
     default:
-      return NextResponse.json({ error: { code: 'NOT_FOUND', message: tx('errors.notFound') } }, { status: 404 });
+      return NextResponse.json(
+        { error: { code: 'NOT_FOUND', message: (await requestTexts())('errors.notFound') } },
+        { status: 404 },
+      );
   }
 }
 

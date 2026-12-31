@@ -1,6 +1,5 @@
 import type { ViewStyle } from 'react-native';
-import type { Colors } from '@mobile/theme/colors';
-import { mix } from '@mobile/theme/tones';
+import { mix, type Colors } from '@jobbuddy/shared/look';
 
 /**
  * control: something to press or type in; pane: a sheet over the darkened page; menu: a small pane over the page as it is;

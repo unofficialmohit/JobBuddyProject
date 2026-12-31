@@ -11,7 +11,7 @@ class LookModule(private val context: ReactApplicationContext) : ReactContextBas
   override fun getName() = "JobBuddyLook"
 
   /**
-   * The phone's main colour in 11 steps from light to dark (`STEPS` in theme/tones.ts), or null before Android 12.
+   * The phone's main colour in 11 steps from light to dark (`STEPS` in packages/shared/src/look/tones.ts), or null before Android 12.
    * Synchronous, because the first screen is already drawn in these colours.
    */
   @ReactMethod(isBlockingSynchronousMethod = true)

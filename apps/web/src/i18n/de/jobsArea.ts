@@ -55,6 +55,7 @@ export const jobsArea = {
       submit: 'Job hinzufügen',
     },
     list: {
+      busyElsewhere: 'Für dein Konto läuft bereits eine Aktualisierung. Versuch es in einer Minute erneut.',
       pick: '{{title}} bei {{company}} zum Entwerfen auswählen',
       shortlisted: 'Gemerkt',
       refreshed: '{{added}}, {{scored}} bewertet',
@@ -93,6 +94,7 @@ export const jobsArea = {
       draftEmails: 'E-Mails entwerfen',
     },
     detail: {
+      notChecked: 'Noch nicht geprüft',
       scoreCaption: 'So setzt sich die Bewertung zusammen',
       aiFit: 'KI-Passung',
       scoring: 'Bewertet…',

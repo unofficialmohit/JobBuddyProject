@@ -7,15 +7,6 @@ const dateYearFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 's
 const timeFmt = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit' });
 const numberFmt = new Intl.NumberFormat('en-IN');
 
-/** A posting's text without the empty lines web pages leave in it: none before a bullet, one between paragraphs. */
-export const tidyText = (text: string) =>
-  text
-    .replace(/\r\n?/g, '\n')
-    .replace(/[^\S\n]+\n/g, '\n')
-    .replace(/\n{2,}(?=[^\S\n]*[•●▪◦‣·*–-][^\S\n])/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-
 export const num = (n: number) => numberFmt.format(n);
 
 /** "12 Dec", or "12 Dec 2025" outside the current year. */

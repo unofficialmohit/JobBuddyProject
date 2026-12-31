@@ -126,9 +126,8 @@ export function DraftDialog({
           </p>
         )}
 
-        <ErrorNote error={draft.error} />
-
         <DialogFooter>
+          <ErrorNote error={draft.error} />
           {result ? (
             <>
               <Button variant="outline" onClick={() => close(false)}>

@@ -1,5 +1,8 @@
 import { accountArea } from '@web/i18n/en/accountArea';
 import { base } from '@web/i18n/en/base';
+import { askArea } from '@web/i18n/en/ask';
+import { lookArea } from '@web/i18n/en/look';
+import { siteScanArea } from '@web/i18n/en/siteScan';
 import { contactsArea } from '@web/i18n/en/contactsArea';
 import { conversationArea } from '@web/i18n/en/conversationArea';
 import { directArea } from '@web/i18n/en/directArea';
@@ -15,6 +18,9 @@ import { systemArea } from '@web/i18n/en/systemArea';
 /** English strings. Each screen area keeps its own namespace in i18n/en/. */
 export const en = {
   ...base,
+  ...askArea,
+  ...lookArea,
+  ...siteScanArea,
   ...jobsArea,
   ...contactsArea,
   ...outreachArea,

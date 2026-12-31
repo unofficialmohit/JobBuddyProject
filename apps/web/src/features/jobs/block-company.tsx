@@ -1,23 +1,13 @@
 'use client';
 
 import { Ban } from 'lucide-react';
-import { useState } from 'react';
 import { toast } from 'sonner';
 import type { JobDetail } from '@jobbuddy/shared';
-import { ErrorNote } from '@web/components/common/empty-state';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@web/components/ui/alert-dialog';
 import { Button } from '@web/components/ui/button';
-import { Checkbox } from '@web/components/ui/checkbox';
+import { ErrorNote } from '@web/components/common/empty-state';
+import { askFirst } from '@web/components/ui/confirm-modal';
 import { useBlockCompany } from '@web/features/jobs/api';
+import { errorMessage } from '@web/lib/api';
 import { plural } from '@web/lib/format';
 import { tx } from '@web/i18n';
 
@@ -53,61 +43,33 @@ export function BlockedNote({ job }: { job: Company }) {
 /** Leaves a company's jobs out of the lists from now on; asks first, also about emails still waiting to be sent. */
 export function BlockCompany({ job }: { job: Company }) {
   const block = useBlockCompany();
-  const [open, setOpen] = useState(false);
-  const [cancelEmails, setCancelEmails] = useState(false);
   const { company, companyWaiting: waiting } = job;
-
-  const submit = () =>
+  const run = (cancelEmails: boolean) => () =>
     block.mutate(
-      { id: job.companyId, block: true, cancelEmails: cancelEmails && waiting > 0 },
+      { id: job.companyId, block: true, cancelEmails },
       {
-        onSuccess: ({ cancelled }) => {
+        onSuccess: ({ cancelled }) =>
           toast.success(
             cancelled
               ? tx('companies.blockedCancelled', { company, count: plural(cancelled, 'email') })
               : tx('companies.blockedToast', { company }),
-          );
-          setOpen(false);
-        },
+          ),
+        onError: e => toast.error(errorMessage(e)),
       },
     );
-
+  const ask = () => {
+    const only = { label: tx('companies.block'), onPress: run(false) };
+    askFirst({
+      title: tx('companies.blockTitle', { company }),
+      body: tx('companies.blockBody'),
+      answers: waiting
+        ? [{ label: tx('companies.blockCancel', { count: plural(waiting, 'email') }), onPress: run(true) }, only]
+        : [only],
+    });
+  };
   return (
-    <>
-      <Button variant="ghost" onClick={() => setOpen(true)}>
-        <Ban /> {tx('companies.block')}
-      </Button>
-      <AlertDialog open={open} onOpenChange={setOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{tx('companies.blockTitle', { company })}</AlertDialogTitle>
-            <AlertDialogDescription>{tx('companies.blockBody')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          {waiting ? (
-            <label className="flex items-start gap-2 text-sm">
-              <Checkbox
-                className="mt-0.5"
-                checked={cancelEmails}
-                onCheckedChange={on => setCancelEmails(on === true)}
-              />
-              {tx('companies.cancelWaiting', { count: plural(waiting, 'email') })}
-            </label>
-          ) : null}
-          <ErrorNote error={block.error} />
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tx('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={block.isPending}
-              onClick={e => {
-                e.preventDefault();
-                submit();
-              }}
-            >
-              {tx('companies.block')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+    <Button variant="ghost" disabled={block.isPending} onClick={ask}>
+      <Ban /> {tx('companies.block')}
+    </Button>
   );
 }

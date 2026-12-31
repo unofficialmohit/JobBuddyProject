@@ -115,8 +115,8 @@ export function ImportJobDialog() {
               </Field>
             </div>
           ) : null}
-          <ErrorNote error={Object.keys(errors).length ? null : importJob.error} />
           <DialogFooter>
+            <ErrorNote error={Object.keys(errors).length ? null : importJob.error} />
             <Button type="submit" disabled={importJob.isPending || (!url.trim() && !text.trim())}>
               {importJob.isPending ? tx('jobs.import.reading') : tx('jobs.import.submit')}
             </Button>

@@ -5,9 +5,11 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { MAX_FOLLOW_UPS, type CampaignView } from '@jobbuddy/shared';
 import { ErrorNote } from '@web/components/common/empty-state';
+import { FormFooter } from '@web/components/common/form-footer';
 import { Field } from '@web/components/common/field';
 import { NativeSelect } from '@web/components/common/native-select';
 import { Button } from '@web/components/ui/button';
+import { DialogFooter } from '@web/components/ui/dialog';
 import { Input } from '@web/components/ui/input';
 import { Switch } from '@web/components/ui/switch';
 import { useSettings } from '@web/features/account/api';
@@ -58,6 +60,13 @@ export function CampaignForm({ campaign, onSaved }: { campaign?: CampaignView; o
     };
     save.mutate(campaign ? { id: campaign.id, input } : { input }, { onSuccess: c => onSaved?.(c) });
   };
+
+  const error = Object.keys(errors).length ? null : save.error;
+  const submitButton = (
+    <Button type="submit" disabled={save.isPending || !name.trim() || !firstTemplate}>
+      {save.isPending ? tx('outreach.form.saving') : campaign ? tx('outreach.form.save') : tx('outreach.form.create')}
+    </Button>
+  );
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
@@ -189,16 +198,15 @@ export function CampaignForm({ campaign, onSaved }: { campaign?: CampaignView; o
           </span>
         </span>
       </label>
-      <ErrorNote error={Object.keys(errors).length ? null : save.error} />
-      <div className="flex justify-end border-t pt-4">
-        <Button type="submit" disabled={save.isPending || !name.trim() || !firstTemplate}>
-          {save.isPending
-            ? tx('outreach.form.saving')
-            : campaign
-              ? tx('outreach.form.save')
-              : tx('outreach.form.create')}
-        </Button>
-      </div>
+      {campaign ? (
+        <FormFooter error={error}>{submitButton}</FormFooter>
+      ) : (
+        // a new one is made in a dialog
+        <DialogFooter>
+          <ErrorNote error={error} />
+          {submitButton}
+        </DialogFooter>
+      )}
     </form>
   );
 }

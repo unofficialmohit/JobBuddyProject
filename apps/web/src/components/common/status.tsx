@@ -28,7 +28,7 @@ export function StatusText({ status, className }: { status: EmailStatus; classNa
 
 export const bucketLabel = (bucket: MatchBucket) => tx(`bucket.${bucket}`);
 
-const BUCKET_TEXT: Record<MatchBucket, string> = {
+export const BUCKET_TEXT: Record<MatchBucket, string> = {
   qualified: 'text-fit-qualified',
   review: 'text-fit-review',
   rejected: 'text-fit-rejected',

@@ -11,21 +11,12 @@ import {
   type TemplateVariable,
   type TemplateView,
 } from '@jobbuddy/shared';
-import { EmptyState, ErrorNote } from '@web/components/common/empty-state';
+import { EmptyState, LoadError } from '@web/components/common/empty-state';
+import { FormFooter } from '@web/components/common/form-footer';
 import { Field } from '@web/components/common/field';
 import { Workspace } from '@web/components/common/workspace';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@web/components/ui/alert-dialog';
 import { Button } from '@web/components/ui/button';
+import { askFirst } from '@web/components/ui/confirm-modal';
 import { Input } from '@web/components/ui/input';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { Textarea } from '@web/components/ui/textarea';
@@ -89,6 +80,26 @@ function Editor({
     });
   };
 
+  const askDelete = () =>
+    askFirst({
+      title: tx('outreach.templates.deleteTitle', { name: draft.name }),
+      body: tx('outreach.templates.deleteBody'),
+      keep: tx('outreach.templates.keep'),
+      answers: [
+        {
+          label: tx('common.delete'),
+          danger: true,
+          onPress: () =>
+            remove.mutate(draft.id!, {
+              onSuccess: () => {
+                toast.success(tx('outreach.templates.deleted'));
+                onDeleted();
+              },
+            }),
+        },
+      ],
+    });
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     save.mutate(
@@ -103,7 +114,7 @@ function Editor({
   };
 
   return (
-    <div className="grid items-start gap-8 xl:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 xl:grid-cols-2">
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
           <Field label={tx('outreach.templates.name')} htmlFor="tpl-name" error={errors.name}>
@@ -124,7 +135,7 @@ function Editor({
                   role="radio"
                   aria-checked={draft.kind === k}
                   onClick={() => setDraft(d => ({ ...d, kind: k }))}
-                  className="flex-1 rounded-md px-2 py-1 text-sm text-muted-foreground aria-checked:bg-primary aria-checked:text-primary-foreground"
+                  className="flex-1 rounded-md px-2 py-1 text-sm text-muted-foreground aria-checked:bg-fill aria-checked:text-fill-foreground"
                 >
                   {kindLabel(k)}
                 </button>
@@ -184,38 +195,11 @@ function Editor({
           <p className="text-sm text-muted-foreground">{tx('outreach.templates.hover')}</p>
         </div>
 
-        <ErrorNote error={Object.keys(errors).length ? null : (save.error ?? remove.error)} />
-        <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+        <FormFooter error={Object.keys(errors).length ? null : (save.error ?? remove.error)}>
           {draft.id ? (
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button type="button" variant="ghost">
-                  {tx('common.delete')}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{tx('outreach.templates.deleteTitle', { name: draft.name })}</AlertDialogTitle>
-                  <AlertDialogDescription>{tx('outreach.templates.deleteBody')}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{tx('outreach.templates.keep')}</AlertDialogCancel>
-                  <AlertDialogAction
-                    variant="destructive"
-                    onClick={() =>
-                      remove.mutate(draft.id!, {
-                        onSuccess: () => {
-                          toast.success(tx('outreach.templates.deleted'));
-                          onDeleted();
-                        },
-                      })
-                    }
-                  >
-                    {tx('common.delete')}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            <Button type="button" variant="ghost" disabled={remove.isPending} onClick={askDelete}>
+              {tx('common.delete')}
+            </Button>
           ) : null}
           <Button type="submit" className="ml-auto" disabled={save.isPending || !dirty || !!unknown.length}>
             {save.isPending
@@ -224,7 +208,7 @@ function Editor({
                 ? tx('outreach.templates.save')
                 : tx('outreach.templates.create')}
           </Button>
-        </div>
+        </FormFooter>
       </form>
 
       <section aria-label={tx('outreach.templates.preview')} className="sticky top-6 flex flex-col gap-2">
@@ -243,7 +227,8 @@ function Editor({
 }
 
 export function TemplatesScreen() {
-  const { data: templates, isPending, error } = useTemplates();
+  const query = useTemplates();
+  const { data: templates, isPending, error } = query;
   const [selected, setSelected] = useState<string | null>(null); // a template id, or new-initial / new-follow_up;
   const current = templates?.find(t => t.id === selected) ?? (selected?.startsWith('new-') ? null : templates?.[0]);
   const editing: Draft | null = selected?.startsWith('new-')
@@ -265,9 +250,9 @@ export function TemplatesScreen() {
       {isPending ? (
         <Skeleton className="h-96" />
       ) : error ? (
-        <ErrorNote error={error} />
+        <LoadError query={query} />
       ) : (
-        <div className="grid items-start gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
           <nav aria-label={tx('outreach.templates.title')} className="flex flex-col gap-5">
             {(['initial', 'follow_up'] as const).map(kind => (
               <div key={kind}>
@@ -283,7 +268,7 @@ export function TemplatesScreen() {
                           aria-current={editing?.id === t.id ? 'true' : undefined}
                           className={cn(
                             'w-full truncate rounded-md px-2 py-1.5 text-left text-sm',
-                            editing?.id === t.id ? 'bg-accent font-medium' : 'hover:bg-muted',
+                            editing?.id === t.id ? 'bg-accent/60 font-medium' : 'hover:bg-muted',
                           )}
                         >
                           {t.name}

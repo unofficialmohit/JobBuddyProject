@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { EmptyState, ErrorNote } from '@web/components/common/empty-state';
+import { EmptyState, LoadError } from '@web/components/common/empty-state';
 import { Workspace } from '@web/components/common/workspace';
 import { Button } from '@web/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
@@ -29,7 +29,8 @@ export function CampaignsScreen() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const { data: campaigns, isPending, error } = useCampaigns();
+  const query = useCampaigns();
+  const { data: campaigns, isPending, error } = query;
   const { data: summary } = useSummary();
   const creating = params.get('new') === '1';
   const setCreating = (open: boolean) => router.replace(open ? `${pathname}?new=1` : pathname, { scroll: false });
@@ -49,7 +50,7 @@ export function CampaignsScreen() {
       {isPending ? (
         <Skeleton className="h-48" />
       ) : error ? (
-        <ErrorNote error={error} />
+        <LoadError query={query} />
       ) : !campaigns?.length ? (
         <EmptyState
           title={tx('outreach.campaigns.none')}
@@ -125,7 +126,7 @@ export function CampaignsScreen() {
       )}
 
       <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{tx('outreach.campaigns.new')}</DialogTitle>
             <DialogDescription>{tx('outreach.campaigns.newHelp')}</DialogDescription>

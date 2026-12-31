@@ -1,0 +1,30 @@
+/** The background check of every company website: its button and the list behind it. */
+export const siteScanArea = {
+  siteScan: {
+    title: 'Webs de empresas',
+    labelRunning: 'Webs de empresas, {{done}} de {{total}} revisadas',
+    labelDone: 'Webs de empresas, todas revisadas',
+    reading: 'Revisando {{name}} · {{done}} de {{total}} listas',
+    starting: 'Empieza tras la actualización · {{done}} de {{total}} listas',
+    paused: 'En pausa en {{done}} de {{total}}. Sigue sola cuando JobBuddy tenga conexión.',
+    finished: 'Las {{total}} webs están revisadas',
+    never: 'Aún sin revisar. Tras una actualización, JobBuddy las lee una a una en segundo plano.',
+    counts: '{{ok}} leídas · {{failed}} con error · {{added}}',
+    last: 'Última revisión completa: {{when}}',
+    filter: {
+      all: 'Todas',
+      ok: 'Leídas',
+      failed: 'Error',
+      waiting: 'En espera',
+    },
+    found: 'Empleos que encajan: {{count}}',
+    noJobs: 'Ningún empleo encaja',
+    readingNow: 'Revisando ahora…',
+    waiting: 'En espera',
+    waitingSince: 'En espera · última revisión {{when}}',
+    now: 'Revisar todas ahora',
+    again: 'Revisar todas otra vez',
+    resume: 'Continuar ahora',
+    empty: 'No hay webs aquí',
+  },
+};

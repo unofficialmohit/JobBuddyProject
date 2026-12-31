@@ -12,7 +12,6 @@ import {
   type SmtpSettingsInput,
   type SettingsView,
 } from '@jobbuddy/shared';
-import { ErrorNote } from '@web/components/common/empty-state';
 import { Field } from '@web/components/common/field';
 import { NativeSelect } from '@web/components/common/native-select';
 import { Button } from '@web/components/ui/button';
@@ -208,18 +207,22 @@ function SmtpFormInner({
         </div>
       </details>
 
-      {checkFailed ? (
-        <div role="alert" className="flex flex-col gap-1 text-sm">
-          <p className="font-medium text-destructive">{tx('settings.smtp.checkFailed')}</p>
-          <p className="text-muted-foreground">
-            {test.error instanceof Error ? test.error.message : ''} {tx('settings.smtp.checkHelp')}
-          </p>
-        </div>
-      ) : (
-        <ErrorNote error={Object.keys(fieldErrors(save.error)).length ? null : save.error} />
-      )}
-
-      <FormActions busy={save.isPending || test.isPending} label={submitLabel} busyLabel={tx('settings.smtp.checking')}>
+      <FormActions
+        busy={save.isPending || test.isPending}
+        label={submitLabel}
+        busyLabel={tx('settings.smtp.checking')}
+        error={checkFailed || Object.keys(fieldErrors(save.error)).length ? null : save.error}
+        note={
+          checkFailed ? (
+            <div role="alert" className="flex flex-col gap-1 text-sm">
+              <p className="font-medium text-destructive">{tx('settings.smtp.checkFailed')}</p>
+              <p className="text-muted-foreground">
+                {test.error instanceof Error ? test.error.message : ''} {tx('settings.smtp.checkHelp')}
+              </p>
+            </div>
+          ) : null
+        }
+      >
         {checkFailed && onDone ? (
           <Button type="button" variant="ghost" onClick={onDone}>
             {tx('settings.smtp.continueAnyway')}

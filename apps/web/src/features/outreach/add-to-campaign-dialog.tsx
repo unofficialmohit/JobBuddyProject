@@ -261,9 +261,9 @@ export function AddToCampaignDialog({
             {typedError}
           </p>
         ) : null}
-        <ErrorNote error={draft.error ?? addContact.error} />
 
         <DialogFooter>
+          <ErrorNote error={draft.error ?? addContact.error} />
           {index > 0 ? (
             <Button variant="ghost" onClick={() => go(STEPS[index - 1]!)} disabled={busy}>
               {tx('outreach.addToCampaign.back')}

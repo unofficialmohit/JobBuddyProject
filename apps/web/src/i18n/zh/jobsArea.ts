@@ -55,6 +55,7 @@ export const jobsArea = {
       submit: '添加职位',
     },
     list: {
+      busyElsewhere: '您的账户已有刷新在进行，请一分钟后再试。',
       pick: '选择{{company}}的{{title}}来撰写邮件',
       shortlisted: '已收藏',
       refreshed: '{{added}}，已评分 {{scored}}',
@@ -92,6 +93,7 @@ export const jobsArea = {
       draftEmails: '撰写邮件',
     },
     detail: {
+      notChecked: '尚未检查',
       scoreCaption: '分数构成',
       aiFit: 'AI 匹配',
       scoring: '评分中…',
