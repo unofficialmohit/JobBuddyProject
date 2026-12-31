@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { FileText } from 'lucide-react-native';
+import { FileText } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import type { JobResume as JobResumeView } from '@jobbuddy/shared';
-import { Button, ErrorNote, Fold, Section, Select, Skeleton, Text, Touchable } from '@mobile/components/ui';
+import { Button, ErrorNote, Fold, FoldSection, Select, Skeleton, Text, Touchable } from '@mobile/components/ui';
 import { useJobResume, useJobResumeList, usePickJobResume, useRemoveJobResume } from '@mobile/features/resumes/api';
 import { ResumeFileButtons } from '@mobile/features/resumes/ResumeFileButtons';
 import { ResumeNotesList, hasNotes } from '@mobile/features/resumes/ResumeNotesList';
@@ -75,8 +75,13 @@ export function JobResume({ jobId }: { jobId: string }) {
   const pick = usePickJobResume(jobId);
   // the new choice shows while it is being saved
   const chosen = pick.isPending ? pick.variables : job?.chosenId;
+  const chosenName = !options.length
+    ? tx('jobResume.none')
+    : chosen && chosen === job?.own?.id
+      ? tx('jobResume.onlyHere')
+      : (options.find(o => o.value === (chosen ?? usual?.id))?.label ?? tx('jobResume.none'));
   return (
-    <Section title={tx('jobResume.title')}>
+    <FoldSection title={tx('jobResume.title')} summary={ready ? chosenName : undefined}>
       <Text variant="small" color="textDim">
         {tx(ready && !options.length ? 'jobResume.noneYet' : 'jobResume.help')}
       </Text>
@@ -109,7 +114,7 @@ export function JobResume({ jobId }: { jobId: string }) {
       )}
       <ErrorNote error={error ?? pick.error} />
       {job?.own ? <OwnResume jobId={jobId} own={job.own} /> : null}
-    </Section>
+    </FoldSection>
   );
 }
 

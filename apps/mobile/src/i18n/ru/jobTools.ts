@@ -47,6 +47,7 @@ export const jobToolsArea: Pick<Strings, 'jobTools'> = {
     addedWarning: 'Добавлено. Обратите внимание: {{reason}}',
     showMoreCount: 'Показать ещё {{n}}',
     checkedAt: 'Проверено {{when}}',
+    notChecked: 'Ещё не проверено',
     loadDetails: 'Прочитать вакансию',
     loadingDetails: 'Читаю страницу вакансии…',
     detailsMissing: 'Вакансия пришла без текста.',

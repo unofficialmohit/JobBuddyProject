@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Search, UserPlus } from 'lucide-react-native';
+import { Search, UserPlus } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import { type ContactView, contactInputSchema, splitCompanyInboxes } from '@jobbuddy/shared';
-import { Button, ErrorNote, Row, Section, Skeleton, Text, TextField } from '@mobile/components/ui';
+import { Button, ErrorNote, FoldSection, Skeleton, Text, TextField } from '@mobile/components/ui';
 import { useAddContact } from '@mobile/features/contacts/api';
 import { ContactSheet } from '@mobile/features/contacts/ContactSheet';
 import { useDiscoverContacts, useJobContacts, useJobEmailed, useLookupProgress } from '@mobile/features/jobs/api';
 import { tx } from '@mobile/i18n';
 import { mergedErrors, zodErrors } from '@mobile/lib/form';
+import { num } from '@mobile/lib/format';
 import { radius, spacing, useTheme } from '@mobile/theme';
 
 function AddContact({ company, onDone }: { company: string; onDone: () => void }) {
@@ -78,22 +79,21 @@ function AddContact({ company, onDone }: { company: string; onDone: () => void }
 
 /** Shared mailboxes (hr@, careers@ … sales@, support@) the mail server confirmed or the company published. */
 function CompanyInboxes({ inboxes }: { inboxes: ContactView[] }) {
+  const { colors } = useTheme();
   return (
     <View style={styles.inboxes}>
       <Text variant="small" color="textDim">
         {tx('jobDetail.contacts.companyInboxes')}
       </Text>
       {inboxes.map(c => (
-        <Row key={c.id}>
-          <View style={styles.contact}>
-            <Text variant="bodyMedium" numberOfLines={1}>
-              {c.email}
-            </Text>
-            <Text variant="small" color="textDim">
-              {c.verified ? tx('jobDetail.contacts.verifiedInbox') : tx('jobDetail.contacts.seenOnSite')}
-            </Text>
-          </View>
-        </Row>
+        <View key={c.id} style={[styles.contact, { borderBottomColor: colors.border }]}>
+          <Text variant="smallMedium" numberOfLines={1}>
+            {c.email}
+          </Text>
+          <Text variant="caption" color="textDim">
+            {c.verified ? tx('jobDetail.contacts.verifiedInbox') : tx('jobDetail.contacts.seenOnSite')}
+          </Text>
+        </View>
       ))}
     </View>
   );
@@ -120,27 +120,9 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
   const steps = discover.data?.steps.filter(s => s.status !== 'skipped') ?? [];
 
   return (
-    <Section
+    <FoldSection
       title={tx('jobDetail.contacts.title')}
-      right={
-        <Button
-          label={
-            discover.isPending
-              ? tx('jobDetail.contacts.looking')
-              : contacts?.length
-                ? tx('jobDetail.contacts.findAgain')
-                : tx('jobDetail.contacts.find')
-          }
-          icon={Search}
-          variant="outline"
-          size="sm"
-          busy={discover.isPending}
-          onPress={() => {
-            watch();
-            discover.mutate({ jobId });
-          }}
-        />
-      }
+      summary={discover.isPending ? tx('jobDetail.contacts.looking') : contacts ? num(total) : undefined}
     >
       {isPending ? (
         <Skeleton height={56} />
@@ -149,28 +131,30 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
       ) : contacts?.length ? (
         <View style={styles.list}>
           {shownPeople.map(c => (
-            <Row key={c.id}>
-              <View style={styles.contact}>
-                <View style={styles.nameRow}>
-                  <Text variant="bodyMedium" numberOfLines={1} style={styles.shrink}>
-                    {c.name ?? c.email}
-                    {c.role ? <Text color="textDim">{` · ${c.role}`}</Text> : null}
-                  </Text>
-                  {emailedAt.has(c.email) ? (
-                    <View style={[styles.badge, { backgroundColor: colors.fitReview }]}>
-                      <Text variant="caption" color="onPrimary" numberOfLines={1}>
-                        {tx('jobTools.alreadyEmailed')}
-                      </Text>
-                    </View>
+            <View key={c.id} style={[styles.contact, { borderBottomColor: colors.border }]}>
+              <View style={styles.nameRow}>
+                <Text variant="smallMedium" numberOfLines={1} style={styles.shrink}>
+                  {c.name ?? c.email}
+                  {c.role ? (
+                    <Text variant="small" color="textDim">
+                      {` · ${c.role}`}
+                    </Text>
                   ) : null}
-                </View>
-                <Text variant="small" color="textDim" numberOfLines={2}>
-                  {c.name ? `${c.email} · ` : ''}
-                  {tx(`jobDetail.contacts.confidence.${c.confidence}`)}
-                  {c.verified ? tx('jobDetail.contacts.verified') : ''} · {tx(`jobDetail.contacts.source.${c.source}`)}
                 </Text>
+                {emailedAt.has(c.email) ? (
+                  <View style={[styles.badge, { backgroundColor: colors.fitReview }]}>
+                    <Text variant="caption" color="onPrimary" numberOfLines={1}>
+                      {tx('jobTools.alreadyEmailed')}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
-            </Row>
+              <Text variant="caption" color="textDim" numberOfLines={2}>
+                {c.name ? `${c.email} · ` : ''}
+                {tx(`jobDetail.contacts.confidence.${c.confidence}`)}
+                {c.verified ? tx('jobDetail.contacts.verified') : ''} · {tx(`jobDetail.contacts.source.${c.source}`)}
+              </Text>
+            </View>
           ))}
           {shownInboxes.length ? <CompanyInboxes inboxes={shownInboxes} /> : null}
           {total > SHOWN ? (
@@ -213,7 +197,24 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
       <ContactSheet visible={adding} title={tx('jobDetail.contacts.addTitle')} onClose={() => setAdding(false)}>
         {adding ? <AddContact company={company} onDone={() => setAdding(false)} /> : null}
       </ContactSheet>
-      <View style={styles.addRow}>
+      <View style={styles.buttons}>
+        <Button
+          label={
+            discover.isPending
+              ? tx('jobDetail.contacts.looking')
+              : contacts?.length
+                ? tx('jobDetail.contacts.findAgain')
+                : tx('jobDetail.contacts.find')
+          }
+          icon={Search}
+          variant="outline"
+          size="sm"
+          busy={discover.isPending}
+          onPress={() => {
+            watch();
+            discover.mutate({ jobId });
+          }}
+        />
         <Button
           label={tx('jobDetail.contacts.add')}
           icon={UserPlus}
@@ -222,18 +223,18 @@ export function JobContacts({ jobId, company }: { jobId: string; company: string
           onPress={() => setAdding(true)}
         />
       </View>
-    </Section>
+    </FoldSection>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: spacing.xs },
-  inboxes: { gap: spacing.sm },
-  contact: { gap: 2 },
+  list: { gap: spacing.xxs },
+  inboxes: { gap: spacing.xxs, paddingTop: spacing.xs },
+  contact: { paddingVertical: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   shrink: { flexShrink: 1 },
   badge: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 },
   addRow: { alignItems: 'flex-start' },
   form: { gap: spacing.sm },
-  buttons: { flexDirection: 'row', gap: spacing.xs },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
 });

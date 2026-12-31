@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
-import { X } from 'lucide-react-native';
+import { X } from '@mobile/components/ui/icons';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
-import { Field } from '@mobile/components/ui/Field';
+import { Field, outline } from '@mobile/components/ui/Field';
 import { Text } from '@mobile/components/ui/Text';
 import { Touchable } from '@mobile/components/ui/Touchable';
 import { tx } from '@mobile/i18n';
@@ -23,6 +23,7 @@ type Props = {
 export function ChipInput({ label, hint, error, value, onChange, placeholder }: Props) {
   const { colors } = useTheme();
   const [draft, setDraft] = useState('');
+  const [focused, setFocused] = useState(false);
   const add = (raw: string) => {
     const parts = raw
       .split(',')
@@ -35,7 +36,7 @@ export function ChipInput({ label, hint, error, value, onChange, placeholder }: 
   };
   return (
     <Field label={label} hint={hint} error={error}>
-      <View style={[styles.box, { borderColor: error ? colors.danger : colors.input, backgroundColor: colors.card }]}>
+      <View style={[styles.box, { backgroundColor: colors.card }, outline(colors, focused, error)]}>
         {value.map(v => (
           <Animated.View
             key={v}
@@ -60,10 +61,16 @@ export function ChipInput({ label, hint, error, value, onChange, placeholder }: 
           value={draft}
           onChangeText={t => (t.endsWith(',') ? add(t) : setDraft(t))}
           onSubmitEditing={() => add(draft)}
-          onBlur={() => draft.trim() && add(draft)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            setFocused(false);
+            if (draft.trim()) add(draft);
+          }}
           submitBehavior="submit"
           placeholder={value.length ? undefined : placeholder}
           placeholderTextColor={colors.textDim}
+          selectionColor={colors.ring}
+          cursorColor={colors.primary}
           returnKeyType="done"
           style={[styles.input, { color: colors.text }]}
         />

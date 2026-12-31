@@ -47,6 +47,7 @@ export const jobToolsArea: Pick<Strings, 'jobTools'> = {
     addedWarning: 'जोड़ा गया। ध्यान दें: {{reason}}',
     showMoreCount: '{{n}} और दिखाएँ',
     checkedAt: 'जाँचा गया {{when}}',
+    notChecked: 'अभी जाँचा नहीं गया',
     loadDetails: 'पोस्टिंग पढ़ें',
     loadingDetails: 'पोस्टिंग पेज पढ़ा जा रहा है…',
     detailsMissing: 'यह लिस्टिंग बिना विवरण के आई।',

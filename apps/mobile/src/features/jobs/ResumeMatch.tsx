@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { FileSearch } from 'lucide-react-native';
+import { FileSearch } from '@mobile/components/ui/icons';
 import type { ResumeMatch as Match } from '@jobbuddy/shared';
-import { Button, ErrorNote, Section, Select, Text } from '@mobile/components/ui';
+import { Button, ErrorNote, FoldSection, Select, Text } from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
 import { useResumeMatch, useResumeMatches } from '@mobile/features/jobs/api';
 import { OptimizeResume } from '@mobile/features/jobs/OptimizeResume';
@@ -17,26 +17,26 @@ const IMPORTANCE_COLOR: Record<Match['gaps'][number]['importance'], keyof Colors
   low: 'textDim',
 };
 
+const scoreColor = (score: number): keyof Colors =>
+  score >= 75 ? 'fitQualified' : score >= 50 ? 'fitReview' : 'danger';
+
+/** What the check found; its score is in the section's row. */
 function Result({ match }: { match: Match }) {
   const { colors } = useTheme();
-  const scoreColor: keyof Colors = match.score >= 75 ? 'fitQualified' : match.score >= 50 ? 'fitReview' : 'danger';
   return (
     <View style={styles.gap}>
-      <Text variant="heading" color={scoreColor}>
-        {tx('jobTools.matchScore', { score: match.score })}
-      </Text>
       <Text variant="small">{match.summary}</Text>
       <Text variant="caption" color="textDim">
         {tx('jobTools.checkedAt', { when: dayTime(match.checkedAt) })}
       </Text>
 
       {match.gaps.length ? (
-        <View style={styles.gap}>
+        <View>
           <Text variant="smallMedium">{tx('jobTools.gaps')}</Text>
           {match.gaps.map((g, i) => (
-            <View key={i} style={[styles.gap, styles.card, { borderColor: colors.border }]}>
+            <View key={i} style={[styles.item, { borderBottomColor: colors.border }]}>
               <View style={styles.gapHead}>
-                <Text variant="bodyMedium" style={styles.flex}>
+                <Text variant="smallMedium" style={styles.flex}>
                   {g.item}
                 </Text>
                 <Text variant="caption" color={IMPORTANCE_COLOR[g.importance]}>
@@ -44,12 +44,12 @@ function Result({ match }: { match: Match }) {
                 </Text>
               </View>
               {g.why ? (
-                <Text variant="small" color="textDim">
+                <Text variant="caption" color="textDim">
                   {tx('jobTools.why')}: {g.why}
                 </Text>
               ) : null}
               {g.fix ? (
-                <Text variant="small">
+                <Text variant="caption">
                   {tx('jobTools.fix')}: {g.fix}
                 </Text>
               ) : null}
@@ -64,7 +64,7 @@ function Result({ match }: { match: Match }) {
           <View style={styles.chips}>
             {match.missingKeywords.map(k => (
               <View key={k} style={[styles.chip, { borderColor: colors.input }]}>
-                <Text variant="small" color="textDim">
+                <Text variant="caption" color="textDim">
                   {k}
                 </Text>
               </View>
@@ -79,7 +79,7 @@ function Result({ match }: { match: Match }) {
           <View style={styles.chips}>
             {match.strengths.map(k => (
               <View key={k} style={[styles.chip, { backgroundColor: colors.accent, borderColor: colors.accent }]}>
-                <Text variant="small" color="onAccent">
+                <Text variant="caption" color="onAccent">
                   {k}
                 </Text>
               </View>
@@ -115,8 +115,26 @@ export function ResumeMatch({ jobId }: { jobId: string }) {
     run.mutate(resumeId);
   };
 
+  const working = run.isPending
+    ? tx('jobTools.matchRunning')
+    : optimize.isPending
+      ? tx('jobResume.optimizing')
+      : ask.isPending
+        ? tx('jobResume.promptWriting')
+        : null;
   return (
-    <Section title={tx('jobTools.matchTitle')}>
+    <FoldSection
+      title={tx('jobTools.matchTitle')}
+      summary={
+        working ??
+        (result
+          ? tx('jobTools.matchScore', { score: result.score })
+          : aiOn && resumeId
+            ? tx('jobTools.notChecked')
+            : undefined)
+      }
+      summaryColor={result && !working ? scoreColor(result.score) : 'textDim'}
+    >
       {settings && !aiOn ? (
         <Text variant="small" color="textDim">
           {tx('jobTools.matchAiOff')}
@@ -171,7 +189,7 @@ export function ResumeMatch({ jobId }: { jobId: string }) {
           ) : null}
         </View>
       )}
-    </Section>
+    </FoldSection>
   );
 }
 
@@ -179,12 +197,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   gap: { gap: spacing.xs },
   gapHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  card: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.md,
-    borderCurve: 'continuous',
-    padding: spacing.sm,
-  },
+  item: { gap: 2, paddingVertical: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { borderRadius: radius.sm, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4 },
+  chip: { borderRadius: radius.sm, borderWidth: 1, paddingHorizontal: spacing.xs, paddingVertical: 2 },
 });

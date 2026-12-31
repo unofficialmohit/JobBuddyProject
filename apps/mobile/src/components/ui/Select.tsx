@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { Check, ChevronDown } from 'lucide-react-native';
+import { Check, ChevronDown } from '@mobile/components/ui/icons';
 import { Field } from '@mobile/components/ui/Field';
 import { Sheet, SheetList } from '@mobile/components/ui/Sheet';
 import { Text } from '@mobile/components/ui/Text';

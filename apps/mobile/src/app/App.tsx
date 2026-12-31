@@ -1,6 +1,6 @@
 import '@mobile/i18n';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { StatusBar, StyleSheet } from 'react-native';
+import { Platform, StatusBar, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -20,7 +20,8 @@ export default function App() {
   const language = usePreferences(s => s.language);
   const introDone = usePreferences(s => s.introDone);
   return (
-    <GestureHandlerRootView style={styles.root}>
+    // its colour is behind every screen: without it the phone's grey window shines through while screens change
+    <GestureHandlerRootView style={[styles.root, { backgroundColor: colors.background }]}>
       <SafeAreaProvider>
         <KeyboardProvider>
           <QueryClientProvider client={queryClient}>
@@ -40,6 +41,7 @@ export default function App() {
             <Toaster
               position="top-center"
               theme={dark ? 'dark' : 'light'}
+              positionerStyle={styles.messages}
               toastOptions={{
                 titleStyle: { fontFamily: fonts.medium },
                 descriptionStyle: { fontFamily: fonts.regular, color: colors.textDim },
@@ -60,4 +62,9 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({ root: { flex: 1 } });
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  // Android gives a touch only to views it falls inside. The box around the messages has no height of its own, so a tap
+  // on "Undo" also reached the text field under it and opened the keyboard. Touches beside a message still go through.
+  messages: Platform.OS === 'android' ? { bottom: 0 } : {},
+});

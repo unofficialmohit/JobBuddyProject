@@ -21,7 +21,13 @@ const WORKSPACES = {
 };
 const ALL_ALIASES = Object.values(WORKSPACES).flat();
 
-const importRules = ownAliases => [
+/** The mobile app loads whole modules, so one icon from the package's entry brings in all 2,000. */
+const ONE_ICON_AT_A_TIME = {
+  regex: '^lucide-react-native$',
+  message: 'Import icons from @mobile/components/ui/icons, and add new ones there.',
+};
+
+const importRules = (ownAliases, extra = []) => [
   'error',
   {
     patterns: [
@@ -30,6 +36,7 @@ const importRules = ownAliases => [
         regex: '^@jobbuddy/[^/]+/',
         message: 'Import other packages only through their public entry: @jobbuddy/<pkg>.',
       },
+      ...extra,
       ...ALL_ALIASES.filter(a => !ownAliases.includes(a)).map(alias => ({
         group: [`${alias}/*`],
         message: `${alias}/* belongs to another package. Use its public entry @jobbuddy/<pkg> instead.`,
@@ -75,7 +82,7 @@ export default tseslint.config(
   // Per-workspace import boundaries.
   ...Object.entries(WORKSPACES).map(([dir, own]) => ({
     files: [`${dir}/**/*.{ts,tsx}`],
-    rules: { 'no-restricted-imports': importRules(own) },
+    rules: { 'no-restricted-imports': importRules(own, dir === 'apps/mobile' ? [ONE_ICON_AT_A_TIME] : []) },
   })),
 
   // Web app: browser globals, React hooks rules and Next.js rules.

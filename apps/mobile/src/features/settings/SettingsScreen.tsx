@@ -15,12 +15,13 @@ import {
   Megaphone,
   NotebookText,
   MailSearch,
+  Palette,
   Radar,
   SlidersHorizontal,
   UserRound,
   Users,
-} from 'lucide-react-native';
-import { Button, Group, Header, Screen, Section, Text } from '@mobile/components/ui';
+} from '@mobile/components/ui/icons';
+import { Button, Group, Header, Later, Screen, Section, Text } from '@mobile/components/ui';
 import { logout, useMe } from '@mobile/features/account/api';
 import { AppearanceButtons } from '@mobile/features/appearance/AppearanceButtons';
 import { BackgroundRow } from '@mobile/features/settings/parts/BackgroundRow';
@@ -43,8 +44,7 @@ export function SettingsScreen({ navigation }: TabScreen<'Settings'>) {
     ]);
 
   return (
-    <Screen scrollRef={page}>
-      <Header title={tx('settingsScreen.title')} right={<AppearanceButtons />} />
+    <Screen scrollRef={page} header={<Header title={tx('settingsScreen.title')} right={<AppearanceButtons />} />}>
       {data ? (
         <Text variant="small" color="textDim" numberOfLines={1}>
           {tx('settingsScreen.signedIn')} {data.user.email}
@@ -66,70 +66,78 @@ export function SettingsScreen({ navigation }: TabScreen<'Settings'>) {
           />
         </Group>
       </Section>
-      <Section title={tx('settingsScreen.sectionOutreach')}>
-        <Group>
-          <NavRow
-            icon={Megaphone}
-            title={tx('settingsScreen.campaigns')}
-            hint={tx('settingsScreen.campaignsHint')}
-            onPress={() => navigation.navigate('Campaigns')}
-          />
-          <NavRow
-            icon={NotebookText}
-            title={tx('settingsScreen.templates')}
-            hint={tx('settingsScreen.templatesHint')}
-            onPress={() => navigation.navigate('Templates')}
-          />
-        </Group>
-      </Section>
-      <Section title={tx('settingsScreen.sectionPeople')}>
-        <Group>
-          <NavRow
-            icon={Users}
-            title={tx('settingsScreen.contacts')}
-            hint={tx('settingsScreen.contactsHint')}
-            onPress={() => navigation.navigate('Contacts')}
-          />
-          <NavRow
-            icon={Radar}
-            title={tx('jobSources.title')}
-            hint={tx('jobSources.rowHint')}
-            onPress={() => navigation.navigate('JobSources')}
-          />
-          <NavRow
-            icon={MailSearch}
-            title={tx('finders.title')}
-            hint={tx('finders.rowHint')}
-            onPress={() => navigation.navigate('EmailFinders')}
-          />
-          <NavRow
-            icon={Building2}
-            title={tx('companies.title')}
-            hint={tx('companies.intro')}
-            onPress={() => navigation.navigate('BlockedCompanies')}
-          />
-          <NavRow
-            icon={Ban}
-            title={tx('settingsScreen.suppressions')}
-            hint={tx('settingsScreen.suppressionsHint')}
-            onPress={() => navigation.navigate('Suppressions')}
-          />
-        </Group>
-      </Section>
-      <SystemSection />
-      <View style={styles.about}>
-        <Group>
-          <NavRow
-            icon={Info}
-            title={tx('about.title')}
-            hint={tx('about.rowHint')}
-            onPress={() => navigation.navigate('About')}
-          />
-        </Group>
-      </View>
-      <View style={styles.logout}>
-        <Button variant="outline" icon={LogOut} label={tx('auth.logout')} onPress={confirmLogout} block />
-      </View>
+      <Later>
+        <Section title={tx('settingsScreen.sectionOutreach')}>
+          <Group>
+            <NavRow
+              icon={Megaphone}
+              title={tx('settingsScreen.campaigns')}
+              hint={tx('settingsScreen.campaignsHint')}
+              onPress={() => navigation.navigate('Campaigns')}
+            />
+            <NavRow
+              icon={NotebookText}
+              title={tx('settingsScreen.templates')}
+              hint={tx('settingsScreen.templatesHint')}
+              onPress={() => navigation.navigate('Templates')}
+            />
+          </Group>
+        </Section>
+        <Section title={tx('settingsScreen.sectionPeople')}>
+          <Group>
+            <NavRow
+              icon={Users}
+              title={tx('settingsScreen.contacts')}
+              hint={tx('settingsScreen.contactsHint')}
+              onPress={() => navigation.navigate('Contacts')}
+            />
+            <NavRow
+              icon={Radar}
+              title={tx('jobSources.title')}
+              hint={tx('jobSources.rowHint')}
+              onPress={() => navigation.navigate('JobSources')}
+            />
+            <NavRow
+              icon={MailSearch}
+              title={tx('finders.title')}
+              hint={tx('finders.rowHint')}
+              onPress={() => navigation.navigate('EmailFinders')}
+            />
+            <NavRow
+              icon={Building2}
+              title={tx('companies.title')}
+              hint={tx('companies.intro')}
+              onPress={() => navigation.navigate('BlockedCompanies')}
+            />
+            <NavRow
+              icon={Ban}
+              title={tx('settingsScreen.suppressions')}
+              hint={tx('settingsScreen.suppressionsHint')}
+              onPress={() => navigation.navigate('Suppressions')}
+            />
+          </Group>
+        </Section>
+        <SystemSection />
+        <View style={styles.about}>
+          <Group>
+            <NavRow
+              icon={Palette}
+              title={tx('settingsScreen.theme')}
+              hint={tx('themeScreen.rowHint')}
+              onPress={() => navigation.navigate('Theme')}
+            />
+            <NavRow
+              icon={Info}
+              title={tx('about.title')}
+              hint={tx('about.rowHint')}
+              onPress={() => navigation.navigate('About')}
+            />
+          </Group>
+        </View>
+        <View style={styles.logout}>
+          <Button variant="outline" icon={LogOut} label={tx('auth.logout')} onPress={confirmLogout} block />
+        </View>
+      </Later>
     </Screen>
   );
 }

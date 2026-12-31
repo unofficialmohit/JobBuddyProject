@@ -36,7 +36,6 @@ export const outreachArea = {
   },
   emailEdit: {
     title: 'ਈਮੇਲ ਸੋਧੋ',
-    back: 'ਪਿੱਛੇ',
     to: '{{who}} ਨੂੰ',
     toRole: '{{who}} ਨੂੰ, {{role}}',
     subject: 'ਵਿਸ਼ਾ',

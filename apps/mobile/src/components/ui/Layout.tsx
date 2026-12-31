@@ -1,41 +1,23 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Switch, View, type ViewStyle } from 'react-native';
-import { ChevronRight } from 'lucide-react-native';
-import { BACK_INSET } from '@mobile/components/ui/BackButton';
+import { ChevronRight } from '@mobile/components/ui/icons';
 import { Text } from '@mobile/components/ui/Text';
 import { Touchable } from '@mobile/components/ui/Touchable';
 import { radius, spacing, TOUCH, useTheme } from '@mobile/theme';
 import { SCROLL_DELAY } from '@mobile/theme/motion';
 
 /**
- * Page title with an optional line under it, a back button on the left and actions on the right. The title and the
- * buttons share one centre line at any text size; the line under the title is outside that row.
+ * The title row of a screen: a back button on the left, the title, actions on the right, all on one centre line at any
+ * text size. It goes into `Screen` as its `header`, so it stays in place; what explains the screen is content.
  */
-export function Header({
-  title,
-  subtitle,
-  left,
-  right,
-}: {
-  title: string;
-  subtitle?: string;
-  left?: ReactNode;
-  right?: ReactNode;
-}) {
+export function Header({ title, left, right }: { title: string; left?: ReactNode; right?: ReactNode }) {
   return (
-    <View style={[styles.header, !left && styles.headerTop]}>
-      <View style={styles.headerRow}>
-        {left}
-        <Text variant="title" accessibilityRole="header" style={styles.headerTitle}>
-          {title}
-        </Text>
-        {right ? <View style={styles.right}>{right}</View> : null}
-      </View>
-      {subtitle ? (
-        <Text variant="small" color="textDim" style={[styles.subtitle, left ? styles.besideBack : null]}>
-          {subtitle}
-        </Text>
-      ) : null}
+    <View style={styles.header}>
+      {left}
+      <Text variant="title" accessibilityRole="header" numberOfLines={2} style={styles.headerTitle}>
+        {title}
+      </Text>
+      {right ? <View style={styles.right}>{right}</View> : null}
     </View>
   );
 }
@@ -152,7 +134,8 @@ export function SwitchRow({
   onChange: (v: boolean) => void;
   disabled?: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, dark } = useTheme();
+  const darkThumb = value ? colors.text : colors.textDim; // the card's own dark colour would hide it
   return (
     <Touchable
       sink={1} // the switch itself is what moves
@@ -177,7 +160,7 @@ export function SwitchRow({
         onValueChange={onChange}
         disabled={disabled}
         trackColor={{ true: colors.primary, false: colors.input }}
-        thumbColor={colors.card}
+        thumbColor={dark ? darkThumb : colors.card}
         importantForAccessibility="no"
       />
     </Touchable>
@@ -186,13 +169,9 @@ export function SwitchRow({
 
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
-  header: { paddingBottom: spacing.sm },
-  headerTop: { paddingTop: spacing.xxs },
   // as tall as a button, so a title sits at the same height with and without buttons beside it
-  headerRow: { flexDirection: 'row', alignItems: 'center', minHeight: TOUCH },
+  header: { flexDirection: 'row', alignItems: 'center', minHeight: TOUCH, marginBottom: spacing.xxs },
   headerTitle: { flex: 1 },
-  subtitle: { marginTop: -spacing.xxs },
-  besideBack: { marginLeft: BACK_INSET },
   right: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center', marginLeft: spacing.sm },
   section: { gap: spacing.sm, marginTop: spacing.xl },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { Bookmark, ExternalLink, History, Sparkles } from 'lucide-react-native';
+import { Bookmark, ExternalLink, History, Sparkles } from '@mobile/components/ui/icons';
 import Animated from 'react-native-reanimated';
 import { PASTED_JOB_URL, skillLabel, type JobDetail, type MatchAction, type MatchReason } from '@jobbuddy/shared';
-import { Button, ErrorNote, FitScore, IconButton, Section, Skeleton, Text } from '@mobile/components/ui';
+import { Button, ErrorNote, FoldSection, IconButton, Later, Section, Skeleton, Text } from '@mobile/components/ui';
+import { FIT_COLOR } from '@mobile/components/ui/Status';
 import { useProfile, useSettings } from '@mobile/features/account/api';
 import { BackBar } from '@mobile/features/jobs/BackBar';
 import { JobCampaignAction } from '@mobile/features/jobs/JobCampaignAction';
@@ -14,7 +15,7 @@ import { ResumeMatch } from '@mobile/features/jobs/ResumeMatch';
 import { useAiScore, useJob, useJobAction, useJobDetails } from '@mobile/features/jobs/api';
 import { sourceName } from '@mobile/features/jobs/labels';
 import { tx } from '@mobile/i18n';
-import { ago, postedOn, salary, WORK_MODE_LABEL } from '@mobile/lib/format';
+import { ago, postedOn, salary, tidyText, WORK_MODE_LABEL } from '@mobile/lib/format';
 import { haptics } from '@mobile/lib/haptics';
 import type { AppScreen } from '@mobile/navigation/types';
 import { Screen } from '@mobile/components/ui';
@@ -29,12 +30,10 @@ function Reasons({ reasons }: { reasons: MatchReason[] }) {
     <View accessibilityLabel={tx('jobDetail.reasonsLabel')}>
       {reasons.map((r, i) => (
         <View key={i} style={[styles.reason, { borderBottomColor: colors.border }]}>
-          <View style={styles.reasonText}>
+          <Text variant="small" color="textDim" style={styles.flex}>
             <Text variant="smallMedium">{tx(`jobDetail.factor.${r.factor}`)}</Text>
-            <Text variant="small" color="textDim">
-              {r.text}
-            </Text>
-          </View>
+            {`  ${r.text}`}
+          </Text>
           <Text variant="small" color={r.points < 0 ? 'danger' : 'text'} style={styles.points}>
             {tx(r.max ? 'jobDetail.points' : 'jobDetail.pointsOnly', {
               points: `${r.points > 0 ? '+' : ''}${r.points}`,
@@ -66,7 +65,7 @@ function SkillList({ label, skills, matched }: { label: string; skills: string[]
                 : { borderColor: colors.input, borderWidth: 1, borderStyle: 'dashed' },
             ]}
           >
-            <Text variant="small" color={matched ? 'onAccent' : 'textDim'}>
+            <Text variant="caption" color={matched ? 'onAccent' : 'textDim'}>
               {skillLabel(s)}
             </Text>
           </View>
@@ -82,42 +81,40 @@ function AiFit({ job }: { job: JobDetail }) {
   const ai = job.match.ai;
   const aiOn = !!settings?.ai.enabled;
   return (
-    <Section
+    <FoldSection
       title={tx('jobDetail.aiFit')}
-      right={
-        aiOn ? (
-          <Button
-            label={
-              score.isPending ? tx('jobDetail.aiScoring') : ai ? tx('jobDetail.aiScoreAgain') : tx('jobDetail.aiScore')
-            }
-            icon={Sparkles}
-            variant="outline"
-            size="sm"
-            busy={score.isPending}
-            onPress={() => score.mutate(job.id)}
-          />
-        ) : null
+      summary={
+        score.isPending
+          ? tx('jobDetail.aiScoring')
+          : ai
+            ? tx('jobDetail.aiResult', {
+                score: ai.score.toFixed(1),
+                decision: tx(`jobDetail.decision.${ai.decision}`),
+              })
+            : aiOn
+              ? tx('jobTools.notChecked')
+              : undefined
       }
+      summaryColor={ai && !score.isPending ? 'text' : 'textDim'}
     >
-      {ai ? (
-        <View style={styles.gap}>
-          <Text variant="bodyMedium">
-            {tx('jobDetail.aiResult', {
-              score: ai.score.toFixed(1),
-              decision: tx(`jobDetail.decision.${ai.decision}`),
-            })}
-          </Text>
-          <Text variant="small" color="textDim">
-            {ai.reason}
-          </Text>
-        </View>
-      ) : (
-        <Text variant="small" color="textDim">
-          {aiOn ? tx('jobDetail.aiOn') : tx('jobDetail.aiOff')}
-        </Text>
-      )}
+      <Text variant="small" color="textDim">
+        {ai ? ai.reason : aiOn ? tx('jobDetail.aiOn') : tx('jobDetail.aiOff')}
+      </Text>
+      {aiOn ? (
+        <Button
+          label={
+            score.isPending ? tx('jobDetail.aiScoring') : ai ? tx('jobDetail.aiScoreAgain') : tx('jobDetail.aiScore')
+          }
+          icon={Sparkles}
+          variant="outline"
+          size="sm"
+          busy={score.isPending}
+          onPress={() => score.mutate(job.id)}
+          style={styles.start}
+        />
+      ) : null}
       <ErrorNote error={score.error} />
-    </Section>
+    </FoldSection>
   );
 }
 
@@ -127,6 +124,7 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
   const pull = usePullRefresh(refetch);
   const act = useJobAction();
   const [showFull, setShowFull] = useState(false);
+  const { colors } = useTheme();
   const { data: profile } = useProfile();
   const details = useJobDetails();
   // a job listed without its text (e.g. Wellfound search pages): read its own page once when opened
@@ -141,8 +139,7 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
 
   if (!job) {
     return (
-      <Screen>
-        <BackBar title="" onBack={back} />
+      <Screen header={<BackBar title="" onBack={back} />}>
         {isPending ? (
           <View style={styles.gap} accessibilityLabel={tx('common.loading')} accessible>
             <Skeleton height={28} width="70%" />
@@ -157,6 +154,7 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
   }
 
   const { match } = job;
+  const posting = tx('jobDetail.posting', { source: sourceName(job.source) });
   const mark = (action: MatchAction) => () => {
     haptics.impact();
     act.mutate({ id: job.id, action });
@@ -173,8 +171,8 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
     jobCurrency && profile && jobCurrency !== profile.salaryCurrency
       ? tx('jobTools.otherCurrency', { job: jobCurrency, mine: profile.salaryCurrency })
       : null;
-  const description = job.description.trim();
-  const long = description.length > 1800;
+  const description = tidyText(job.description);
+  const long = description.length > 600 || description.split('\n').length > 12;
 
   return (
     <Screen
@@ -187,23 +185,29 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
           title={job.company}
           onBack={back}
           right={
-            <IconButton
-              icon={History}
-              label={tx('jobTools.historyTitle')}
-              onPress={() => openOrBack(navigation, 'Conversation', { jobId: job.id })}
-            />
+            <>
+              {job.companyBlocked ? null : <BlockCompany job={job} />}
+              <IconButton
+                icon={History}
+                label={tx('jobTools.historyTitle')}
+                onPress={() => openOrBack(navigation, 'Conversation', { jobId: job.id })}
+              />
+            </>
           }
         />
       }
     >
       <View style={styles.head}>
-        <Text variant="title">{job.title}</Text>
-        <Text color="textDim">
-          {job.company}
-          {facts.length ? ` · ${facts.join(' · ')}` : ''}
+        <Text variant="heading" accessibilityRole="header">
+          {job.title}
         </Text>
-        {otherCurrency ? (
+        {facts.length ? (
           <Text variant="small" color="textDim">
+            {facts.join(' · ')}
+          </Text>
+        ) : null}
+        {otherCurrency ? (
+          <Text variant="caption" color="textDim">
             {otherCurrency}
           </Text>
         ) : null}
@@ -231,104 +235,104 @@ export function JobDetailScreen({ route, navigation }: AppScreen<'JobDetail'>) {
           </Animated.View>
           {job.url === PASTED_JOB_URL ? null : (
             <Button
-              label={tx('jobDetail.posting', { source: sourceName(job.source) })}
+              // the source's name alone keeps the buttons on one line
+              label={job.source === 'manual' ? posting : sourceName(job.source)}
+              accessibilityHint={posting}
               icon={ExternalLink}
               variant="ghost"
               size="sm"
               onPress={() => void Linking.openURL(job.url)}
             />
           )}
-          {job.companyBlocked ? null : <BlockCompany job={job} />}
         </View>
         <ErrorNote error={act.error} />
         {job.companyBlocked ? <BlockedNote job={job} /> : null}
       </View>
 
-      <Section
-        title={tx('jobDetail.match')}
-        right={
-          <View style={styles.score}>
-            <FitScore score={match.score} bucket={match.bucket} />
-            <Text variant="caption" color="textDim">
-              {tx('jobDetail.matchOf', { score: match.score, bucket: tx(`bucket.${match.bucket}`).toLowerCase() })}
-            </Text>
-          </View>
-        }
-      >
-        <Reasons reasons={match.reasons} />
-        <SkillList label={tx('jobDetail.skillsAsked')} skills={match.matchedSkills} matched />
-        <SkillList label={tx('jobDetail.skillsMissing')} skills={match.missingSkills} matched={false} />
-      </Section>
+      <Later>
+        <View style={[styles.folds, { borderBottomColor: colors.border }]}>
+          <FoldSection
+            title={tx('jobDetail.match')}
+            summary={tx('jobDetail.matchOf', {
+              score: match.score,
+              bucket: tx(`bucket.${match.bucket}`).toLowerCase(),
+            })}
+            summaryColor={FIT_COLOR[match.bucket]}
+          >
+            <Reasons reasons={match.reasons} />
+            <SkillList label={tx('jobDetail.skillsAsked')} skills={match.matchedSkills} matched />
+            <SkillList label={tx('jobDetail.skillsMissing')} skills={match.missingSkills} matched={false} />
+          </FoldSection>
+          <AiFit job={job} />
+          <JobResume jobId={job.id} />
+          <ResumeMatch jobId={job.id} />
+          <JobContacts jobId={job.id} company={job.company} />
+        </View>
 
-      <AiFit job={job} />
-
-      <JobResume jobId={job.id} />
-
-      <ResumeMatch jobId={job.id} />
-
-      <JobContacts jobId={job.id} company={job.company} />
-
-      {!description && needsDetails ? (
-        <Section title={tx('jobDetail.thePosting')}>
-          {details.isPending ? (
-            <Text variant="small" color="textDim">
-              {tx('jobTools.loadingDetails')}
-            </Text>
-          ) : (
-            <>
+        {!description && needsDetails ? (
+          <Section title={tx('jobDetail.thePosting')} style={styles.posting}>
+            {details.isPending ? (
               <Text variant="small" color="textDim">
-                {details.isSuccess ? tx('jobTools.noDetails') : tx('jobTools.detailsMissing')}
+                {tx('jobTools.loadingDetails')}
               </Text>
-              <ErrorNote error={details.error} />
-              <Button
-                label={tx('jobTools.loadDetails')}
-                variant="outline"
-                size="sm"
-                onPress={() => details.mutate(id)}
-                style={{ alignSelf: 'flex-start' }}
-              />
-            </>
-          )}
-        </Section>
-      ) : null}
+            ) : (
+              <>
+                <Text variant="small" color="textDim">
+                  {details.isSuccess ? tx('jobTools.noDetails') : tx('jobTools.detailsMissing')}
+                </Text>
+                <ErrorNote error={details.error} />
+                <Button
+                  label={tx('jobTools.loadDetails')}
+                  variant="outline"
+                  size="sm"
+                  onPress={() => details.mutate(id)}
+                  style={styles.start}
+                />
+              </>
+            )}
+          </Section>
+        ) : null}
 
-      {description ? (
-        <Section title={tx('jobDetail.thePosting')}>
-          <Text variant="small" numberOfLines={long && !showFull ? 14 : undefined}>
-            {description}
-          </Text>
-          {long ? (
-            <View style={styles.more}>
-              <Button
-                label={showFull ? tx('jobDetail.showLess') : tx('jobDetail.showWhole')}
-                variant="ghost"
-                size="sm"
-                onPress={() => setShowFull(v => !v)}
-              />
-            </View>
-          ) : null}
-        </Section>
-      ) : null}
+        {description ? (
+          <Section title={tx('jobDetail.thePosting')} style={styles.posting}>
+            <Text variant="small" numberOfLines={long && !showFull ? 10 : undefined}>
+              {description}
+            </Text>
+            {long ? (
+              <View style={styles.more}>
+                <Button
+                  label={showFull ? tx('jobDetail.showLess') : tx('jobDetail.showWhole')}
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => setShowFull(v => !v)}
+                />
+              </View>
+            ) : null}
+          </Section>
+        ) : null}
+      </Later>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   head: { gap: spacing.xs, paddingTop: spacing.xs },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   marks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   gap: { gap: spacing.xs },
-  score: { alignItems: 'flex-end' },
+  flex: { flex: 1 },
+  start: { alignSelf: 'flex-start' },
+  folds: { marginTop: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth },
+  posting: { marginTop: spacing.md, gap: spacing.xs },
   reason: {
     flexDirection: 'row',
     gap: spacing.sm,
-    paddingVertical: spacing.xs,
+    paddingVertical: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  reasonText: { flex: 1, gap: 2 },
   points: { minWidth: 48, textAlign: 'right' },
   skillGroup: { gap: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 4 },
+  chip: { borderRadius: radius.sm, paddingHorizontal: spacing.xs, paddingVertical: 2 },
   more: { alignItems: 'flex-start' },
 });

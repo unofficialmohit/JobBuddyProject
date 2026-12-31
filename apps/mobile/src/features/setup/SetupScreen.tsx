@@ -55,34 +55,41 @@ export function SetupScreen() {
   const back = previous ? { label: tx('setup.back'), onPress: () => go(previous, stepBack) } : null;
 
   return (
-    <Screen preset="form" scrollRef={page}>
-      <View style={styles.head}>
-        <View style={styles.flex}>
-          <Text variant="caption" color="textDim">
-            {tx('setup.stepOf', { n: index + 1, total: STEPS.length })}
-          </Text>
-          <Text variant="title" accessibilityRole="header">
-            {tx(`setup.steps.${step}.title`)}
-          </Text>
-        </View>
-        <Button variant="ghost" size="sm" label={tx('auth.logout')} onPress={() => void logout()} />
-      </View>
-      <View
-        style={styles.bar}
-        accessibilityRole="progressbar"
-        accessibilityValue={{ min: 0, max: STEPS.length, now: index + 1 }}
-      >
-        {STEPS.map((k, i) => (
-          <Animated.View
-            key={k}
-            style={[
-              styles.seg,
-              { backgroundColor: i <= index || done(k, status) ? colors.primary : colors.muted },
-              filling,
-            ]}
-          />
-        ))}
-      </View>
+    <Screen
+      preset="form"
+      scrollRef={page}
+      header={
+        <>
+          <View style={styles.head}>
+            <View style={styles.flex}>
+              <Text variant="caption" color="textDim">
+                {tx('setup.stepOf', { n: index + 1, total: STEPS.length })}
+              </Text>
+              <Text variant="title" accessibilityRole="header">
+                {tx(`setup.steps.${step}.title`)}
+              </Text>
+            </View>
+            <Button variant="ghost" size="sm" label={tx('auth.logout')} onPress={() => void logout()} />
+          </View>
+          <View
+            style={styles.bar}
+            accessibilityRole="progressbar"
+            accessibilityValue={{ min: 0, max: STEPS.length, now: index + 1 }}
+          >
+            {STEPS.map((k, i) => (
+              <Animated.View
+                key={k}
+                style={[
+                  styles.seg,
+                  { backgroundColor: i <= index || done(k, status) ? colors.primary : colors.muted },
+                  filling,
+                ]}
+              />
+            ))}
+          </View>
+        </>
+      }
+    >
       <LayoutAnimationConfig skipEntering>
         <Animated.View key={step} entering={came}>
           <Text color="textDim" style={styles.intro}>
@@ -113,5 +120,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   bar: { flexDirection: 'row', gap: 4, marginTop: spacing.md },
   seg: { flex: 1, height: 4, borderRadius: radius.pill },
-  intro: { marginTop: spacing.md, marginBottom: spacing.lg },
+  intro: { marginTop: spacing.xs, marginBottom: spacing.lg },
 });

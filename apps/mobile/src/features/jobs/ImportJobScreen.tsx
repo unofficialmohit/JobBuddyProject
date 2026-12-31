@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { X } from 'lucide-react-native';
+import { X } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import { importJobSchema } from '@jobbuddy/shared';
 import { Button, ErrorNote, Header, IconButton, Screen, Text, TextField } from '@mobile/components/ui';
@@ -42,6 +42,12 @@ export function ImportJobScreen({ navigation }: AppScreen<'ImportJob'>) {
   return (
     <Screen
       preset="form"
+      header={
+        <Header
+          title={tx('importJob.title')}
+          right={<IconButton icon={X} label={tx('importJob.close')} onPress={() => leave(navigation)} />}
+        />
+      }
       edges={['top', 'bottom']}
       footer={
         <Button
@@ -53,10 +59,6 @@ export function ImportJobScreen({ navigation }: AppScreen<'ImportJob'>) {
         />
       }
     >
-      <Header
-        title={tx('importJob.title')}
-        right={<IconButton icon={X} label={tx('importJob.close')} onPress={() => leave(navigation)} />}
-      />
       <View style={{ gap: spacing.md }}>
         <Text color="textDim">{tx('importJob.intro')}</Text>
         <TextField

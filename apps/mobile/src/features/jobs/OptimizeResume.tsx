@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
-import { Copy, Sparkles } from 'lucide-react-native';
+import { Copy, Sparkles } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import type { JobResume } from '@jobbuddy/shared';
 import { Button, ErrorNote, Text, Touchable } from '@mobile/components/ui';

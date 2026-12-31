@@ -2,7 +2,18 @@ import { useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import { suppressionInputSchema, type SuppressionReason } from '@jobbuddy/shared';
-import { Button, EmptyState, ErrorNote, List, ListSkeleton, Row, Text, TextField, Screen } from '@mobile/components/ui';
+import {
+  Button,
+  EmptyState,
+  ErrorNote,
+  List,
+  ListSkeleton,
+  Row,
+  RowGap,
+  Screen,
+  Text,
+  TextField,
+} from '@mobile/components/ui';
 import { useSuppress, useSuppressions } from '@mobile/features/outreach/api';
 import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { tx } from '@mobile/i18n';
@@ -13,15 +24,11 @@ import { spacing, useTheme } from '@mobile/theme';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 import { ContactSheet } from '@mobile/features/contacts/ContactSheet';
 
-/** Addresses that never get an email, whatever campaign or draft asks for them. */
-export function SuppressionsScreen({ navigation }: AppScreen<'Suppressions'>) {
-  const { colors } = useTheme();
-  const { data, isPending, error, refetch } = useSuppressions();
-  const pull = usePullRefresh(refetch);
+/** Its own component, so typing the address redraws this sheet and not the list behind it. */
+function AddSuppression({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const suppress = useSuppress();
   const [email, setEmail] = useState('');
   const [problem, setProblem] = useState<string | undefined>();
-  const [adding, setAdding] = useState(false);
 
   const add = () => {
     if (!email.trim()) return;
@@ -34,23 +41,59 @@ export function SuppressionsScreen({ navigation }: AppScreen<'Suppressions'>) {
         onSuccess: () => {
           toast.success(tx('suppressions.added', { email: email.trim() }));
           setEmail('');
-          setAdding(false);
+          onClose();
         },
       },
     );
   };
 
-  const header = (
-    <View>
-      <BackBar title={tx('suppressions.title')} subtitle={tx('suppressions.subtitle')} onBack={navigation.goBack} />
-      <View style={styles.add}>
-        <Button label={tx('suppressions.add')} onPress={() => setAdding(true)} />
+  return (
+    <ContactSheet visible={visible} title={tx('suppressions.addLabel')} onClose={onClose}>
+      <View style={styles.gap}>
+        <TextField
+          label={tx('suppressions.addLabel')}
+          value={email}
+          onChangeText={setEmail}
+          error={problem}
+          placeholder={tx('suppressions.placeholder')}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="done"
+          onSubmitEditing={add}
+        />
+        <Button label={tx('suppressions.add')} onPress={add} busy={suppress.isPending} disabled={!email.trim()} />
+        <ErrorNote error={suppress.error} />
       </View>
+    </ContactSheet>
+  );
+}
+
+/** Addresses that never get an email, whatever campaign or draft asks for them. */
+export function SuppressionsScreen({ navigation }: AppScreen<'Suppressions'>) {
+  const { colors } = useTheme();
+  const { data, isPending, error, refetch } = useSuppressions();
+  const pull = usePullRefresh(refetch);
+  const suppress = useSuppress();
+  const [adding, setAdding] = useState(false);
+
+  const header = (
+    <View style={styles.add}>
+      <Text variant="small" color="textDim">
+        {tx('suppressions.subtitle')}
+      </Text>
+      <Button label={tx('suppressions.add')} onPress={() => setAdding(true)} />
+      <ErrorNote error={suppress.error} />
     </View>
   );
 
   return (
-    <Screen preset="fixed" edges={['top', 'bottom']} padded={false}>
+    <Screen
+      preset="fixed"
+      edges={['top', 'bottom']}
+      padded={false}
+      header={<BackBar title={tx('suppressions.title')} onBack={navigation.goBack} />}
+    >
       <List
         rows="fade"
         data={data ?? []}
@@ -78,7 +121,7 @@ export function SuppressionsScreen({ navigation }: AppScreen<'Suppressions'>) {
             <EmptyState title={tx('suppressions.emptyTitle')} body={tx('suppressions.emptyBody')} />
           )
         }
-        ItemSeparatorComponent={() => <View style={{ height: spacing.xs }} />}
+        ItemSeparatorComponent={RowGap}
         renderItem={({ item }) => (
           <Row>
             <View style={styles.item}>
@@ -102,24 +145,7 @@ export function SuppressionsScreen({ navigation }: AppScreen<'Suppressions'>) {
           </Row>
         )}
       />
-      <ContactSheet visible={adding} title={tx('suppressions.addLabel')} onClose={() => setAdding(false)}>
-        <View style={styles.gap}>
-          <TextField
-            label={tx('suppressions.addLabel')}
-            value={email}
-            onChangeText={setEmail}
-            error={problem}
-            placeholder={tx('suppressions.placeholder')}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="done"
-            onSubmitEditing={add}
-          />
-          <Button label={tx('suppressions.add')} onPress={add} busy={suppress.isPending} disabled={!email.trim()} />
-          <ErrorNote error={suppress.error} />
-        </View>
-      </ContactSheet>
+      <AddSuppression visible={adding} onClose={() => setAdding(false)} />
     </Screen>
   );
 }

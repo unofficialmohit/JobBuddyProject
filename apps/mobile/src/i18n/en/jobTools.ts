@@ -45,6 +45,7 @@ export const jobToolsArea = {
     addedWarning: 'Added. Note: {{reason}}',
     showMoreCount: 'Show {{n}} more',
     checkedAt: 'Checked {{when}}',
+    notChecked: 'Not checked yet',
     loadDetails: 'Read the posting',
     loadingDetails: 'Reading the posting page…',
     detailsMissing: 'This listing came without its text.',

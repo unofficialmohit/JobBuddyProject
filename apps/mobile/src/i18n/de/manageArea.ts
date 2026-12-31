@@ -30,6 +30,8 @@ export const manageArea = {
     backgroundRow: 'Versand im Hintergrund',
     backgroundOn: 'Erlaubt: E-Mails gehen auch bei ausgeschaltetem Bildschirm raus',
     backgroundOff: 'Der Energiesparmodus kann den Versand pausieren. Zum Erlauben tippen',
+    allowed: 'Erlaubt',
+    notAllowed: 'Nicht erlaubt',
     title: 'Einstellungen',
     back: 'Zurück',
     signedIn: 'Angemeldet als',
@@ -53,6 +55,17 @@ export const manageArea = {
     logoutTitle: 'Abmelden?',
     logoutBody: 'Du musst dich auf diesem Handy erneut anmelden.',
     keep: 'Angemeldet bleiben',
+  },
+  themeScreen: {
+    rowHint: 'Aussehen der App',
+    mode: 'Hell oder dunkel',
+    color: 'Farbe',
+    green: 'Grün',
+    phone: 'Farbe des Handys',
+    phoneHint:
+      'Folgt der Farbpalette des Handys. App-Symbol und Startbildschirm ändern sich, wenn du die App verlässt.',
+    black: 'Schwarzer Hintergrund',
+    blackHint: 'Reines Schwarz im dunklen Design, für AMOLED-Displays',
   },
   suppressions: {
     title: 'Nicht anschreiben',

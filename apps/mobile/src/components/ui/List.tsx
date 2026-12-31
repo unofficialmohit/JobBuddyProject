@@ -2,6 +2,7 @@ import type { Ref } from 'react';
 import { StyleSheet, View, type FlatList, type FlatListProps } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { ScrollEdge, useScrollEdge } from '@mobile/components/ui/ScrollEdge';
+import { spacing } from '@mobile/theme';
 import { leave, reflow } from '@mobile/theme/motion';
 
 type Props<T> = Omit<FlatListProps<T>, 'onScroll' | 'CellRendererComponent' | 'renderItem'> & {
@@ -34,4 +35,7 @@ export function List<T>({ rows = 'still', renderItem, ref, ...list }: Props<T>) 
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+/** The space between the cards of a list. One component for all: made inside a screen, every redraw would rebuild it. */
+export const RowGap = () => <View style={styles.gap} />;
+
+const styles = StyleSheet.create({ fill: { flex: 1 }, gap: { height: spacing.xs } });

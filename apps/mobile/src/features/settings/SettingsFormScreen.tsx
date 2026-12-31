@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { FileJson, Plus } from 'lucide-react-native';
+import { FileJson, Plus } from '@mobile/components/ui/icons';
 import { qk } from '@mobile/api/keys';
-import { Button, Screen, Text } from '@mobile/components/ui';
+import { Button, Later, Screen, Text } from '@mobile/components/ui';
 import { AiForm } from '@mobile/features/settings/forms/AiForm';
 import { ProfileForm } from '@mobile/features/settings/forms/ProfileForm';
 import { ProvidersForm } from '@mobile/features/settings/forms/ProvidersForm';
@@ -63,7 +62,7 @@ export function SettingsFormScreen({ navigation, route }: AppScreen<'SettingsFor
       <Text color="textDim" style={{ marginBottom: spacing.lg }}>
         {tx(`setup.steps.${form}.intro`)}
       </Text>
-      <View>
+      <Later>
         {form === 'ai' ? <AiForm onDone={done} /> : null}
         {form === 'resume' ? <ResumesManager onAdd={addResume} /> : null}
         {form === 'profile' ? (
@@ -77,7 +76,7 @@ export function SettingsFormScreen({ navigation, route }: AppScreen<'SettingsFor
         {form === 'keys' ? (
           <ProvidersForm onDone={done} importOpen={importing} onImportClose={() => setImporting(false)} />
         ) : null}
-      </View>
+      </Later>
     </Screen>
   );
 }

@@ -41,6 +41,7 @@ export type AppStackParams = {
   EmailFinders: undefined;
   RuntimeLogs: { runtime: 'node' | 'python' };
   ChangePassword: undefined;
+  Theme: undefined;
   About: undefined;
 };
 

@@ -9,12 +9,16 @@
 /* Begin PBXBuildFile section */
 		0C80B921A6F3F58F76C31292 /* libPods-JobBuddy.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-JobBuddy.a */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
+		3A1D6F743E1F923A91DE5186 /* Figtree-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 694316BD2925808940D9238F /* Figtree-SemiBold.ttf */; };
 		406FC739EFA099AC2165F55B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 		5C1D7A9042F64E0BB7E3A151 /* JobBuddyAppInfo.m in Sources */ = {isa = PBXBuildFile; fileRef = C83E52F16D0B4A7F9A24D7E6 /* JobBuddyAppInfo.m */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
 		7A6E9D8DEF2759E82688F9EF /* JobBuddyScraper.m in Sources */ = {isa = PBXBuildFile; fileRef = 38505787DA4440A3BC2550A7 /* JobBuddyScraper.m */; };
+		818B475316FCC9EAAB488018 /* Figtree-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 1E09ED0C169A63A6D196ADFA /* Figtree-Regular.ttf */; };
+		81A905DD8480EF55425F7BF9 /* Figtree-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 966F6B7F347C83C810AA9316 /* Figtree-Bold.ttf */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		8BA2DB3BE6C0854DA9C75E7C /* Figtree-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B818770B7346AE8092D33877 /* Figtree-Medium.ttf */; };
 		935B7000FC1F49ECE3AE955A /* Python.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 4C0A6E990496AE0FA9A6295B /* Python.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		C319E4768D7F2F4181101488 /* Python.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4C0A6E990496AE0FA9A6295B /* Python.xcframework */; };
 /* End PBXBuildFile section */
@@ -38,14 +42,18 @@
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = JobBuddy/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = JobBuddy/Info.plist; sourceTree = "<group>"; };
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = JobBuddy/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		1E09ED0C169A63A6D196ADFA /* Figtree-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Figtree-Regular.ttf"; sourceTree = "<group>"; };
 		38505787DA4440A3BC2550A7 /* JobBuddyScraper.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = JobBuddyScraper.m; path = JobBuddy/JobBuddyScraper.m; sourceTree = "<group>"; };
 		3B4392A12AC88292D35C810B /* Pods-JobBuddy.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-JobBuddy.debug.xcconfig"; path = "Target Support Files/Pods-JobBuddy/Pods-JobBuddy.debug.xcconfig"; sourceTree = "<group>"; };
 		4C0A6E990496AE0FA9A6295B /* Python.xcframework */ = {isa = PBXFileReference; includeInIndex = 1; path = Python.xcframework; sourceTree = "<group>"; };
 		5709B34CF0A7D63546082F79 /* Pods-JobBuddy.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-JobBuddy.release.xcconfig"; path = "Target Support Files/Pods-JobBuddy/Pods-JobBuddy.release.xcconfig"; sourceTree = "<group>"; };
 		5DCACB8F33CDC322A6C60F78 /* libPods-JobBuddy.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-JobBuddy.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		694316BD2925808940D9238F /* Figtree-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Figtree-SemiBold.ttf"; sourceTree = "<group>"; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = JobBuddy/AppDelegate.swift; sourceTree = "<group>"; };
 		761780EE2CA45674006654EF /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = JobBuddy/SceneDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = JobBuddy/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		966F6B7F347C83C810AA9316 /* Figtree-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Figtree-Bold.ttf"; sourceTree = "<group>"; };
+		B818770B7346AE8092D33877 /* Figtree-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Figtree-Medium.ttf"; sourceTree = "<group>"; };
 		C83E52F16D0B4A7F9A24D7E6 /* JobBuddyAppInfo.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = JobBuddyAppInfo.m; path = JobBuddy/JobBuddyAppInfo.m; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
@@ -74,6 +82,7 @@
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
 				38505787DA4440A3BC2550A7 /* JobBuddyScraper.m */,
 				C83E52F16D0B4A7F9A24D7E6 /* JobBuddyAppInfo.m */,
+				395A4063720DD07404A0F26D /* Fonts */,
 			);
 			name = JobBuddy;
 			sourceTree = "<group>";
@@ -85,6 +94,18 @@
 				5DCACB8F33CDC322A6C60F78 /* libPods-JobBuddy.a */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		395A4063720DD07404A0F26D /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				966F6B7F347C83C810AA9316 /* Figtree-Bold.ttf */,
+				B818770B7346AE8092D33877 /* Figtree-Medium.ttf */,
+				1E09ED0C169A63A6D196ADFA /* Figtree-Regular.ttf */,
+				694316BD2925808940D9238F /* Figtree-SemiBold.ttf */,
+			);
+			name = Fonts;
+			path = ../src/assets/fonts;
 			sourceTree = "<group>";
 		};
 		69814423035DE3C39131FC34 /* Python */ = {
@@ -201,6 +222,10 @@
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				406FC739EFA099AC2165F55B /* PrivacyInfo.xcprivacy in Resources */,
+				81A905DD8480EF55425F7BF9 /* Figtree-Bold.ttf in Resources */,
+				8BA2DB3BE6C0854DA9C75E7C /* Figtree-Medium.ttf in Resources */,
+				818B475316FCC9EAAB488018 /* Figtree-Regular.ttf in Resources */,
+				3A1D6F743E1F923A91DE5186 /* Figtree-SemiBold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type FlatList } from 'react-native';
 import { useScrollToTop } from '@react-navigation/native';
-import { Bookmark, BookmarkMinus, EyeOff, Plus, RefreshCw, Undo2 } from 'lucide-react-native';
+import { Bookmark, BookmarkMinus, EyeOff, Plus, RefreshCw, Undo2 } from '@mobile/components/ui/icons';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { toast } from '@mobile/lib/toast';
 import {
@@ -390,8 +390,10 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
     );
 
   return (
-    <Screen preset="fixed" padded={false}>
-      <View style={styles.pad}>
+    <Screen
+      preset="fixed"
+      padded={false}
+      header={
         <Header
           title={tx('jobList.title')}
           right={
@@ -407,7 +409,8 @@ export function JobsScreen({ navigation }: TabScreen<'Jobs'>) {
             </>
           }
         />
-      </View>
+      }
+    >
       <List
         ref={listRef}
         rows="close"

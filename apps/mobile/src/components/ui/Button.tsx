@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from '@mobile/components/ui/icons';
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@mobile/components/ui/Text';
 import { Touchable } from '@mobile/components/ui/Touchable';

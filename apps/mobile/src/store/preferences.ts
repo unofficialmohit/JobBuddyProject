@@ -3,12 +3,16 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Language } from '@mobile/i18n/languages';
 import { mmkvStorage } from '@mobile/lib/storage';
+import { setLook, type ColorChoice } from '@mobile/theme/look';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 
 type PreferencesState = {
   language: Language | null;
   theme: ThemeChoice;
+  color: ColorChoice;
+  /** the dark theme on pure black */
+  black: boolean;
   /** the first-open pages (language, theme) were answered */
   introDone: boolean;
   setLanguage: (language: Language) => void;
@@ -25,6 +29,8 @@ export const usePreferences = create<PreferencesState>()(
     set => ({
       language: null,
       theme: 'system',
+      color: 'green',
+      black: false,
       introDone: usedBefore,
       setLanguage: language => set({ language }),
       setTheme: theme => set({ theme }),
@@ -36,7 +42,10 @@ export const usePreferences = create<PreferencesState>()(
 
 /** Light or dark for the whole app (and native parts like dialogs), switched live: every useColorScheme() follows it. */
 const applyTheme = (theme: ThemeChoice) => Appearance.setColorScheme(theme === 'system' ? 'unspecified' : theme);
-applyTheme(usePreferences.getState().theme);
+const start = usePreferences.getState();
+applyTheme(start.theme);
+setLook(start.color, start.black);
 usePreferences.subscribe((s, prev) => {
   if (s.theme !== prev.theme) applyTheme(s.theme);
+  if (s.color !== prev.color || s.black !== prev.black) setLook(s.color, s.black);
 });

@@ -1,4 +1,4 @@
-import { Moon, Sun, SunMoon } from 'lucide-react-native';
+import { Moon, Sun, SunMoon } from '@mobile/components/ui/icons';
 import type { MenuOption } from '@mobile/components/ui';
 import { tx } from '@mobile/i18n';
 import type { ThemeChoice } from '@mobile/store/preferences';

@@ -4,12 +4,25 @@
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
     </style>
 
+    <!-- With the phone's colours chosen in Settings: the buttons of system dialogs. -->
+    <style name="AppTheme.Phone">
+        <item name="colorAccent">@color/phone_accent</item>
+    </style>
+
     <!-- Android 12+ system splash: same pine ground and J; the app's own splash continues from it. -->
     <style name="LaunchTheme" parent="AppTheme">
         <item name="android:windowSplashScreenBackground">@color/brand_pine</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_mark</item>
         <item name="android:windowSplashScreenIconBackgroundColor">@color/brand_pine</item>
         <item name="android:windowBackground">@color/brand_pine</item>
+    </style>
+
+    <!-- The same in the phone's colours. Android remembers it by name (look/Look.kt), so the name must stay. -->
+    <style name="LaunchTheme.Phone">
+        <item name="android:windowSplashScreenBackground">@color/phone_ground</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_mark_phone</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/phone_ground</item>
+        <item name="android:windowBackground">@color/phone_ground</item>
     </style>
 
 </resources>

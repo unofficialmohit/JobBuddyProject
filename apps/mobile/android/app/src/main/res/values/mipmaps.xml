@@ -1,0 +1,4 @@
+<resources>
+  <!-- before Android 12 the phone has no colours to follow -->
+  <item name="ic_launcher_phone" type="mipmap">@mipmap/ic_launcher</item>
+</resources>

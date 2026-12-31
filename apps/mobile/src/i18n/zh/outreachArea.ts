@@ -35,7 +35,6 @@ export const outreachArea = {
   },
   emailEdit: {
     title: '编辑邮件',
-    back: '返回',
     to: '收件人 {{who}}',
     toRole: '收件人 {{who}}，{{role}}',
     subject: '主题',

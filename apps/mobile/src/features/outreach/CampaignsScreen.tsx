@@ -1,6 +1,6 @@
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { Plus } from 'lucide-react-native';
-import { Button, EmptyState, ErrorNote, ListSkeleton, Row, Screen, Text } from '@mobile/components/ui';
+import { RefreshControl, StyleSheet, View } from 'react-native';
+import { Plus } from '@mobile/components/ui/icons';
+import { Button, EmptyState, ErrorNote, List, ListSkeleton, Row, RowGap, Screen, Text } from '@mobile/components/ui';
 import { rate } from '@mobile/features/campaigns/rate';
 import { useCampaigns, useSummary } from '@mobile/features/outreach/api';
 import { BackBar } from '@mobile/features/settings/parts/BackBar';
@@ -19,8 +19,13 @@ export function CampaignsScreen({ navigation }: AppScreen<'Campaigns'>) {
   const create = () => navigation.navigate('Campaign', {});
 
   return (
-    <Screen preset="fixed" edges={['top', 'bottom']} padded={false}>
-      <FlatList
+    <Screen
+      preset="fixed"
+      edges={['top', 'bottom']}
+      padded={false}
+      header={<BackBar title={tx('campaigns.title')} onBack={navigation.goBack} />}
+    >
+      <List
         data={campaigns ?? []}
         keyExtractor={c => c.id}
         contentContainerStyle={styles.content}
@@ -34,7 +39,9 @@ export function CampaignsScreen({ navigation }: AppScreen<'Campaigns'>) {
         }
         ListHeaderComponent={
           <View style={styles.head}>
-            <BackBar title={tx('campaigns.title')} subtitle={tx('campaigns.subtitle')} onBack={navigation.goBack} />
+            <Text variant="small" color="textDim">
+              {tx('campaigns.subtitle')}
+            </Text>
             <Button icon={Plus} label={tx('campaigns.newCampaign')} onPress={create} block />
             <Text variant="caption" color="textDim">
               {tx('campaigns.scope')}
@@ -57,7 +64,7 @@ export function CampaignsScreen({ navigation }: AppScreen<'Campaigns'>) {
             />
           )
         }
-        ItemSeparatorComponent={() => <View style={{ height: spacing.xs }} />}
+        ItemSeparatorComponent={RowGap}
         renderItem={({ item: c }) => {
           const f = funnel.get(c.id);
           const sent = f?.sent ?? 0;

@@ -28,18 +28,40 @@
       android:supportsRtl="true">
       <activity
         android:screenOrientation="portrait"
-        android:name=".MainActivity"
+        android:name=".AppActivity"
         android:theme="@style/LaunchTheme"
         android:label="@string/app_name"
         android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
         android:launchMode="singleTask"
         android:windowSoftInputMode="adjustResize"
+        android:exported="true" />
+      <!--
+        The app's icon on the home screen: green, or in the phone's colours. Only one is on at a time (see look/Look.kt).
+        ".MainActivity" is the name every version had, so icons people placed stay where they are after an update.
+      -->
+      <activity-alias
+        android:name=".MainActivity"
+        android:targetActivity=".AppActivity"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:exported="true">
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
-      </activity>
+      </activity-alias>
+      <activity-alias
+        android:name=".PhoneColors"
+        android:enabled="false"
+        android:targetActivity=".AppActivity"
+        android:icon="@mipmap/ic_launcher_phone"
+        android:roundIcon="@mipmap/ic_launcher_phone"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent-filter>
+      </activity-alias>
       <service
         android:name=".background.SendingService"
         android:exported="false"

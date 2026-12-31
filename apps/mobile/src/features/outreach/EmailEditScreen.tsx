@@ -2,10 +2,10 @@ import { useCallback, useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import { groupThreads } from '@jobbuddy/shared';
-import { Button, EmptyState, ErrorNote, Header, ListSkeleton, Screen, Segmented, Text } from '@mobile/components/ui';
+import { Button, EmptyState, ErrorNote, ListSkeleton, Screen, Segmented, Text } from '@mobile/components/ui';
 import { useSettings } from '@mobile/features/account/api';
 import { useApprove, useCancelEmail, useEmail, useEmails } from '@mobile/features/outreach/api';
-import { BackBar } from '@mobile/features/outreach/review/BackBar';
+import { BackBar } from '@mobile/features/jobs/BackBar';
 import { DraftEditor } from '@mobile/features/outreach/review/DraftEditor';
 import { count } from '@mobile/features/outreach/review/helpers';
 import { SetupHint } from '@mobile/features/outreach/review/SetupHint';
@@ -66,6 +66,7 @@ export function EmailEditScreen({ navigation, route }: AppScreen<'EmailEdit'>) {
     <Screen
       preset="form"
       edges={['top', 'bottom']}
+      header={<BackBar title={email?.company ?? ''} onBack={() => leave(navigation)} />}
       footer={
         isDraft && first ? (
           <View style={styles.footer}>
@@ -87,7 +88,6 @@ export function EmailEditScreen({ navigation, route }: AppScreen<'EmailEdit'>) {
         ) : undefined
       }
     >
-      <BackBar />
       {detail.isPending ? (
         <ListSkeleton rows={4} />
       ) : !email ? (
@@ -110,9 +110,8 @@ export function EmailEditScreen({ navigation, route }: AppScreen<'EmailEdit'>) {
         />
       ) : (
         <View style={styles.col}>
-          <Header
-            title={email.company}
-            subtitle={[
+          <Text variant="small" color="textDim">
+            {[
               first?.contact?.role
                 ? tx('emailEdit.toRole', { who, role: first.contact.role })
                 : tx('emailEdit.to', { who }),
@@ -121,7 +120,7 @@ export function EmailEditScreen({ navigation, route }: AppScreen<'EmailEdit'>) {
             ]
               .filter(Boolean)
               .join(' · ')}
-          />
+          </Text>
           {steps.length > 1 ? (
             <Segmented
               options={steps.map(s => s.id)}

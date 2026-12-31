@@ -1,5 +1,5 @@
 import { Alert, StyleSheet, View } from 'react-native';
-import { Send } from 'lucide-react-native';
+import { Send } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import {
   Button,
@@ -43,8 +43,14 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
 
   if (!id) {
     return (
-      <Screen preset="form" edges={['top', 'bottom']}>
-        <BackBar title={tx('campaign.newTitle')} subtitle={tx('campaign.newSubtitle')} onBack={back} />
+      <Screen
+        preset="form"
+        edges={['top', 'bottom']}
+        header={<BackBar title={tx('campaign.newTitle')} onBack={back} />}
+      >
+        <Text variant="small" color="textDim" style={styles.intro}>
+          {tx('campaign.newSubtitle')}
+        </Text>
         <CampaignForm
           {...links}
           onSaved={c => {
@@ -57,15 +63,13 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
   }
   if (isPending)
     return (
-      <Screen edges={['top', 'bottom']}>
-        <BackBar title="" onBack={back} />
+      <Screen edges={['top', 'bottom']} header={<BackBar title="" onBack={back} />}>
         <ListSkeleton />
       </Screen>
     );
   if (!campaign) {
     return (
-      <Screen edges={['top', 'bottom']}>
-        <BackBar title={tx('campaign.notFound')} onBack={back} />
+      <Screen edges={['top', 'bottom']} header={<BackBar title={tx('campaign.notFound')} onBack={back} />}>
         <EmptyState title={tx('campaign.notFound')} body={tx('campaign.notFoundBody')} />
       </Screen>
     );
@@ -86,6 +90,10 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
           ),
       },
     ]);
+  const notes = [
+    paused ? tx('campaign.pausedNote') : null,
+    campaign.attachResume && campaign.resumeName ? tx('resumes.onCampaign', { name: campaign.resumeName }) : null,
+  ].filter(Boolean);
   const sent = f?.sent ?? 0;
   const facts: [string, string][] = [
     [tx('campaigns.toReview'), num(campaign.threads.draft ?? 0)],
@@ -96,21 +104,18 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
   ];
 
   return (
-    <Screen preset="form" edges={['top', 'bottom']} refreshing={pull.isRefreshing} onRefresh={pull.onRefresh}>
-      <BackBar
-        title={campaign.name}
-        subtitle={
-          [
-            paused ? tx('campaign.pausedNote') : null,
-            campaign.attachResume && campaign.resumeName
-              ? tx('resumes.onCampaign', { name: campaign.resumeName })
-              : null,
-          ]
-            .filter(Boolean)
-            .join(' · ') || undefined
-        }
-        onBack={back}
-      />
+    <Screen
+      preset="form"
+      edges={['top', 'bottom']}
+      refreshing={pull.isRefreshing}
+      onRefresh={pull.onRefresh}
+      header={<BackBar title={campaign.name} onBack={back} />}
+    >
+      {notes.length ? (
+        <Text variant="small" color="textDim">
+          {notes.join(' · ')}
+        </Text>
+      ) : null}
       <View style={styles.send}>
         <Button
           icon={Send}
@@ -210,6 +215,7 @@ export function CampaignScreen({ navigation, route }: AppScreen<'Campaign'>) {
 }
 
 const styles = StyleSheet.create({
+  intro: { marginBottom: spacing.md },
   send: { gap: spacing.xs, marginTop: spacing.sm, marginBottom: spacing.xs },
   list: { gap: spacing.xs },
   actions: { flexDirection: 'row', gap: spacing.xs },

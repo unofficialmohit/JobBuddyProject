@@ -49,6 +49,7 @@ export function DraftScreen({ route, navigation }: AppScreen<'Draft'>) {
   return (
     <Screen
       preset="form"
+      header={<BackBar title={result ? tx('draft.resultTitle') : tx('draft.title')} onBack={() => leave(navigation)} />}
       edges={['top', 'bottom']}
       footer={
         result ? (
@@ -67,7 +68,6 @@ export function DraftScreen({ route, navigation }: AppScreen<'Draft'>) {
         )
       }
     >
-      <BackBar title={result ? tx('draft.resultTitle') : tx('draft.title')} onBack={() => leave(navigation)} />
       <View style={styles.body}>
         <Text color="textDim">{result ? tx('draft.nothingSent') : tx('draft.intro')}</Text>
 

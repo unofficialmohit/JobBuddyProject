@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Sparkles } from 'lucide-react-native';
+import { Sparkles } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import type { ComposeRequest } from '@jobbuddy/shared';
 import { Button, ErrorNote, Screen, Select, Text, TextField } from '@mobile/components/ui';

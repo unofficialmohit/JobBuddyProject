@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Check, CircleCheck, CircleX, Clock, Globe, Pause, X } from 'lucide-react-native';
+import { Check, CircleCheck, CircleX, Clock, Globe, Pause, X } from '@mobile/components/ui/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@mobile/lib/toast';
 import type { SiteCheck, SiteScanStatus } from '@jobbuddy/shared';

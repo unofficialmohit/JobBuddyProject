@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import type { BlockedCompany } from '@jobbuddy/shared';
-import { Button, EmptyState, ErrorNote, List, ListSkeleton, Row, Screen, Text } from '@mobile/components/ui';
+import { Button, EmptyState, ErrorNote, List, ListSkeleton, Row, RowGap, Screen, Text } from '@mobile/components/ui';
 import { useBlockCompany, useBlockedCompanies } from '@mobile/features/jobs/api';
 import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
@@ -48,7 +48,12 @@ export function BlockedCompaniesScreen({ navigation }: AppScreen<'BlockedCompani
   const { data, isPending, error, refetch } = useBlockedCompanies();
   const pull = usePullRefresh(refetch);
   return (
-    <Screen preset="fixed" edges={['top', 'bottom']} padded={false}>
+    <Screen
+      preset="fixed"
+      edges={['top', 'bottom']}
+      padded={false}
+      header={<BackBar title={tx('companies.title')} onBack={navigation.goBack} />}
+    >
       <List
         rows="fade"
         data={data ?? []}
@@ -57,7 +62,9 @@ export function BlockedCompaniesScreen({ navigation }: AppScreen<'BlockedCompani
         refreshing={pull.isRefreshing}
         onRefresh={pull.onRefresh}
         ListHeaderComponent={
-          <BackBar title={tx('companies.title')} subtitle={tx('companies.intro')} onBack={navigation.goBack} />
+          <Text variant="small" color="textDim" style={styles.intro}>
+            {tx('companies.intro')}
+          </Text>
         }
         ListEmptyComponent={
           isPending ? (
@@ -71,7 +78,7 @@ export function BlockedCompaniesScreen({ navigation }: AppScreen<'BlockedCompani
             <EmptyState title={tx('companies.none')} body={tx('companies.noneHelp')} />
           )
         }
-        ItemSeparatorComponent={() => <View style={{ height: spacing.xs }} />}
+        ItemSeparatorComponent={RowGap}
         renderItem={({ item }) => <CompanyRow company={item} />}
       />
     </Screen>
@@ -80,6 +87,7 @@ export function BlockedCompaniesScreen({ navigation }: AppScreen<'BlockedCompani
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.md, paddingBottom: spacing.xxl },
+  intro: { marginBottom: spacing.md },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
   gap: { gap: spacing.sm },

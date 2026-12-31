@@ -47,6 +47,7 @@ export const jobToolsArea: Pick<Strings, 'jobTools'> = {
     addedWarning: 'Añadido. Nota: {{reason}}',
     showMoreCount: 'Mostrar {{n}} más',
     checkedAt: 'Comprobado {{when}}',
+    notChecked: 'Aún sin comprobar',
     loadDetails: 'Leer la oferta',
     loadingDetails: 'Leyendo la página de la oferta…',
     detailsMissing: 'Esta oferta llegó sin su texto.',

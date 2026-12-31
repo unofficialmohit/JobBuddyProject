@@ -5,7 +5,7 @@
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
     </style>
 
-    <!-- Shown while the app starts; MainActivity switches to AppTheme. -->
+    <!-- Shown while the app starts; AppActivity switches to AppTheme. -->
     <style name="LaunchTheme" parent="AppTheme">
         <item name="android:windowBackground">@drawable/launch_background</item>
     </style>

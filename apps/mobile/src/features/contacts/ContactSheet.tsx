@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { Modal } from 'react-native';
-import { X } from 'lucide-react-native';
-import { Header, IconButton, Screen } from '@mobile/components/ui';
+import { X } from '@mobile/components/ui/icons';
+import { Header, IconButton, Screen, Text } from '@mobile/components/ui';
 import { tx } from '@mobile/i18n';
+import { spacing } from '@mobile/theme';
 
 /** A full-screen sheet for the add and import forms. */
 export function ContactSheet({
@@ -26,12 +27,16 @@ export function ContactSheet({
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <Screen preset="form" edges={['top', 'bottom']}>
-        <Header
-          title={title}
-          subtitle={subtitle}
-          right={<IconButton icon={X} label={tx('contacts.close')} onPress={onClose} />}
-        />
+      <Screen
+        preset="form"
+        edges={['top', 'bottom']}
+        header={<Header title={title} right={<IconButton icon={X} label={tx('contacts.close')} onPress={onClose} />} />}
+      >
+        {subtitle ? (
+          <Text variant="small" color="textDim" style={{ marginBottom: spacing.md }}>
+            {subtitle}
+          </Text>
+        ) : null}
         {children}
       </Screen>
     </Modal>

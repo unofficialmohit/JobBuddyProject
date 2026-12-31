@@ -1,4 +1,7 @@
 <resources>
   <color name="brand_pine">#15372B</color>
   <color name="brand_paper">#F7F5EF</color>
+  <!-- the icon and start-up screen in the phone's colours; real ones from Android 12 (values-v31) -->
+  <color name="phone_ground">@color/brand_pine</color>
+  <color name="phone_paper">@color/brand_paper</color>
 </resources>

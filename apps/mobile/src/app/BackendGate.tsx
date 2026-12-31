@@ -5,8 +5,9 @@ import { HiddenBrowser } from '@mobile/backend/HiddenBrowser';
 import { startEmbedded } from '@mobile/backend/embedded';
 import { startScraper } from '@mobile/backend/scraper';
 import { apiMode } from '@mobile/backend/mode';
-import { Splash, splashColors } from '@mobile/app/Splash';
+import { Splash } from '@mobile/app/Splash';
 import { tx } from '@mobile/i18n';
+import { useBrand } from '@mobile/theme';
 
 type BootState = 'starting' | 'ready' | Error;
 
@@ -15,18 +16,17 @@ type BootState = 'starting' | 'ready' | Error;
  * screens wait for it to answer, with a retry if it fails. The app mounts underneath while the splash leaves.
  */
 export function BackendGate({ children }: { children: ReactNode }) {
+  const { paper } = useBrand();
   const [state, setState] = useState<BootState>(apiMode === 'local' ? 'starting' : 'ready');
   const [splash, setSplash] = useState(true);
 
   const run = useCallback(() => {
     // the optional Python scraper gets a few seconds; the API starts without it if it fails
-    startScraper()
-      .then(scraperEnv => startEmbedded(undefined, scraperEnv))
-      .then(
-        // the background service starts once emails are waiting (see SendingNotice)
-        () => setState('ready'),
-        (e: unknown) => setState(e instanceof Error ? e : new Error(String(e))),
-      );
+    startEmbedded(startScraper()).then(
+      // the background service starts once emails are waiting (see SendingNotice)
+      () => setState('ready'),
+      (e: unknown) => setState(e instanceof Error ? e : new Error(String(e))),
+    );
   }, []);
 
   // state already starts as 'starting' in local builds, so the first run sets nothing synchronously
@@ -53,16 +53,16 @@ export function BackendGate({ children }: { children: ReactNode }) {
           footer={
             state instanceof Error ? (
               <>
-                <Text variant="heading" center style={{ color: splashColors.paper }}>
+                <Text variant="heading" center style={{ color: paper }}>
                   {tx('backend.failed')}
                 </Text>
-                <Text center selectable style={[styles.dim, { color: splashColors.paper }]}>
+                <Text center selectable style={[styles.dim, { color: paper }]}>
                   {state.message}
                 </Text>
                 <Button label={tx('common.retry')} variant="outline" onPress={retry} />
               </>
             ) : state === 'starting' ? (
-              <Text center style={[styles.dim, { color: splashColors.paper }]}>
+              <Text center style={[styles.dim, { color: paper }]}>
                 {tx('backend.starting')}
               </Text>
             ) : null

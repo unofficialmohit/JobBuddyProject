@@ -1,37 +1,46 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ChevronDown } from 'lucide-react-native';
+import { ChevronDown } from '@mobile/components/ui/icons';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
-import { curve, duration, transition } from '@mobile/theme/motion';
+import { Text } from '@mobile/components/ui/Text';
+import { Touchable } from '@mobile/components/ui/Touchable';
+import { spacing, TOUCH, useTheme, type Colors } from '@mobile/theme';
+import { curve, duration, SCROLL_DELAY, transition } from '@mobile/theme/motion';
 
-/** Content that opens and closes in place: what is below moves along with it. Closed content is not kept. */
-export function Fold({ open, children }: { open: boolean; children: ReactNode }) {
-  const [mounted, setMounted] = useState(open);
-  if (open && !mounted) setMounted(true);
-  const full = useSharedValue(0); // the height the content wants
-  const shown = useSharedValue(open ? 1 : 0);
+/**
+ * Content that opens and closes in place. The page makes room for it once, and then it only fades and slides in: a height
+ * that grows would lay out the whole page again on every frame. Closed content is not kept, unless `keep` is set: then it
+ * stays alive out of sight, with what was typed, picked or started in it.
+ */
+export function Fold({ open, keep = false, children }: { open: boolean; keep?: boolean; children: ReactNode }) {
+  const [was, setWas] = useState(open);
+  const [toggled, setToggled] = useState(false); // what is open from the start is simply there
+  if (open !== was) {
+    setWas(open);
+    setToggled(true);
+  }
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
 
-  useEffect(() => {
-    const done = () => setMounted(false);
-    shown.set(
-      withTiming(open ? 1 : 0, { duration: open ? duration.enter : duration.exit, easing: curve.out }, finished => {
-        if (finished && !open) scheduleOnRN(done);
-      }),
-    );
-  }, [open, shown]);
-
-  // fully open it takes its own height again, so a growing text field inside is never cut or delayed
-  const style = useAnimatedStyle(() => ({
-    height: shown.get() === 1 ? 'auto' : full.get() * shown.get(),
-    opacity: shown.get(),
-  }));
-  if (!mounted) return null;
+  if (!open && !(keep && opened)) return null;
   return (
-    <Animated.View style={[styles.clip, style]}>
-      <View onLayout={e => full.set(e.nativeEvent.layout.height)}>{children}</View>
-    </Animated.View>
+    <Content open={open} arrives={toggled}>
+      {children}
+    </Content>
   );
+}
+
+function Content({ open, arrives, children }: { open: boolean; arrives: boolean; children: ReactNode }) {
+  const shown = useSharedValue(arrives ? 0 : 1);
+  useEffect(() => {
+    const arrive = () => withTiming(1, { duration: duration.enter, easing: curve.out });
+    shown.set(open ? (arrives ? arrive() : 1) : 0);
+  }, [open, arrives, shown]);
+  const style = useAnimatedStyle(() => ({
+    opacity: shown.get(),
+    transform: [{ translateY: (shown.get() - 1) * spacing.xs }],
+  }));
+  return <Animated.View style={[!open && styles.closed, style]}>{children}</Animated.View>;
 }
 
 /** The arrow on the row that opens a `Fold`: it turns over instead of being swapped. */
@@ -52,4 +61,64 @@ export function FoldArrow({ open, color }: { open: boolean; color: string }) {
   );
 }
 
-const styles = StyleSheet.create({ clip: { overflow: 'hidden' } });
+/** A section folded to one row: its title and how it stands in a few words. A tap opens the rest in place. */
+export function FoldSection({
+  title,
+  summary,
+  summaryColor = 'textDim',
+  children,
+}: {
+  title: string;
+  summary?: string;
+  summaryColor?: keyof Colors;
+  children: ReactNode;
+}) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const unfolded = useDeferredValue(open); // the row answers the tap first, then the content is built
+  return (
+    <View style={[styles.section, { borderTopColor: colors.border }]}>
+      <Touchable
+        accessibilityRole="button"
+        accessibilityLabel={summary ? `${title}: ${summary}` : title}
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(v => !v)}
+        sink={1} // as wide as the page: it lights up, the row stays still
+        unstable_pressDelay={SCROLL_DELAY}
+        pressedStyle={{ backgroundColor: colors.muted }}
+        style={styles.head}
+      >
+        <Text variant="subheading" style={styles.title}>
+          {title}
+        </Text>
+        <Text variant="small" color={summaryColor} numberOfLines={1} style={styles.summary}>
+          {summary}
+        </Text>
+        <View>
+          <FoldArrow open={open} color={colors.textDim} />
+        </View>
+      </Touchable>
+      <Fold open={unfolded} keep>
+        <View style={styles.body}>{children}</View>
+      </Fold>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  closed: { display: 'none' },
+  section: { borderTopWidth: StyleSheet.hairlineWidth },
+  // reaches into the page's side padding, so a press lights up the full width
+  head: {
+    minHeight: TOUCH,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginHorizontal: -spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xxs,
+  },
+  title: { maxWidth: '60%' },
+  summary: { flex: 1, textAlign: 'right' },
+  body: { gap: spacing.sm, paddingTop: spacing.xxs, paddingBottom: spacing.md },
+});

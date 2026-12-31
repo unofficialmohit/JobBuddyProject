@@ -68,10 +68,12 @@ export function useRuntimeLogs(runtime: Runtime): LogsState & { clear: () => Pro
         if (stopped) return;
         if (sentAt === clears.current) {
           cursor.current = page.nextAfter;
-          setState(prev => ({
-            lines: mergeLogLines(prev.lines, page),
-            phase: page.available ? 'live' : 'unavailable',
-          }));
+          const phase = page.available ? 'live' : 'unavailable';
+          setState(prev => {
+            const lines = mergeLogLines(prev.lines, page);
+            // most polls bring nothing new: then nothing is drawn again either
+            return lines === prev.lines && phase === prev.phase ? prev : { lines, phase };
+          });
         }
       } catch (err) {
         if (stopped) return;

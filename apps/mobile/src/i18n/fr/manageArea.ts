@@ -31,6 +31,8 @@ export const manageArea = {
     backgroundRow: 'Envoi en arrière-plan',
     backgroundOn: 'Autorisé : les e-mails partent écran éteint',
     backgroundOff: 'L’économiseur de batterie peut suspendre l’envoi. Touchez pour autoriser',
+    allowed: 'Autorisé',
+    notAllowed: 'Non autorisé',
     title: 'Réglages',
     back: 'Retour',
     signedIn: 'Connecté en tant que',
@@ -54,6 +56,17 @@ export const manageArea = {
     logoutTitle: 'Se déconnecter ?',
     logoutBody: 'Vous devrez vous reconnecter sur ce téléphone.',
     keep: 'Rester connecté',
+  },
+  themeScreen: {
+    rowHint: 'L’apparence de l’app',
+    mode: 'Clair ou sombre',
+    color: 'Couleur',
+    green: 'Vert',
+    phone: 'Couleur du téléphone',
+    phoneHint:
+      'Suit la palette de couleurs du téléphone. L’icône et l’écran de démarrage changent quand vous quittez l’app.',
+    black: 'Fond noir',
+    blackHint: 'Noir pur dans le thème sombre, pour les écrans AMOLED',
   },
   suppressions: {
     title: 'Ne pas contacter',

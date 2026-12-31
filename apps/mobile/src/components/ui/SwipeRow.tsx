@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import type { LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from '@mobile/components/ui/icons';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -48,14 +48,12 @@ export function SwipeRow({ right, left, children }: { right?: SwipeAction; left?
   const can = { right: !!right, left: !!left };
   const leaves = { right: !!right?.leaves, left: !!left?.leaves };
   const tap = () => haptics.impact();
-  // running it may change what the row offers next; the words beside it stay until the row is back in place
-  const [ran, setRan] = useState<{ right?: SwipeAction; left?: SwipeAction } | null>(null);
-  const run = (side: Side) => {
-    setRan({ right, left });
-    (side === 1 ? right : left)?.run();
-  };
-  const settled = () => setRan(null);
-  const beside = ran ?? { right, left };
+  // What shows beside the row exists only while it is pulled: a list has many rows, and most are never swiped. Running an
+  // action may change what the row offers next; the words beside it stay until the row is back in place.
+  const [beside, setBeside] = useState<{ right?: SwipeAction; left?: SwipeAction } | null>(null);
+  const grabbed = () => setBeside({ right, left });
+  const settled = () => setBeside(null);
+  const run = (side: Side) => (side === 1 ? right : left)?.run();
 
   const pan = usePanGesture({
     enabled: can.right || can.left,
@@ -65,7 +63,7 @@ export function SwipeRow({ right, left, children }: { right?: SwipeAction; left?
     onActivate: e => {
       if (gone.get()) return;
       cancelAnimation(x);
-      scheduleOnRN(settled);
+      scheduleOnRN(grabbed);
       dragStart.set(x.get());
       fingerStart.set(e.translationX);
     },
@@ -113,8 +111,8 @@ export function SwipeRow({ right, left, children }: { right?: SwipeAction; left?
 
   return (
     <View style={styles.clip}>
-      {beside.right ? <Under side={1} action={beside.right} x={x} armed={armed} /> : null}
-      {beside.left ? <Under side={-1} action={beside.left} x={x} armed={armed} /> : null}
+      {beside?.right ? <Under side={1} action={beside.right} x={x} armed={armed} /> : null}
+      {beside?.left ? <Under side={-1} action={beside.left} x={x} armed={armed} /> : null}
       <GestureDetector gesture={pan}>
         <Animated.View style={moved}>{children}</Animated.View>
       </GestureDetector>

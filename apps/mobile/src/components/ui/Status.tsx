@@ -34,7 +34,7 @@ export function StatusText({ status }: { status: EmailStatus }) {
   );
 }
 
-const FIT: Record<MatchBucket, keyof Colors> = {
+export const FIT_COLOR: Record<MatchBucket, keyof Colors> = {
   qualified: 'fitQualified',
   review: 'fitReview',
   rejected: 'fitRejected',
@@ -48,11 +48,11 @@ export function FitScore({ score, bucket, showLabel }: { score: number; bucket: 
       accessible
       accessibilityLabel={tx('jobs.scoreLabel', { score, bucket: tx(`bucket.${bucket}`) })}
     >
-      <Text variant="number" color={FIT[bucket]}>
+      <Text variant="number" color={FIT_COLOR[bucket]}>
         {score}
       </Text>
       {showLabel ? (
-        <Text variant="caption" color={FIT[bucket]}>
+        <Text variant="caption" color={FIT_COLOR[bucket]}>
           {tx(`bucket.${bucket}`)}
         </Text>
       ) : null}

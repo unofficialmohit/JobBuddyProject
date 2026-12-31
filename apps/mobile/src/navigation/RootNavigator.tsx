@@ -7,11 +7,19 @@ import {
   type Theme,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Briefcase, CalendarCheck, Inbox, Send, Settings as SettingsIcon, type LucideIcon } from 'lucide-react-native';
+import {
+  Briefcase,
+  CalendarCheck,
+  Inbox,
+  Send,
+  Settings as SettingsIcon,
+  type LucideIcon,
+} from '@mobile/components/ui/icons';
 import { useMemo } from 'react';
 import { Button, EmptyState, ListSkeleton, Screen } from '@mobile/components/ui';
 import { errorMessage } from '@mobile/api/client';
 import { useMe } from '@mobile/features/account/api';
+import { ThemeScreen } from '@mobile/features/appearance/ThemeScreen';
 import { LoginScreen, SignupScreen } from '@mobile/features/auth/AuthScreen';
 import { TodayScreen } from '@mobile/features/dashboard/TodayScreen';
 import { ContactsScreen } from '@mobile/features/contacts/ContactsScreen';
@@ -135,6 +143,7 @@ function SignedIn() {
       <AppStack.Screen name="JobSources" component={JobSourcesScreen} />
       <AppStack.Screen name="EmailFinders" component={EmailFindersScreen} />
       <AppStack.Screen name="RuntimeLogs" component={RuntimeLogsScreen} />
+      <AppStack.Screen name="Theme" component={ThemeScreen} />
       <AppStack.Screen name="About" component={AboutScreen} />
       <AppStack.Screen name="ChangePassword" component={ChangePasswordScreen} />
     </AppStack.Navigator>
@@ -170,7 +179,8 @@ export function RootNavigator() {
       {signedIn ? (
         <SignedIn />
       ) : (
-        <AuthStack.Navigator screenOptions={{ headerShown: false, animation: 'fade' }}>
+        // the two forms are almost the same page: they swap in place, a fade would dim all of it for a moment
+        <AuthStack.Navigator screenOptions={{ headerShown: false, animation: 'none' }}>
           <AuthStack.Screen name="Login" component={LoginScreen} />
           <AuthStack.Screen name="Signup" component={SignupScreen} />
         </AuthStack.Navigator>

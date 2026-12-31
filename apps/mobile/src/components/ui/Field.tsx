@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Text } from '@mobile/components/ui/Text';
 import { tx } from '@mobile/i18n';
+import type { Colors } from '@mobile/theme';
 import { appear } from '@mobile/theme/motion';
 
 type Props = { label?: string; hint?: string; error?: string; optional?: boolean; children: ReactNode };
@@ -31,6 +32,18 @@ export function Field({ label, hint, error, optional, children }: Props) {
       ) : null}
     </View>
   );
+}
+
+/**
+ * The outline of every box that is typed in: coloured with a soft ring while it has the focus, red when its value is
+ * wrong. A ring, because a thicker border would shift the text inside.
+ */
+export function outline(colors: Colors, focused: boolean, error?: string) {
+  const strong = error ? colors.danger : colors.ring;
+  return {
+    borderColor: error || focused ? strong : colors.input,
+    boxShadow: focused ? `0 0 0 3px ${strong}33` : undefined,
+  };
 }
 
 const styles = StyleSheet.create({ wrap: { gap: 6 } });

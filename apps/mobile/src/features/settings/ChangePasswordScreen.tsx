@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { toast } from '@mobile/lib/toast';
 import { changePasswordSchema, type AuthTokens, type ChangePasswordInput } from '@jobbuddy/shared';
 import { api } from '@mobile/api/client';
-import { Button, ErrorNote, Screen, TextField } from '@mobile/components/ui';
+import { Button, ErrorNote, Screen, Text, TextField } from '@mobile/components/ui';
 import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { tx } from '@mobile/i18n';
 import { mergedErrors, zodErrors } from '@mobile/lib/form';
@@ -44,13 +44,11 @@ export function ChangePasswordScreen({ navigation }: AppScreen<'ChangePassword'>
 
   const e = mergedErrors(local, change.error);
   return (
-    <Screen preset="form">
-      <BackBar
-        title={tx('changePassword.title')}
-        subtitle={tx('changePassword.intro')}
-        onBack={() => leave(navigation)}
-      />
+    <Screen preset="form" header={<BackBar title={tx('changePassword.title')} onBack={() => leave(navigation)} />}>
       <View style={styles.form}>
+        <Text variant="small" color="textDim">
+          {tx('changePassword.intro')}
+        </Text>
         <TextField
           label={tx('changePassword.current')}
           placeholder={tx('placeholders.password')}

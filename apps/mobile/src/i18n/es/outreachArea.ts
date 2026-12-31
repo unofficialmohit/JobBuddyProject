@@ -36,7 +36,6 @@ export const outreachArea = {
   },
   emailEdit: {
     title: 'Editar correo',
-    back: 'Atrás',
     to: 'Para {{who}}',
     toRole: 'Para {{who}}, {{role}}',
     subject: 'Asunto',

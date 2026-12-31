@@ -1,7 +1,7 @@
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { Plus } from 'lucide-react-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
+import { Plus } from '@mobile/components/ui/icons';
 import type { TemplateView } from '@jobbuddy/shared';
-import { Button, EmptyState, ErrorNote, ListSkeleton, Row, Screen, Text } from '@mobile/components/ui';
+import { Button, EmptyState, ErrorNote, List, ListSkeleton, Row, Screen, Text } from '@mobile/components/ui';
 import { useTemplates } from '@mobile/features/outreach/api';
 import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { tx } from '@mobile/i18n';
@@ -28,8 +28,13 @@ export function TemplatesScreen({ navigation }: AppScreen<'Templates'>) {
   const create = () => navigation.navigate('Template', {});
 
   return (
-    <Screen preset="fixed" edges={['top', 'bottom']} padded={false}>
-      <FlatList
+    <Screen
+      preset="fixed"
+      edges={['top', 'bottom']}
+      padded={false}
+      header={<BackBar title={tx('templates.title')} onBack={navigation.goBack} />}
+    >
+      <List
         data={items}
         keyExtractor={i => i.key}
         contentContainerStyle={styles.content}
@@ -43,7 +48,9 @@ export function TemplatesScreen({ navigation }: AppScreen<'Templates'>) {
         }
         ListHeaderComponent={
           <View style={styles.head}>
-            <BackBar title={tx('templates.title')} subtitle={tx('templates.subtitle')} onBack={navigation.goBack} />
+            <Text variant="small" color="textDim">
+              {tx('templates.subtitle')}
+            </Text>
             <Button icon={Plus} label={tx('templates.newTemplate')} onPress={create} block />
           </View>
         }

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type FlatList } from 'react-native';
 import { useScrollToTop } from '@react-navigation/native';
 import {
@@ -60,13 +60,21 @@ function when(t: Thread, rules: SendingRules | undefined, now: number): string {
 }
 
 /** One job: what it is, whose it is, who was emailed about it and where that stands. */
-function JobRow({ row, timing, onOpen }: { row: OutboxRow; timing: string; onOpen: () => void }) {
+const JobRow = memo(function JobRow({
+  row,
+  timing,
+  onOpen,
+}: {
+  row: OutboxRow;
+  timing: string;
+  onOpen: (row: OutboxRow) => void;
+}) {
   const { lead } = row;
   const title = row.job?.title ?? row.company;
   const others = row.threads.length - 1;
   const who = `${lead.first.contact?.name ?? lead.first.to}${others ? ` +${num(others)}` : ''}`;
   return (
-    <Row onPress={onOpen}>
+    <Row onPress={() => onOpen(row)}>
       <View style={styles.head}>
         <Text variant="subheading" numberOfLines={2} style={styles.flex}>
           {title}
@@ -84,7 +92,7 @@ function JobRow({ row, timing, onOpen }: { row: OutboxRow; timing: string; onOpe
       </View>
     </Row>
   );
-}
+});
 
 export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
   const [view, setView] = useState<OutboxView>('all');
@@ -100,12 +108,18 @@ export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
   const shown = rows[view];
   const chips = VIEWS.map(v => ({ key: v, label: viewLabel(v), count: rows[v].length }));
 
+  const onOpen = useCallback(
+    (row: OutboxRow) => navigation.navigate('Conversation', row.job ? { jobId: row.job.id } : { emailId: row.id }),
+    [navigation],
+  );
   const listRef = useRef<FlatList<OutboxRow>>(null);
   useScrollToTop(listRef);
 
   const header = (
     <View style={styles.header}>
-      <Header title={tx('outboxScreen.title')} subtitle={tx('outboxScreen.subtitle')} />
+      <Text variant="small" color="textDim">
+        {tx('outboxScreen.subtitle')}
+      </Text>
       <ViewChips chips={chips} value={view} onChange={setView} />
       {emails.data ? (
         <Text variant="small" color="textDim">
@@ -120,18 +134,14 @@ export function OutboxScreen({ navigation }: TabScreen<'Outbox'>) {
   );
 
   return (
-    <Screen preset="fixed" padded={false}>
+    <Screen preset="fixed" padded={false} header={<Header title={tx('outboxScreen.title')} />}>
       <List
         ref={listRef}
         data={emails.isPending || emails.error ? [] : shown}
         keyExtractor={row => row.id}
         renderItem={({ item: row }) => (
           <View style={styles.item}>
-            <JobRow
-              row={row}
-              timing={when(row.lead, rules, now)}
-              onOpen={() => navigation.navigate('Conversation', row.job ? { jobId: row.job.id } : { emailId: row.id })}
-            />
+            <JobRow row={row} timing={when(row.lead, rules, now)} onOpen={onOpen} />
           </View>
         )}
         ListHeaderComponent={header}

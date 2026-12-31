@@ -1,5 +1,6 @@
 import { useColorScheme } from 'react-native';
-import { darkColors, lightColors, type Colors } from '@mobile/theme/colors';
+import type { Colors } from '@mobile/theme/colors';
+import { useLook } from '@mobile/theme/look';
 
 export type { Colors };
 
@@ -9,7 +10,10 @@ export const spacing = { xxs: 4, xs: 8, sm: 12, md: 16, lg: 20, xl: 24, xxl: 32,
 /** Corners: something inside a rounded box takes the next smaller step, so the two curves run alongside. */
 export const radius = { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 } as const;
 
-/** Figtree, one file per weight (Android picks fonts by file, not by fontWeight). */
+/**
+ * Figtree, one file per weight (Android picks fonts by file, not by fontWeight). Medium and SemiBold also hold Hindi,
+ * Punjabi and Russian letters (scripts/build-fonts.py): phones lack these weights, and their titles came out bold.
+ */
 export const fonts = {
   regular: 'Figtree-Regular',
   medium: 'Figtree-Medium',
@@ -37,5 +41,9 @@ export const TOUCH = 48;
 
 export function useTheme() {
   const dark = useColorScheme() === 'dark';
-  return { colors: dark ? darkColors : lightColors, dark };
+  const colors = useLook(s => (dark ? s.dark : s.light));
+  return { colors, dark };
 }
+
+/** The two colours of the logo and the splash. */
+export const useBrand = () => useLook(s => s.brand);

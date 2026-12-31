@@ -9,6 +9,14 @@ import { usePreferences } from '@mobile/store/preferences';
 import { spacing, useTheme } from '@mobile/theme';
 import { greet, stepBack, stepForward } from '@mobile/theme/motion';
 
+/** The title and the note take one line each in every language, so the list does not jump when another one is picked. */
+const oneLine = {
+  numberOfLines: 1,
+  adjustsFontSizeToFit: true,
+  minimumFontScale: 0.6,
+  style: { alignSelf: 'stretch' as const }, // the full width, not just what the words are measured to need
+};
+
 /** The two pages shown once, when the app is opened for the first time: language, then theme. Choices apply at once. */
 export function IntroScreens() {
   const { colors } = useTheme();
@@ -39,6 +47,18 @@ export function IntroScreens() {
     <Screen
       key={page} // each page starts at its top
       edges={['top', 'bottom']}
+      // stays in place while the languages scroll
+      header={
+        <Animated.View entering={greeting ? greet[0] : step} style={styles.head}>
+          <AppLogo size={64} />
+          <Text variant="heading" center accessibilityRole="header" {...oneLine}>
+            {tx(page === 'language' ? 'intro.languageTitle' : 'intro.themeTitle')}
+          </Text>
+          <Text variant="small" color="textDim" center {...oneLine}>
+            {tx('intro.later')}
+          </Text>
+        </Animated.View>
+      }
       footer={
         <View style={styles.footer}>
           {page === 'theme' ? (
@@ -52,15 +72,6 @@ export function IntroScreens() {
         </View>
       }
     >
-      <Animated.View entering={greeting ? greet[0] : step} style={styles.head}>
-        <AppLogo size={64} />
-        <Text variant="title" center accessibilityRole="header">
-          {tx(page === 'language' ? 'intro.languageTitle' : 'intro.themeTitle')}
-        </Text>
-        <Text color="textDim" center>
-          {tx('intro.later')}
-        </Text>
-      </Animated.View>
       <Animated.View entering={greeting ? greet[1] : step} style={styles.list}>
         {page === 'language'
           ? LANGUAGES.map(l => (
@@ -85,8 +96,8 @@ export function IntroScreens() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  head: { alignItems: 'center', gap: spacing.xs, paddingTop: spacing.xl, paddingBottom: spacing.lg },
-  list: { gap: spacing.xs },
+  head: { alignItems: 'center', gap: spacing.xs, paddingTop: spacing.xl },
+  list: { gap: spacing.xs, paddingTop: spacing.sm },
   theme: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   footer: { flex: 1, flexDirection: 'row', gap: spacing.xs },
 });

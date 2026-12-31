@@ -12,7 +12,7 @@ type Props = {
   edges?: Edge[];
   padded?: boolean;
   footer?: ReactNode;
-  /** stays at the top while the page scrolls (a back bar) */
+  /** the title row (`Header` or a back bar): on every screen it stays at the top while the rest scrolls */
   header?: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;

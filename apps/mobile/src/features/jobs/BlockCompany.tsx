@@ -1,9 +1,9 @@
 import { Alert, StyleSheet, View } from 'react-native';
-import { Ban } from 'lucide-react-native';
+import { Ban } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import type { JobDetail } from '@jobbuddy/shared';
 import { errorMessage } from '@mobile/api/client';
-import { Button, ErrorNote, Text } from '@mobile/components/ui';
+import { Button, ErrorNote, IconButton, Text } from '@mobile/components/ui';
 import { useBlockCompany } from '@mobile/features/jobs/api';
 import { tx } from '@mobile/i18n';
 import { plural } from '@mobile/lib/format';
@@ -61,9 +61,7 @@ export function BlockCompany({ job }: { job: Company }) {
         : []),
       { text: tx('companies.block'), onPress: run(false) },
     ]);
-  return (
-    <Button icon={Ban} label={tx('companies.block')} variant="ghost" size="sm" busy={block.isPending} onPress={ask} />
-  );
+  return <IconButton icon={Ban} label={tx('companies.block')} busy={block.isPending} onPress={ask} />;
 }
 
 const styles = StyleSheet.create({

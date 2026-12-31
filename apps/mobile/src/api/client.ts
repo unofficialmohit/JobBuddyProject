@@ -32,14 +32,20 @@ function redact(value: unknown, depth = 0): unknown {
   );
 }
 
-function devLog(config: AxiosRequestConfig, status: number | string, data: unknown) {
+/**
+ * One line per request; everything only for one that failed. Copying and printing whole answers is slow, and it would
+ * happen just as a screen opens. They can be read in React Native DevTools, under Network.
+ */
+function devLog(config: AxiosRequestConfig, started: number, status: number | string, failure?: { data: unknown }) {
   if (!__DEV__) return;
+  const line = `[api] ${config.method?.toUpperCase()} ${config.url} → ${status} (${Date.now() - started} ms)`;
+  if (!failure) return console.log(line);
   const body: unknown = typeof config.data === 'string' ? safeJson(config.data) : config.data;
 
-  console.log(`[api] ${config.method?.toUpperCase()} ${config.url} → ${status}`, {
+  console.log(line, {
     params: config.params as unknown,
     body: redact(body),
-    response: redact(data),
+    response: redact(failure.data),
   });
 }
 
@@ -112,14 +118,15 @@ async function send<T>(path: string, options: Options, retried = false): Promise
     timeout: options.timeoutMs,
     headers: token ? { authorization: `Bearer ${token}` } : undefined,
   };
+  const started = Date.now();
   try {
     const res = await http.request<T>(config);
-    devLog(config, res.status, res.data);
+    devLog(config, started, res.status);
     return res.data;
   } catch (err) {
     if (!(err instanceof AxiosError)) throw err;
     const status = err.response?.status ?? 0;
-    devLog(config, status || 'no response', err.response?.data);
+    devLog(config, started, status || 'no response', { data: err.response?.data });
     if (!err.response && err.code === AxiosError.ECONNABORTED) {
       throw new ApiError(
         0,

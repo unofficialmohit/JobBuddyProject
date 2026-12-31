@@ -184,6 +184,7 @@ export function AddToCampaignScreen({ route, navigation }: AppScreen<'AddToCampa
   return (
     <Screen
       preset="form"
+      header={<BackBar title={tx('addCampaign.title')} onBack={back} />}
       edges={['top', 'bottom']}
       footer={
         active.length ? (
@@ -197,7 +198,6 @@ export function AddToCampaignScreen({ route, navigation }: AppScreen<'AddToCampa
         ) : undefined
       }
     >
-      <BackBar title={tx('addCampaign.title')} onBack={back} />
       <View style={styles.body}>
         {job ? <Text color="textDim">{`${job.title} · ${job.company}`}</Text> : null}
         {body}

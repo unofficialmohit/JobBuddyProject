@@ -1,7 +1,7 @@
-import { FlatList, StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import type { JobSourceStatus } from '@jobbuddy/shared';
-import { EmptyState, ErrorNote, ListSkeleton, Screen, Text } from '@mobile/components/ui';
+import { EmptyState, ErrorNote, List, ListSkeleton, Screen, Text } from '@mobile/components/ui';
 import { useJobSources, useSetDisabledSources } from '@mobile/features/jobs/api';
 import { sourceName } from '@mobile/features/jobs/labels';
 import { BackBar } from '@mobile/features/settings/parts/BackBar';
@@ -50,8 +50,12 @@ export function JobSourcesScreen({ navigation }: AppScreen<'JobSources'>) {
   };
 
   return (
-    <Screen preset="fixed" padded={false}>
-      <FlatList
+    <Screen
+      preset="fixed"
+      padded={false}
+      header={<BackBar title={tx('jobSources.title')} onBack={() => leave(navigation)} />}
+    >
+      <List
         data={data}
         keyExtractor={s => s.source}
         refreshing={pull.isRefreshing}
@@ -59,7 +63,6 @@ export function JobSourcesScreen({ navigation }: AppScreen<'JobSources'>) {
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View style={styles.head}>
-            <BackBar title={tx('jobSources.title')} onBack={() => leave(navigation)} />
             <Text variant="small" color="textDim">
               {tx('jobSources.intro')}
             </Text>

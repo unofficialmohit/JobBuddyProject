@@ -234,8 +234,12 @@ export function TodayScreen({ navigation }: TabScreen<'Today'>) {
   useScrollToTop(page);
 
   return (
-    <Screen scrollRef={page} refreshing={pull.isRefreshing} onRefresh={pull.onRefresh}>
-      <Header title={tx('today.title')} />
+    <Screen
+      scrollRef={page}
+      refreshing={pull.isRefreshing}
+      onRefresh={pull.onRefresh}
+      header={<Header title={tx('today.title')} />}
+    >
       {summary.error ? (
         <EmptyState
           title={tx('today.loadError')}

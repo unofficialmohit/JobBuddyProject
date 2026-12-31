@@ -10,6 +10,7 @@ import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
 import com.unofficialmohit.jobbuddy.about.AppInfoPackage
 import com.unofficialmohit.jobbuddy.about.removeInstalledUpdates
 import com.unofficialmohit.jobbuddy.background.BackgroundPackage
+import com.unofficialmohit.jobbuddy.look.LookPackage
 
 class MainApplication : Application(), ReactApplication {
 
@@ -20,6 +21,7 @@ class MainApplication : Application(), ReactApplication {
         PackageList(this).packages.apply {
           add(BackgroundPackage())
           add(AppInfoPackage())
+          add(LookPackage())
           // present only in local-mode builds (src/scraper, see app/build.gradle)
           runCatching {
             add(Class.forName("com.unofficialmohit.jobbuddy.scraper.ScraperPackage").getDeclaredConstructor().newInstance() as ReactPackage)

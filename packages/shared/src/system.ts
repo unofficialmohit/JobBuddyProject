@@ -77,9 +77,11 @@ export function uptimeParts(ms: number): {
   return { unit, d, h, m, s };
 }
 
-/** Appends a page of lines to what is held, keeping the newest `max`. `reset` replaces everything. */
+/** Appends a page of lines to what is held, keeping the newest `max`. `reset` replaces everything; nothing new gives back `held` itself. */
 export function mergeLogLines(held: LogLine[], page: Pick<RuntimeLogs, 'lines' | 'reset'>, max = 2000): LogLine[] {
-  const next = page.reset ? page.lines : [...held, ...page.lines.filter(l => l.seq > (held.at(-1)?.seq ?? 0))];
+  const fresh = page.reset ? page.lines : page.lines.filter(l => l.seq > (held.at(-1)?.seq ?? 0));
+  if (!page.reset && !fresh.length) return held;
+  const next = page.reset ? fresh : [...held, ...fresh];
   return next.length > max ? next.slice(next.length - max) : next;
 }
 

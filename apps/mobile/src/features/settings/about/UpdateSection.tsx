@@ -1,5 +1,5 @@
 import { Linking, Platform, StyleSheet, View } from 'react-native';
-import { Download, PackageCheck, RefreshCw } from 'lucide-react-native';
+import { Download, PackageCheck, RefreshCw } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import type { AppBuild } from '@jobbuddy/shared';
 import { Button, ProgressBar, Section, Text } from '@mobile/components/ui';

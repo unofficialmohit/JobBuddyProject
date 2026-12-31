@@ -47,6 +47,7 @@ export const jobToolsArea: Pick<Strings, 'jobTools'> = {
     addedWarning: '已添加。注意：{{reason}}',
     showMoreCount: '再显示 {{n}} 个',
     checkedAt: '检查于 {{when}}',
+    notChecked: '尚未检查',
     loadDetails: '读取职位页面',
     loadingDetails: '正在读取职位页面…',
     detailsMissing: '此职位缺少正文。',

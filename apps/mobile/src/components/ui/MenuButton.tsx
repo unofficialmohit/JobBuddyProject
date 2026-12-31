@@ -1,6 +1,6 @@
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Check, type LucideIcon } from 'lucide-react-native';
+import { Check, type LucideIcon } from '@mobile/components/ui/icons';
 import Animated, {
   ReduceMotion,
   useAnimatedStyle,
@@ -41,20 +41,30 @@ export function MenuButton<T extends string>({
   const button = useRef<ComponentRef<typeof View>>(null);
   const [at, setAt] = useState<{ top: number; right: number } | null>(null); // null once it is out of sight
   const shown = useSharedValue(0); // 0 hidden, 1 open
+  const closing = useRef(false);
   const current = options.find(o => o.value === value);
 
   const open = () =>
-    button.current?.measure((_x, _y, width, height, pageX, pageY) =>
-      setAt({ top: pageY + height, right: Math.max(spacing.xs, screen.width - pageX - width) }),
-    );
+    button.current?.measure((_x, _y, width, height, pageX, pageY) => {
+      closing.current = false;
+      setAt({ top: pageY + height, right: Math.max(spacing.xs, screen.width - pageX - width) });
+    });
   // a fade is fine with reduced motion, so it always runs; only the growing is left out then
   const fade = (to: 0 | 1, ms: number, done?: () => void) =>
     shown.set(
-      withTiming(to, { duration: ms, easing: curve.out, reduceMotion: ReduceMotion.Never }, finished => {
-        if (finished && done) scheduleOnRN(done);
+      withTiming(to, { duration: ms, easing: curve.out, reduceMotion: ReduceMotion.Never }, () => {
+        if (done) scheduleOnRN(done);
       }),
     );
-  const close = () => fade(0, duration.press, () => setAt(null));
+  const close = () => {
+    closing.current = true;
+    fade(0, duration.press, () => setAt(null));
+  };
+  // The choice can change the menu's own size (other words, a bolder line), which lays it out again while it closes:
+  // that must not bring it back.
+  const appear = () => {
+    if (!closing.current) fade(1, duration.small);
+  };
   const menuStyle = useAnimatedStyle(() => ({
     opacity: shown.get(),
     transform: [{ scale: reduce ? 1 : 0.95 + 0.05 * shown.get() }],
@@ -86,7 +96,7 @@ export function MenuButton<T extends string>({
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={tx('common.close')} />
         {at ? (
           <Animated.View
-            onLayout={() => fade(1, duration.small)}
+            onLayout={appear}
             style={[
               styles.menu,
               at,

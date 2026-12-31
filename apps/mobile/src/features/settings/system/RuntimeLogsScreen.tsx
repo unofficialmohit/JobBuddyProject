@@ -1,8 +1,8 @@
-import { useCallback, useRef, useState } from 'react';
+import { memo, useCallback, useRef, useState } from 'react';
 import { FlatList, Platform, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { toast } from '@mobile/lib/toast';
-import { Copy, Share2, Trash2 } from 'lucide-react-native';
+import { Copy, Share2, Trash2 } from '@mobile/components/ui/icons';
 import { logsAsText, type LogLevel, type LogLine } from '@jobbuddy/shared';
 import { errorMessage } from '@mobile/api/client';
 import { Button, EmptyState, Screen, Text } from '@mobile/components/ui';
@@ -20,6 +20,17 @@ const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
 const FOLLOW_SLACK = 48;
 /** Android's clipboard refuses more than about 1 MB; the newest lines matter most */
 const COPY_CHARS = 200_000;
+
+/** Memoised: new lines come every 2 s, and the hundreds already shown never change. */
+const LogRow = memo(function LogRow({ line }: { line: LogLine }) {
+  const { colors } = useTheme();
+  return (
+    <Text selectable style={[styles.line, { color: colors[LEVEL_COLOR[line.level]] }]}>
+      <Text style={[styles.line, { color: colors.textDim }]}>{line.at.slice(11, 19)} </Text>
+      {line.message}
+    </Text>
+  );
+});
 
 /** Everything one runtime logged since it started, newest at the bottom, following new lines live. */
 export function RuntimeLogsScreen({ navigation, route }: AppScreen<'RuntimeLogs'>) {
@@ -69,13 +80,14 @@ export function RuntimeLogsScreen({ navigation, route }: AppScreen<'RuntimeLogs'
           : null;
 
   return (
-    <Screen preset="fixed">
-      <BackBar
-        title={tx('system.logsTitle', { name })}
-        subtitle={tx('system.logsHint')}
-        onBack={() => leave(navigation)}
-      />
+    <Screen
+      preset="fixed"
+      header={<BackBar title={tx('system.logsTitle', { name })} onBack={() => leave(navigation)} />}
+    >
       <View style={styles.bar}>
+        <Text variant="small" color="textDim">
+          {tx('system.logsHint')}
+        </Text>
         <Text variant="caption" color="textDim" accessibilityLiveRegion="polite">
           {phase === 'live' ? `${tx('system.live')} · ` : ''}
           {tx('system.lines', { count: lines.length })}
@@ -125,12 +137,7 @@ export function RuntimeLogsScreen({ navigation, route }: AppScreen<'RuntimeLogs'
           scrollEventThrottle={64}
           onContentSizeChange={follow}
           initialNumToRender={40}
-          renderItem={({ item }) => (
-            <Text selectable style={[styles.line, { color: colors[LEVEL_COLOR[item.level]] }]}>
-              <Text style={[styles.line, { color: colors.textDim }]}>{item.at.slice(11, 19)} </Text>
-              {item.message}
-            </Text>
-          )}
+          renderItem={({ item }) => <LogRow line={item} />}
         />
       ) : phase === 'loading' ? (
         <Text variant="small" color="textDim">

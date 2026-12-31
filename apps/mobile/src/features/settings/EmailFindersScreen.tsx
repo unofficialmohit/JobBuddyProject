@@ -1,7 +1,7 @@
-import { FlatList, StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 import { toast } from '@mobile/lib/toast';
 import type { EmailFinder, EmailFinderStatus } from '@jobbuddy/shared';
-import { EmptyState, ErrorNote, ListSkeleton, Screen, Text } from '@mobile/components/ui';
+import { EmptyState, ErrorNote, List, ListSkeleton, Screen, Text } from '@mobile/components/ui';
 import { useEmailFinders, useSetDisabledFinders } from '@mobile/features/contacts/api';
 import { BackBar } from '@mobile/features/settings/parts/BackBar';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
@@ -39,8 +39,12 @@ export function EmailFindersScreen({ navigation }: AppScreen<'EmailFinders'>) {
   };
 
   return (
-    <Screen preset="fixed" padded={false}>
-      <FlatList
+    <Screen
+      preset="fixed"
+      padded={false}
+      header={<BackBar title={tx('finders.title')} onBack={() => leave(navigation)} />}
+    >
+      <List
         data={data}
         keyExtractor={f => f.finder}
         refreshing={pull.isRefreshing}
@@ -48,7 +52,6 @@ export function EmailFindersScreen({ navigation }: AppScreen<'EmailFinders'>) {
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View style={styles.head}>
-            <BackBar title={tx('finders.title')} onBack={() => leave(navigation)} />
             <Text variant="small" color="textDim">
               {tx('finders.intro')}
             </Text>

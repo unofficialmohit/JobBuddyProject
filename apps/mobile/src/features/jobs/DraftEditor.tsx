@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Sparkles } from 'lucide-react-native';
+import { Sparkles } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import type { EmailView } from '@jobbuddy/shared';
 import { Button, ErrorNote, Text, TextField } from '@mobile/components/ui';

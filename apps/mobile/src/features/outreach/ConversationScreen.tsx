@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
-import { Briefcase } from 'lucide-react-native';
-import { Button, EmptyState, ErrorNote, Header, ListSkeleton, Screen } from '@mobile/components/ui';
+import { Briefcase } from '@mobile/components/ui/icons';
+import { Button, EmptyState, ErrorNote, ListSkeleton, Screen, Text } from '@mobile/components/ui';
 import { ApiError } from '@mobile/api/client';
 import { BackBar } from '@mobile/features/jobs/BackBar';
 import { useConversation } from '@mobile/features/outreach/api';
@@ -25,7 +25,7 @@ export function ConversationScreen({ route, navigation }: AppScreen<'Conversatio
       onRefresh={pull.onRefresh}
       header={
         <BackBar
-          title=""
+          title={data?.company ?? ''}
           onBack={() => leave(navigation)}
           right={
             job ? (
@@ -43,7 +43,11 @@ export function ConversationScreen({ route, navigation }: AppScreen<'Conversatio
     >
       {data ? (
         <View>
-          <Header title={job?.title ?? data.company} subtitle={job ? data.company : undefined} />
+          {job ? (
+            <Text variant="heading" accessibilityRole="header" style={styles.title}>
+              {job.title}
+            </Text>
+          ) : null}
           {data.threads.length ? (
             <ConversationThreads conversation={data} />
           ) : (
@@ -64,4 +68,7 @@ export function ConversationScreen({ route, navigation }: AppScreen<'Conversatio
   );
 }
 
-const styles = StyleSheet.create({ gap: { gap: spacing.sm } });
+const styles = StyleSheet.create({
+  gap: { gap: spacing.sm },
+  title: { paddingTop: spacing.xs, paddingBottom: spacing.sm },
+});

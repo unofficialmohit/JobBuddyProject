@@ -47,6 +47,7 @@ export const jobToolsArea: Pick<Strings, 'jobTools'> = {
     addedWarning: 'ਜੋੜ ਦਿੱਤਾ। ਧਿਆਨ ਦਿਓ: {{reason}}',
     showMoreCount: '{{n}} ਹੋਰ ਵੇਖੋ',
     checkedAt: 'ਜਾਂਚਿਆ {{when}}',
+    notChecked: 'ਅਜੇ ਜਾਂਚਿਆ ਨਹੀਂ ਗਿਆ',
     loadDetails: 'ਪੋਸਟਿੰਗ ਪੜ੍ਹੋ',
     loadingDetails: 'ਪੋਸਟਿੰਗ ਪੰਨਾ ਪੜ੍ਹਿਆ ਜਾ ਰਿਹਾ ਹੈ…',
     detailsMissing: 'ਇਹ ਲਿਸਟਿੰਗ ਬਿਨਾਂ ਵੇਰਵੇ ਦੇ ਆਈ।',

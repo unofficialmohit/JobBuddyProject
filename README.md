@@ -91,6 +91,7 @@ Every download is the app with its own built-in server: it works with the laptop
 - Settings → System: status of the built-in server and the Python worker, with live logs you can clear, copy or share as a PDF
 - Settings → About app: version, build time and commit, and the React Native, Node.js, Python and Scrapy versions inside; checks GitHub for a newer build (also one replaced under the same version), downloads it with a progress bar, verifies it and opens Android's installer (on iPhone it opens the download page)
 - Animated launch screen, light and dark themes, 10 languages (English, Hindi, Punjabi, Chinese, Russian, Japanese, Spanish, French, German, Portuguese), both chosen on the first open and later from the icons on the login screen and in Settings
+- Settings › Theme: green or, on Android 12 and newer, the phone's own color (for the app, its launch screen and its icon), and a black background for the dark theme
 - Import every API key from one JSON file in Settings → API keys
 - Tap back twice to exit from the jobs list or the login screen
 

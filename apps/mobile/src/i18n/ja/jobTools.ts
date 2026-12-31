@@ -47,6 +47,7 @@ export const jobToolsArea: Pick<Strings, 'jobTools'> = {
     addedWarning: '追加しました。注意: {{reason}}',
     showMoreCount: 'さらに {{n}} 件表示',
     checkedAt: '確認日時 {{when}}',
+    notChecked: '未確認',
     loadDetails: '求人ページを読む',
     loadingDetails: '求人ページを読み込み中…',
     detailsMissing: 'この求人は本文なしで取得されました。',

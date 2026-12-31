@@ -123,8 +123,12 @@ function Editor({
   );
 
   return (
-    <Screen preset="form" edges={['top', 'bottom']} footer={footer}>
-      <BackBar title={draft.id ? tx('template.editTitle') : tx('template.newTitle')} onBack={onBack} />
+    <Screen
+      preset="form"
+      edges={['top', 'bottom']}
+      footer={footer}
+      header={<BackBar title={draft.id ? tx('template.editTitle') : tx('template.newTitle')} onBack={onBack} />}
+    >
       <View style={styles.form}>
         <TextField
           label={tx('template.name')}
@@ -219,16 +223,14 @@ export function TemplateScreen({ navigation, route }: AppScreen<'Template'>) {
   }
   if (isPending)
     return (
-      <Screen edges={['top', 'bottom']}>
-        <BackBar title="" onBack={navigation.goBack} />
+      <Screen edges={['top', 'bottom']} header={<BackBar title="" onBack={navigation.goBack} />}>
         <ListSkeleton />
       </Screen>
     );
   const t = data?.find(x => x.id === id);
   if (!t) {
     return (
-      <Screen edges={['top', 'bottom']}>
-        <BackBar title={tx('template.notFound')} onBack={navigation.goBack} />
+      <Screen edges={['top', 'bottom']} header={<BackBar title={tx('template.notFound')} onBack={navigation.goBack} />}>
         <EmptyState title={tx('template.notFound')} body={tx('template.notFoundBody')} />
       </Screen>
     );

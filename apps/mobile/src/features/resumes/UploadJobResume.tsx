@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { StyleSheet, View } from 'react-native';
-import { Upload } from 'lucide-react-native';
+import { Upload } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import { Button, ErrorNote } from '@mobile/components/ui';
 import { useJobResume, useUploadJobResume } from '@mobile/features/resumes/api';

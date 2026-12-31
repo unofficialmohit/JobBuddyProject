@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { FileText } from 'lucide-react-native';
+import { FileText } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import { Button, ErrorNote, Text, TextField } from '@mobile/components/ui';
 import { useResume, useUploadResume } from '@mobile/features/account/api';

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { FileText } from 'lucide-react-native';
+import { FileText } from '@mobile/components/ui/icons';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 import { toast } from '@mobile/lib/toast';
 import type { ResumeView } from '@jobbuddy/shared';

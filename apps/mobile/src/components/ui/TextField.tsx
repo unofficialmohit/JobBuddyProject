@@ -1,7 +1,7 @@
 import { forwardRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
-import { Eye, EyeOff, X } from 'lucide-react-native';
-import { Field } from '@mobile/components/ui/Field';
+import { Eye, EyeOff, X } from '@mobile/components/ui/icons';
+import { Field, outline } from '@mobile/components/ui/Field';
 import { Text } from '@mobile/components/ui/Text';
 import { Touchable } from '@mobile/components/ui/Touchable';
 import { tx } from '@mobile/i18n';
@@ -30,9 +30,8 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(funct
       <View
         style={[
           styles.box,
-          { borderColor: error ? colors.danger : focused ? colors.ring : colors.input, backgroundColor: colors.card },
-          // a soft ring around the box: the text inside does not shift as a thicker border would make it
-          focused && { boxShadow: `0 0 0 3px ${error ? colors.danger : colors.ring}33` },
+          { backgroundColor: colors.card },
+          outline(colors, focused, error),
           multiline && styles.multi,
         ]}
       >

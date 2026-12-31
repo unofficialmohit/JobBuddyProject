@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
-import { ArrowDownLeft, ArrowUpRight, Reply } from 'lucide-react-native';
+import { ArrowDownLeft, ArrowUpRight, Reply } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import {
   conversationEntries,

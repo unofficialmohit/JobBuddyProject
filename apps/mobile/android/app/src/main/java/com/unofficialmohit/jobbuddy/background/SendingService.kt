@@ -15,7 +15,7 @@ import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
-import com.unofficialmohit.jobbuddy.MainActivity
+import com.unofficialmohit.jobbuddy.AppActivity
 import com.unofficialmohit.jobbuddy.R
 
 /**
@@ -105,7 +105,7 @@ class SendingService : Service() {
       val open = PendingIntent.getActivity(
         context,
         0,
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        Intent(context, AppActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE,
       )
       return NotificationCompat.Builder(context, CHANNEL_ID)

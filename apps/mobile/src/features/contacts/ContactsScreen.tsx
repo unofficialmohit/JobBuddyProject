@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, RefreshControl, StyleSheet, View } from 'react-native';
-import { Trash2, Upload } from 'lucide-react-native';
+import { Trash2, Upload } from '@mobile/components/ui/icons';
 import { toast } from '@mobile/lib/toast';
 import type { ContactView } from '@jobbuddy/shared';
 import {
@@ -11,6 +11,7 @@ import {
   List,
   ListSkeleton,
   Row,
+  RowGap,
   Screen,
   Text,
   TextField,
@@ -24,6 +25,47 @@ import type { AppScreen } from '@mobile/navigation/types';
 import { spacing, useTheme } from '@mobile/theme';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 
+/** Memoised: typing in the search field redraws the screen for every letter, and the rows have not changed. */
+const ContactRow = memo(function ContactRow({
+  contact: c,
+  onDelete,
+}: {
+  contact: ContactView;
+  onDelete: (contact: ContactView) => void;
+}) {
+  return (
+    <Row>
+      <View style={styles.item}>
+        <View style={styles.flex}>
+          <Text variant="bodyMedium" numberOfLines={1}>
+            {c.name ?? tx('contacts.noName')}
+          </Text>
+          {c.role ? (
+            <Text variant="small" color="textDim" numberOfLines={1}>
+              {c.role}
+            </Text>
+          ) : null}
+          <Text variant="small" numberOfLines={1}>
+            {c.email}
+          </Text>
+          <Text variant="caption" color="textDim" numberOfLines={1}>
+            {c.company}
+          </Text>
+          <Text variant="caption" color="textDim" numberOfLines={1}>
+            {tx(`contacts.confidence.${c.confidence}`)} · {tx(`contacts.source.${c.source}`)}
+            {c.verified ? tx('contacts.verified') : ''}
+          </Text>
+        </View>
+        <IconButton
+          icon={Trash2}
+          label={tx('contacts.deleteLabel', { name: c.name ?? c.email })}
+          onPress={() => onDelete(c)}
+        />
+      </View>
+    </Row>
+  );
+});
+
 export function ContactsScreen({ navigation }: AppScreen<'Contacts'>) {
   const { colors } = useTheme();
   const [search, setSearch] = useState('');
@@ -31,7 +73,7 @@ export function ContactsScreen({ navigation }: AppScreen<'Contacts'>) {
   const [sheet, setSheet] = useState<'add' | 'import' | null>(null);
   const contacts = useContacts(q);
   const pull = usePullRefresh(contacts.refetch);
-  const remove = useDeleteContact();
+  const { mutate: remove, error: removeError } = useDeleteContact();
   const list = useMemo(() => contacts.data?.pages.flatMap(p => p.contacts) ?? [], [contacts.data]);
 
   useEffect(() => {
@@ -39,21 +81,26 @@ export function ContactsScreen({ navigation }: AppScreen<'Contacts'>) {
     return () => clearTimeout(t);
   }, [search]);
 
-  const confirmDelete = (c: ContactView) => {
-    const name = c.name ?? c.email;
-    Alert.alert(tx('contacts.deleteTitle', { name }), tx('contacts.deleteBody'), [
-      { text: tx('common.cancel'), style: 'cancel' },
-      {
-        text: tx('template.delete'),
-        style: 'destructive',
-        onPress: () => remove.mutate(c.id, { onSuccess: () => toast.success(tx('contacts.deleted', { name })) }),
-      },
-    ]);
-  };
+  const confirmDelete = useCallback(
+    (c: ContactView) => {
+      const name = c.name ?? c.email;
+      Alert.alert(tx('contacts.deleteTitle', { name }), tx('contacts.deleteBody'), [
+        { text: tx('common.cancel'), style: 'cancel' },
+        {
+          text: tx('template.delete'),
+          style: 'destructive',
+          onPress: () => remove(c.id, { onSuccess: () => toast.success(tx('contacts.deleted', { name })) }),
+        },
+      ]);
+    },
+    [remove],
+  );
 
   const header = (
     <View style={styles.head}>
-      <BackBar title={tx('contacts.title')} subtitle={tx('contacts.subtitle')} onBack={navigation.goBack} />
+      <Text variant="small" color="textDim">
+        {tx('contacts.subtitle')}
+      </Text>
       <TextField
         label={tx('contacts.searchLabel')}
         value={search}
@@ -82,12 +129,17 @@ export function ContactsScreen({ navigation }: AppScreen<'Contacts'>) {
           {tx(contacts.hasNextPage ? 'contacts.countMore' : 'contacts.count', { count: list.length })}
         </Text>
       ) : null}
-      <ErrorNote error={remove.error} />
+      <ErrorNote error={removeError} />
     </View>
   );
 
   return (
-    <Screen preset="fixed" edges={['top', 'bottom']} padded={false}>
+    <Screen
+      preset="fixed"
+      edges={['top', 'bottom']}
+      padded={false}
+      header={<BackBar title={tx('contacts.title')} onBack={navigation.goBack} />}
+    >
       <List
         rows={q ? 'still' : 'fade'} // search results swap at once
         data={list}
@@ -131,38 +183,8 @@ export function ContactsScreen({ navigation }: AppScreen<'Contacts'>) {
             />
           ) : undefined
         }
-        ItemSeparatorComponent={() => <View style={{ height: spacing.xs }} />}
-        renderItem={({ item: c }) => (
-          <Row>
-            <View style={styles.item}>
-              <View style={styles.flex}>
-                <Text variant="bodyMedium" numberOfLines={1}>
-                  {c.name ?? tx('contacts.noName')}
-                </Text>
-                {c.role ? (
-                  <Text variant="small" color="textDim" numberOfLines={1}>
-                    {c.role}
-                  </Text>
-                ) : null}
-                <Text variant="small" numberOfLines={1}>
-                  {c.email}
-                </Text>
-                <Text variant="caption" color="textDim" numberOfLines={1}>
-                  {c.company}
-                </Text>
-                <Text variant="caption" color="textDim" numberOfLines={1}>
-                  {tx(`contacts.confidence.${c.confidence}`)} · {tx(`contacts.source.${c.source}`)}
-                  {c.verified ? tx('contacts.verified') : ''}
-                </Text>
-              </View>
-              <IconButton
-                icon={Trash2}
-                label={tx('contacts.deleteLabel', { name: c.name ?? c.email })}
-                onPress={() => confirmDelete(c)}
-              />
-            </View>
-          </Row>
-        )}
+        ItemSeparatorComponent={RowGap}
+        renderItem={({ item }) => <ContactRow contact={item} onDelete={confirmDelete} />}
       />
       <AddContact visible={sheet === 'add'} onClose={() => setSheet(null)} />
       <ImportContacts visible={sheet === 'import'} onClose={() => setSheet(null)} />

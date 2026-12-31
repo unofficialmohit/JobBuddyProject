@@ -11,7 +11,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { G, Path } from 'react-native-svg';
-import { brandColors, brandMark } from '@mobile/theme/brandMark';
+import { useBrand } from '@mobile/theme';
+import { brandMark } from '@mobile/theme/brandMark';
 
 /** Same size as the native launch icon (240dp), so the hand-over from the system splash is invisible. */
 const MARK = 240;
@@ -20,23 +21,24 @@ const easeOut = Easing.bezier(0.16, 1, 0.3, 1);
 const easeIn = Easing.bezier(0.55, 0, 1, 0.45);
 
 function CaseMark() {
-  const { pine, paper } = brandColors;
+  const { ground, paper } = useBrand();
   return (
     <Svg width={MARK} height={MARK} viewBox="0 0 1024 1024" style={StyleSheet.absoluteFill}>
       <G y={brandMark.offsetY}>
         <Path d={brandMark.handle} fill="none" stroke={paper} strokeWidth={34} strokeLinecap="round" />
         <Path d={brandMark.body} fill={paper} />
-        <Path d={brandMark.smile} fill="none" stroke={pine} strokeWidth={34} strokeLinecap="round" />
+        <Path d={brandMark.smile} fill="none" stroke={ground} strokeWidth={34} strokeLinecap="round" />
       </G>
     </Svg>
   );
 }
 
 function Word() {
+  const { paper } = useBrand();
   return (
     <Svg width={MARK} height={MARK} viewBox="0 0 1024 1024" style={StyleSheet.absoluteFill}>
       <G y={brandMark.offsetY}>
-        <Path d={brandMark.text} fill={brandColors.paper} />
+        <Path d={brandMark.text} fill={paper} />
       </G>
     </Svg>
   );
@@ -44,7 +46,7 @@ function Word() {
 
 /**
  * Picks up exactly where the native splash leaves off. If start-up takes a moment the briefcase bobs
- * gently; when the app is ready it hops, "Buddy" fades, and the pine sheet opens onto the first screen.
+ * gently; when the app is ready it hops, "Buddy" fades, and the sheet opens onto the first screen.
  * With reduced motion it only fades.
  */
 export function Splash({
@@ -59,6 +61,7 @@ export function Splash({
   footer?: ReactNode;
   urgent?: boolean;
 }) {
+  const { ground } = useBrand();
   const reduce = useReducedMotion();
   const { height } = useWindowDimensions();
   const sheet = useSharedValue(1);
@@ -115,7 +118,10 @@ export function Splash({
   const wordStyle = useAnimatedStyle(() => ({ opacity: word.get() }));
 
   return (
-    <Animated.View pointerEvents={done ? 'none' : 'auto'} style={[StyleSheet.absoluteFill, styles.sheet, sheetStyle]}>
+    <Animated.View
+      pointerEvents={done ? 'none' : 'auto'}
+      style={[StyleSheet.absoluteFill, styles.sheet, { backgroundColor: ground }, sheetStyle]}
+    >
       <StatusBar barStyle="light-content" />
       <View style={styles.mark}>
         <Animated.View style={[StyleSheet.absoluteFill, caseStyle]}>
@@ -132,10 +138,8 @@ export function Splash({
   );
 }
 
-export const splashColors = brandColors;
-
 const styles = StyleSheet.create({
-  sheet: { backgroundColor: brandColors.pine, alignItems: 'center', justifyContent: 'center' },
+  sheet: { alignItems: 'center', justifyContent: 'center' },
   mark: { width: MARK, height: MARK },
   footer: { position: 'absolute', left: 24, right: 24, alignItems: 'center', gap: 12 },
 });

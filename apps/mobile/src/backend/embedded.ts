@@ -27,9 +27,10 @@ function loadNode(): typeof NodeJs {
 
 /**
  * Starts the API inside the app once and resolves when it answers. Its settings go over the bridge in the first
- * message, not on the command line. `extraEnv` (the scraper's URL and token) is merged over them. A failed start can be retried.
+ * message, not on the command line. Node.js boots while the scraper is still starting: `scraperEnv` (its URL and token)
+ * is merged over the settings once it is there. A failed start can be retried.
  */
-export function startEmbedded(timeoutMs = 30_000, extraEnv: Record<string, string> = {}): Promise<void> {
+export function startEmbedded(scraperEnv: Promise<Record<string, string>>, timeoutMs = 30_000): Promise<void> {
   if (ready) return ready;
   ready = new Promise<void>((resolve, reject) => {
     if (!EMBEDDED_ENV)
@@ -41,10 +42,12 @@ export function startEmbedded(timeoutMs = 30_000, extraEnv: Record<string, strin
     } catch {
       return reject(new Error('The server settings in this build are unreadable.'));
     }
-    env = { ...env, ...extraEnv };
-    const sendStart = () => node.channel.send(JSON.stringify({ type: 'start', env }));
-
     let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sendStart = () =>
+      void scraperEnv.then(extra => {
+        if (!settled) node.channel.send(JSON.stringify({ type: 'start', env: { ...env, ...extra } }));
+      });
     const done = (error?: Error) => {
       if (settled) return;
       settled = true;
@@ -74,7 +77,10 @@ export function startEmbedded(timeoutMs = 30_000, extraEnv: Record<string, strin
       else if (msg.type === 'ready') done();
       else if (msg.type === 'fatal') done(new Error(msg.error ?? 'The server could not start.'));
     };
-    const timer = setTimeout(() => done(new Error('The server did not start in time.')), timeoutMs);
+    // the server's own time to start: waiting for the scraper does not count
+    void scraperEnv.then(() => {
+      if (!settled) timer = setTimeout(() => done(new Error('The server did not start in time.')), timeoutMs);
+    });
 
     const messages = node.channel.addListener('message', onMessage);
     // Node cannot be started twice in one app process, so only opening the app again helps

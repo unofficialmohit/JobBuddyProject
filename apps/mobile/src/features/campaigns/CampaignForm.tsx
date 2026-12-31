@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Plus, X } from 'lucide-react-native';
+import { Plus, X } from '@mobile/components/ui/icons';
 import { MAX_FOLLOW_UPS, type CampaignView } from '@jobbuddy/shared';
 import {
   Button,

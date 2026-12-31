@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, StyleSheet, View, type FlatList } from 'react-native';
 import { useScrollToTop } from '@react-navigation/native';
 import { toast } from '@mobile/lib/toast';
-import { groupThreads, type Thread } from '@jobbuddy/shared';
+import { groupThreads, type EmailView, type Thread } from '@jobbuddy/shared';
 import { errorMessage } from '@mobile/api/client';
 import {
   Button,
@@ -16,7 +16,6 @@ import {
   Select,
   Text,
 } from '@mobile/components/ui';
-import { useSettings } from '@mobile/features/account/api';
 import { useApprove, useCampaigns, useEmails } from '@mobile/features/outreach/api';
 import { count } from '@mobile/features/outreach/review/helpers';
 import { SetupHint } from '@mobile/features/outreach/review/SetupHint';
@@ -27,10 +26,17 @@ import { spacing } from '@mobile/theme';
 import { usePullRefresh } from '@mobile/hooks/usePullRefresh';
 import { goToTab } from '@mobile/navigation/actions';
 
-function DraftRow({ thread, onOpen }: { thread: Thread; onOpen: () => void }) {
+/** Memoised, and given the email itself: threads are grouped anew after each load, an email that did not change stays. */
+const DraftRow = memo(function DraftRow({
+  first,
+  followUps,
+  onOpen,
+}: {
+  first: EmailView;
+  followUps: number;
+  onOpen: (id: string) => void;
+}) {
   const approve = useApprove();
-  const { first, steps } = thread;
-  const followUps = steps.length - 1;
   const submit = () =>
     approve.mutate(
       { ids: [first.id] },
@@ -41,7 +47,7 @@ function DraftRow({ thread, onOpen }: { thread: Thread; onOpen: () => void }) {
     );
   return (
     <View style={styles.item}>
-      <Row onPress={onOpen} accessibilityLabel={tx('review.rowLabel', { company: first.company })}>
+      <Row onPress={() => onOpen(first.id)} accessibilityLabel={tx('review.rowLabel', { company: first.company })}>
         <View style={styles.rowHead}>
           <Text variant="subheading" numberOfLines={1} style={styles.flex}>
             {first.company}
@@ -72,17 +78,17 @@ function DraftRow({ thread, onOpen }: { thread: Thread; onOpen: () => void }) {
       </Row>
     </View>
   );
-}
+});
 
 export function ReviewScreen({ navigation }: TabScreen<'Review'>) {
   const [campaignId, setCampaignId] = useState('');
   const { data: campaigns } = useCampaigns();
-  useSettings();
   const drafts = useEmails({ status: ['draft'], ...(campaignId ? { campaignId } : {}) });
   const pull = usePullRefresh(drafts.refetch);
   const approveAll = useApprove();
   const threads = useMemo(() => groupThreads(drafts.data?.pages.flatMap(p => p.emails) ?? []), [drafts.data]);
 
+  const onOpen = useCallback((id: string) => navigation.navigate('EmailEdit', { id }), [navigation]);
   const listRef = useRef<FlatList<Thread>>(null);
   useScrollToTop(listRef);
 
@@ -109,7 +115,9 @@ export function ReviewScreen({ navigation }: TabScreen<'Review'>) {
 
   const header = (
     <View style={styles.header}>
-      <Header title={tx('review.title')} subtitle={tx('review.subtitle')} />
+      <Text variant="small" color="textDim">
+        {tx('review.subtitle')}
+      </Text>
       <Select label={tx('review.campaign')} value={campaignId} options={options} onChange={setCampaignId} />
       {drafts.data ? (
         <Text variant="small" color="textDim">
@@ -123,6 +131,7 @@ export function ReviewScreen({ navigation }: TabScreen<'Review'>) {
     <Screen
       preset="fixed"
       padded={false}
+      header={<Header title={tx('review.title')} />}
       footer={
         campaignId && threads.length ? (
           <Button
@@ -140,9 +149,7 @@ export function ReviewScreen({ navigation }: TabScreen<'Review'>) {
         rows="fade" // an approved draft makes room for the next one
         data={drafts.isPending || drafts.error ? [] : threads}
         keyExtractor={t => t.id}
-        renderItem={({ item }) => (
-          <DraftRow thread={item} onOpen={() => navigation.navigate('EmailEdit', { id: item.first.id })} />
-        )}
+        renderItem={({ item }) => <DraftRow first={item.first} followUps={item.steps.length - 1} onOpen={onOpen} />}
         ListHeaderComponent={header}
         ListEmptyComponent={
           drafts.isPending ? (

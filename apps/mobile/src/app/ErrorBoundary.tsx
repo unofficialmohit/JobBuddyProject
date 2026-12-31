@@ -1,6 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { StatusBar, StyleSheet, View } from 'react-native';
-import { TriangleAlert } from 'lucide-react-native';
+import { TriangleAlert } from '@mobile/components/ui/icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Text } from '@mobile/components/ui';
 import { tx } from '@mobile/i18n';
